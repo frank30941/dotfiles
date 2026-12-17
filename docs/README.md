@@ -7,7 +7,7 @@
 | 文件 | 何時閱讀 |
 | --- | --- |
 | [Agent 初始化指南](agent-bootstrap.md) | Codex 與 Pi 的啟動摘要、工具入口與異常處理 |
-| [PII 管理指南](pii-management.md) | 判斷資料能否入庫、去識別化、處理誤提交與公開前稽核 |
+| [PII 管理指南](pii-management.md) | 判斷哪些資料可提交、稽核公開內容、處理誤提交與外洩 |
 | [PII 偵測設計](privacy-design.md) | 執行離線掃描、設定私人規則、判讀結果與確認涵蓋範圍 |
 | [納管範圍與例外](environment-coverage.md) | 判斷哪些設定由 dotfiles 管理、哪些留在外部 |
 | [管理樹與工具管理設計](tool-management-design.md#管理樹) | 一覽管理者、設定來源、專案與私人邊界，以及新項目歸屬 |

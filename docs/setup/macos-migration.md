@@ -24,7 +24,7 @@ command -v git zsh python3 brew mise nix
 
 | 元件 | 用途與前置條件 |
 | --- | --- |
-| Git、zsh | 取得 private repo 與載入 shell-only 設定；先準備好 macOS 開發工具 |
+| Git、zsh | 取得 dotfiles 並載入 shell-only 設定。先準備好 macOS 開發工具 |
 | Homebrew | 既有工具來源；目前 PATH 假設 `/opt/homebrew`，clone 不會安裝它 |
 | mise | Go／Node／Bazel 等工具由使用者另行安裝與管理；shims 存在不代表工具已可執行 |
 | Node | PATH 保留 Node **24.22.3** 的既有優先順序；不替新機安裝，也不改 mise 全域 Node 版本 |
@@ -35,9 +35,21 @@ command -v git zsh python3 brew mise nix
 
 Homebrew、mise、Google Cloud SDK、Docker／Colima、prompt、各種開發工具與憑證都不能靠 `git clone` 安裝。需要時分別依 [Homebrew](https://docs.brew.sh/Installation)、[mise](https://mise.jdx.dev/getting-started.html)、[Nix](https://nix.dev/install-nix) 官方說明準備，不要複製另一台的私鑰或憑證。
 
-## 取得 private repo，保留公司帳號隔離
+## 取得 dotfiles
 
-先確認個人帳號有權讀取此 repo。已有可用的個人 SSH alias 時沿用原設定。新機尚未 clone 時，可在 `~/.config/dotfiles/ssh-git.conf`（目錄 `0700`、檔案 `0600`）建立個人設定，並在 `~/.ssh/config` 的第一個 Host 或 Match 之前加入 `Include ~/.config/dotfiles/ssh-git.conf`。先檢查既有 Include，勿覆蓋原檔或重複載入。
+若 `~/.dotfiles` 已存在，先核對來源與本機修改，勿覆蓋。首次下載時，從以下兩種方式擇一。
+
+### 透過 HTTPS 下載
+
+本 repo 已公開。只需取得設定時，無須登入 GitHub 或準備 SSH 金鑰。
+
+```zsh
+git clone https://github.com/frank30941/dotfiles.git "$HOME/.dotfiles"
+```
+
+### 使用個人 SSH 帳號
+
+已有可用的個人 SSH alias 時沿用原設定。新機尚未 clone 時，可在 `~/.config/dotfiles/ssh-git.conf`（目錄 `0700`、檔案 `0600`）建立個人設定，並在 `~/.ssh/config` 的第一個 Host 或 Match 之前加入 `Include ~/.config/dotfiles/ssh-git.conf`。先檢查既有 Include，勿覆蓋原檔或重複載入。
 
 以下使用範例 alias，請換成新機實際設定。公司身分另用獨立 alias 和金鑰。
 
@@ -58,16 +70,18 @@ ssh -T -o IdentitiesOnly=yes -o IdentityAgent=none \
   github-personal
 ```
 
-只有 greeting 顯示正確個人帳號才繼續；GitHub 認證成功但不提供 shell 時，退出碼 1 是正常的。需要 passphrase 時在本機輸入，不貼到聊天或寫進 repo。
+確認 GitHub 回覆中的帳號是預期的個人帳號，再繼續操作。GitHub 認證成功但不提供 shell 時，退出碼 1 是正常的。需要 passphrase 時在本機輸入，不貼到聊天或寫進 repo。
 
-在目前 shell 設定 `DOTFILES_OWNER` 為儲存庫擁有者。先確認 `~/.dotfiles` 不存在；若已存在，檢查其來源與本機修改，不能覆蓋。
+在目前 shell 設定 `DOTFILES_OWNER` 為儲存庫擁有者。
 
 ```zsh
 GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o IdentityAgent=none -o AddKeysToAgent=no -o UseKeychain=no -o StrictHostKeyChecking=yes -o UpdateHostKeys=no' \
   git clone "git@github-personal:${DOTFILES_OWNER:?請先指定儲存庫擁有者}/dotfiles.git" "$HOME/.dotfiles"
 ```
 
-clone 後依 [Git 身分管理](git-identities.md)核對 SSH 路由並為此 repo 選用個人提交身分。新機差異先放自己的本機分支，審查後才另行決定是否推送。
+### 提交與推送
+
+無論使用哪種方式下載，提交前都要設定並核對[公開提交身分](git-identities.md#dotfiles-公開提交)。新機差異先放在本機分支。推送前核對遠端與個人帳號，依[提交規範](../../README.md#提交規範)另行取得授權。
 
 ## 帳號、路徑與架構必查項目
 

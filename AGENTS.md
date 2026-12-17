@@ -6,7 +6,7 @@
 
 ## 修改範圍
 
-- 即使 repo 仍為 Private，新增或修改的內容也要能公開。處理身分、本機設定或公開前稽核時，先讀 [PII 管理指南](docs/pii-management.md)。
+- 本 repo 已公開，檔案與提交訊息都不得含私人資料。處理身分、本機設定或稽核時，先讀 [PII 管理指南](docs/pii-management.md)。
 - 只改本 repo 經審閱的非機密來源。勿修改業務 repo 或舊 nix-darwin repo，也勿將兩者匯入 Nix store。
 - 不讀歷史紀錄、憑證、`.env`、連線秘密或 Agent 對話。私人備份、環境傾印、產物與診斷紀錄不得加入 Git。
 - 保留現有命令、全域 Node 24.22.3 與專案 mise override。`uv`、`pnpm` 僅用 mise。勿擅自升級 inputs 或工具，也勿自動移除相依套件。

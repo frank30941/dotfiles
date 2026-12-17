@@ -50,9 +50,11 @@
 
 ## 提交規範
 
-獲授權後逐檔審閱，用 `git add -- <檔案清單>` 明確暫存並檢查 `git diff --cached`。禁止 `git add .`。提交前用 `python3 -IB bin/check-public-commit` 核對公開身分與私人路徑，保留[提交前檢查](docs/supply-chain-security.md#提交前檢查)。推送須另獲授權。
+獲授權後逐檔審閱，用 `git add -- <檔案清單>` 明確暫存並檢查 `git diff --cached`。禁止 `git add .`。提交前用 `python3 -IB bin/check-public-commit` 核對公開身分與私人路徑，保留[提交前檢查](docs/supply-chain-security.md#提交前檢查)。
 
-公開前執行 `python3 -IB bin/dotfiles secrets all`。新 checkout 先依 [Gitleaks 掃描](docs/supply-chain-security.md#gitleaks-掃描)準備專案專用版本，再檢查既有 hook。獲授權後，依缺少的項目用 `prek install` 安裝 pre-commit、用 `prek install --hook-type commit-msg` 安裝 commit-msg。`bin/pre-push` 需另行連結，勿覆蓋既有 hook。
+推送須另獲授權。推送前依 [PII 管理指南](docs/pii-management.md#推送前)核對推送範圍並掃描秘密。
+
+新 checkout 先依 [Gitleaks 掃描](docs/supply-chain-security.md#gitleaks-掃描)準備專案專用版本，再檢查既有 hook。獲授權後，依缺少的項目用 `prek install` 安裝 pre-commit、用 `prek install --hook-type commit-msg` 安裝 commit-msg。`bin/pre-push` 需另行連結，勿覆蓋既有 hook。
 
 每筆提交聚焦一個目的，格式為 `<emoji> <英文動詞開頭的簡潔摘要>`，例如 `🐛 Fix npm metadata detection in doctor`。修正用 🐛、功能用 ✨、工具升級用 ⬆️、文件用 📝、重構用 ♻️。不加 scope、`fix:` 或 `feat:` 前綴。正文與摘要空一行。
 

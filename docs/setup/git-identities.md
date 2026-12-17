@@ -1,6 +1,6 @@
 # Git 身分管理
 
-每個 repo 選用一個 dotfiles 入口。入口只引用本機私人檔案，Git 仍會把有效姓名與信箱寫入提交。公開提交可使用 GitHub noreply 信箱。SSH 與 HTTPS 登入身分另行管理。
+每個 repo 選用一個 dotfiles 入口。入口只引用本機私人檔案，Git 仍會把有效姓名與信箱寫入提交。本 repo 的作者與提交者須使用[公開身分](#dotfiles-公開提交)及 GitHub noreply 信箱。SSH 或 HTTPS 的登入帳號不決定提交署名。
 
 | 用途 | 既有入口 | 私人設定 |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ git config --local --fixed-value --unset-all include.path "$HOME/.dotfiles/git/p
 
 [SSH 入口](../../git/ssh-github.conf)只載入 `~/.config/dotfiles/ssh-git.conf`（`0600`）。實際 Host alias、HostName、User、IdentityFile 與 IdentitiesOnly 留在私人檔案，金鑰仍由 SSH 管理。Git 提交身分和 SSH 連線身分分開驗證。
 
-既有 SSH 設定若已直接載入私人檔案，保留原路由，勿重複載入同一主機的設定。新機先依[移轉指南](macos-migration.md#取得-private-repo保留公司帳號隔離)取得 repo。若要改用 dotfiles 入口，在原本的全域位置將私人檔案的 Include 換成 `Include ~/.dotfiles/git/ssh-github.conf`，保留其他規則與順序。
+既有 SSH 設定若已直接載入私人檔案，保留原路由，勿重複載入同一主機的設定。新機先依[移轉指南](macos-migration.md#取得-dotfiles)取得 repo。若要改用 dotfiles 入口，在原本的全域位置將私人檔案的 Include 換成 `Include ~/.dotfiles/git/ssh-github.conf`，保留其他規則與順序。
 
 以 `ssh -G -F ~/.dotfiles/git/ssh-github.conf <alias>` 檢查入口，再用 `ssh -G <alias>` 核對實際路由。比對主機、使用者、所有金鑰路徑及 IdentitiesOnly。缺少 Include 時 SSH 仍可能使用預設值，勿只看退出碼。輸出含私人路徑，勿貼入報告。
 
