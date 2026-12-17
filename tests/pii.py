@@ -1,4 +1,4 @@
-"""Exercise the offline PII CLI only in disposable repositories with synthetic data."""
+"""Exercise the offline PII CLI in disposable repositories with reviewed fixtures."""
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -210,6 +210,43 @@ class PiiTests(unittest.TestCase):
         target = self.rules.rename(self.home / 'hidden-marker')
         self.rules.symlink_to(target)
         self.check('current', 'ERROR', private=True)
+
+    def test_reviewed_email_false_positives(self):
+        # Pin the reviewed examples independently of policy hashes and local edits.
+        yq = 'mise where yq@' + '4.54.1'
+        fixtures = {
+            'docs/tools/mise-tools.md': [
+                f'在新機上先檢視該設定，再執行以下指令。安裝完成後，`{yq}` 會列出 prek 使用的版本目錄。',
+                yq,
+            ],
+            'docs/tools/pi.md': [
+                'NPM_CONFIG_IGNORE_SCRIPTS=true mise install npm:@earendil-works/pi-coding-agent@'
+                '1.5.0',
+            ],
+            'tests/public-commit.py': [
+                "        for email in ('private-value@example.invalid', EMAIL + '.invalid', "
+                "'123+@" "users.noreply.github.com'):",
+            ],
+        }
+        for path, lines in fixtures.items():
+            (self.repo / path).parent.mkdir(parents=True, exist_ok=True)
+            self.write(path, '\n'.join(lines) + '\n', True)
+        self.check('staged', 'ALLOW', 'excluded=4')
+        self.git('commit', '-qm', 'reviewed examples')
+        self.check('history', 'ALLOW', 'excluded=4')
+
+        # Neither a copied line nor a changed line may inherit the exception.
+        copies = [line for lines in fixtures.values() for line in lines]
+        self.write(FILE, '\n'.join(copies) + '\n', True)
+        output = self.check('staged', 'BLOCK', 'excluded=0')
+        self.assertEqual(output.count('rule=PII-001'), 4)
+        self.write(FILE, 'clean\n', True)
+        self.write('docs/tools/pi.md', fixtures['docs/tools/pi.md'][0].replace('1.5.0', '1.10.0') + '\n', True)
+        self.check('staged', 'BLOCK', 'PII-001', 'excluded=0')
+        for path, lines in fixtures.items():
+            self.write(path, ''.join(f'{line} {EMAIL}\n' for line in lines), True)
+        output = self.check('staged', 'BLOCK', 'excluded=0')
+        self.assertEqual(output.count('rule=PII-001'), 4)
 
     def test_exact_exception(self):
         with (self.repo / POLICY).open('a') as policy:

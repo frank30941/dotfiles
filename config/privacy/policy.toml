@@ -12,3 +12,27 @@ PII-009 = "BLOCK"
 
 # Each [[exceptions]] entry requires rule, path, sha256 (line without newline) and reason.
 # Only PII-001, PII-002, PII-005 and PII-007 may have exceptions.
+
+[[exceptions]]
+rule = "PII-001"
+path = "docs/tools/mise-tools.md"
+sha256 = "4dc1c4fa107df88cfed23f46e04fd93273792b8fcf21083564ec3311ecf9759a"
+reason = "Setup instructions mention the pinned yq version 4.54.1."
+
+[[exceptions]]
+rule = "PII-001"
+path = "docs/tools/mise-tools.md"
+sha256 = "8663d68f35c9583729e18a53be9abaa9c5f1601b54812425afcf9864318f1ba8"
+reason = "The mise where command selects yq version 4.54.1."
+
+[[exceptions]]
+rule = "PII-001"
+path = "docs/tools/pi.md"
+sha256 = "d9fcd01fdc72b369a89644bfd734c8773d04ade4f84317059140d090c5ad90ac"
+reason = "The mise install command pins the Pi npm package to version 1.5.0."
+
+[[exceptions]]
+rule = "PII-001"
+path = "tests/public-commit.py"
+sha256 = "f6e5bd9ddd79f7f44cbf6668f7ffcabbab5b7e88e229aaf57ea86473cd264f1f"
+reason = "The public identity test rejects deliberately malformed GitHub noreply addresses."
