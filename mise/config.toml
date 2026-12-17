@@ -1,0 +1,4 @@
+include = ["~/.dotfiles/mise/development-tools.toml"]
+
+[settings.shims]
+exclude = []

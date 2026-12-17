@@ -1,0 +1,230 @@
+"""Offline PII checks. Never echo Git data, private identifiers or diagnostics."""
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import stat
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+CODES = {'ALLOW': 0, 'REVIEW': 3, 'BLOCK': 1, 'ERROR': 2}
+
+
+def identity_hits(data, noreply, tag=False):
+    expected = {b'tagger'} if tag else {b'author', b'committer'}
+    roles = expected.copy()
+    for number, line in enumerate(data.partition(b'\n\n')[0].split(b'\n'), 1):
+        role = line.partition(b' ')[0]
+        if role in expected:
+            match = re.fullmatch(rb'\w+ ([^<>]+) <([^<>]*)> -?\d+ [+-]\d{4}', line)
+            if role not in roles or not match or not match[1].strip() or not noreply.fullmatch(match[2]):
+                yield 'PII-009', number
+            roles.discard(role)
+    if roles:
+        yield 'PII-009', 1
+
+
+def message_bytes(path):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as stream:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError
+        return stream.read()
+
+
+def records(mode, readers, guard, message):
+    def skip(path):
+        name = Path(path.casefold())
+        ssh_key = ('.ssh' in name.parts and name.name.startswith('id_')
+                   and not name.name.endswith('.pub'))
+        return guard['private_path'](path) or name.name == 'pii-rules.json' or ssh_key
+
+    if mode == 'message':
+        # No filename or file-level exceptions for Git metadata.
+        yield 'message', message_bytes(message), True
+    elif mode == 'push':
+        push = runpy.run_path(str(ROOT / 'bin/pii_push.py'))['push_records']
+        yield from push(readers, skip, sys.stdin.buffer.read())
+    elif mode == 'history':
+        yield from readers['history_records'](skip)
+    else:
+        for path, data in readers[mode](skip):
+            yield path, data, False
+
+
+def path_id(path):
+    return sha256(os.fsencode(path)).hexdigest()[:12]
+
+
+def scan(mode, readers, guard, policy, detect, message, documents=None):
+    inputs = defaultdict(set)
+    names = set()
+    counts = Counter()
+
+    def report(path, rule, line):
+        action = 'BLOCK' if rule == 'private-path' else policy.decision(rule)
+        counts[action] += 1
+        label = path_id(path)
+        print(f'{action} {mode} path-id={label} line={line} rule={rule}')
+
+    for path, data, metadata in records(mode, readers, guard, message):
+        if not metadata and path not in names:
+            names.add(path)
+            if data is None:
+                report(path, 'private-path', 0)
+        if data is not None:
+            inputs[data].add((path, metadata))
+            if documents is not None and not metadata and path.lower().endswith('.md'):
+                documents[path] = data
+
+    # Map even filenames containing LF back to one opaque path ID.
+    owners = [path for path in sorted(names) for _ in path.split('\n')]
+    paths = b'\n'.join(map(os.fsencode, sorted(names)))
+    for rule, path in sorted({(rule, owners[n-1]) for rule, n in detect(paths)}):
+        report(path, rule, 0)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for data, hits in zip(inputs, pool.map(detect, inputs)):
+            lines = data.split(b'\n') if hits else []
+            for path, metadata in sorted(inputs[data]):
+                if metadata and path.startswith(('commit:', 'tag:')):
+                    for rule, number in identity_hits(data, guard['NOREPLY'], path.startswith('tag:')):
+                        report(path, rule, number)
+                for rule, number in sorted(hits):
+                    if not metadata and policy.excepted(rule, path, lines[number-1].removesuffix(b'\r')):
+                        counts['excluded'] += 1
+                    else:
+                        report(path, rule, number)
+    print(f"{mode}: blocked={counts['BLOCK']} review={counts['REVIEW']} excluded={counts['excluded']}")
+    return counts
+
+
+def predict_page(texts, python, directory):
+    if not Path(python).is_absolute() or not Path(directory).is_absolute():
+        raise ValueError
+    with tempfile.TemporaryDirectory(prefix='pii-review-') as tmp:
+        worker = ROOT / 'bin/pii_semantic_worker.py'
+        result = subprocess.run(
+            [python, '-IB', worker, directory], cwd=tmp, timeout=180, check=True,
+            env=dict(HOME=tmp, TMPDIR=tmp, HF_HOME=tmp, PATH='/usr/bin:/bin'),
+            input=json.dumps(texts).encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    labels = json.loads(result.stdout)
+    if (not isinstance(labels, list) or len(labels) != len(texts)
+            or any(label not in ('ALLOW', 'REVIEW') for label in labels)):
+        raise ValueError
+    return labels
+
+
+def advise(documents, python, directory, page):
+    """Page over the exact blobs scanned. Never reread the index or working tree."""
+    chunks = runpy.run_path(str(ROOT / 'bin/pii_chunks.py'))['chunks']
+    size = 32
+    offset = (page - 1) * size
+    total = unreadable = 0
+    locations, texts = [], []
+    for path in sorted(documents):
+        label = path_id(path)
+        try:
+            # chunks validates the whole blob before yielding its first paragraph.
+            for number, text in chunks(documents[path]):
+                if offset <= total < offset + size:
+                    locations.append((label, number))
+                    texts.append(text)
+                total += 1
+        except ValueError:
+            unreadable += 1
+            print(f'UNREADABLE path-id={label}')
+
+    pages = (total + size - 1) // size
+    if not total and unreadable:
+        print('semantic=unavailable reason=input')
+    elif page > max(1, pages):
+        print(f'semantic=unavailable reason=page pages={pages}')
+    elif not texts:
+        print('semantic=empty checked=0')
+    else:
+        # Only transform the advisory copy. Policy checks above use the original blobs.
+        prepare = runpy.run_path(str(ROOT / 'bin/pii_instruction.py'))['prepare']
+        prepared = [prepare(text) for text in texts]
+        changed = {loc for loc, raw, clean in zip(locations, texts, prepared) if raw != clean}
+        for label, number in sorted(changed):
+            print(f'PREPARED path-id={label} line={number}')
+        labels = predict_page(prepared, python, directory)
+        suggestions = {loc for loc, label in zip(locations, labels) if label == 'REVIEW'}
+        # A supplemental check must never suppress a valid model suggestion.
+        try:
+            activity = runpy.run_path(str(ROOT / 'bin/pii_activity.py'))['activity']
+            extra = {loc for loc, text in zip(locations, prepared)
+                     if loc not in suggestions and activity(text)}
+        except Exception:
+            extra = set()
+            print('activity=unavailable')
+        suggestions.update(extra)
+        for label, number in sorted(suggestions):
+            source = ' source=activity' if (label, number) in extra else ''
+            print(f'SUGGEST path-id={label} line={number}{source}')
+        status = 'partial' if unreadable or pages > 1 else 'complete'
+        more = f' next={page + 1}' if page < pages else ''
+        print(f'semantic={status} checked={len(texts)} suggested={len(suggestions)} '
+              f'page={page} pages={pages} total={total} unreadable={unreadable}{more}')
+
+
+def main(args):
+    private = '--private' in args
+    flag = 'private=on' if private else 'private=off'
+    modes = list(args)
+    if private:
+        modes.remove('--private')
+    message = None
+    semantic = None
+    page = 1
+    if (len(modes) == 6 and modes[:2] == ['staged', '--semantic']
+            and modes[4] == '--page' and re.fullmatch(r'[1-9][0-9]{0,8}', modes[5])):
+        page = int(modes[5])
+        modes = modes[:4]
+    if len(modes) == 4 and modes[:2] == ['staged', '--semantic']:
+        semantic = modes[2:]
+        modes = ['staged']
+    if len(modes) == 2 and modes[0] == 'message' and modes[1] != '--private':
+        message = modes.pop()
+    elif len(modes) != 1 or modes[0] not in ('staged', 'current', 'history', 'all', 'push'):
+        print('ERROR Usage: dotfiles pii {staged [--semantic PYTHON MODEL_DIR [--page N]]|current|history|all|message FILE|push} [--private]',
+              file=sys.stderr)
+        return CODES['ERROR']
+    try:
+        readers = runpy.run_path(str(ROOT / 'bin/dotfiles-secrets'))
+        guard = runpy.run_path(str(ROOT / 'bin/check-public-commit'))
+        policy = runpy.run_path(str(ROOT / 'bin/pii_policy.py'))['load_policy'](ROOT, Path.home(), private)
+        public = runpy.run_path(str(ROOT / 'bin/pii_detect.py'))['detect']
+        tool = readers['scanner']()
+        counts = Counter()
+        documents = {} if semantic else None
+        with tempfile.TemporaryDirectory(prefix='dotfiles-pii-') as tmp:
+            def detect(data):
+                return public(tool, tmp, data) | policy.private_hits(data)
+
+            for mode in readers['MODES'] if modes == ['all'] else modes:
+                counts.update(scan(mode, readers, guard, policy, detect, message, documents))
+        result = 'BLOCK' if counts['BLOCK'] else 'REVIEW' if counts['REVIEW'] else 'ALLOW'
+        if semantic:
+            if result == 'BLOCK':
+                print('semantic=skipped')
+            else:
+                try:
+                    advise(documents, *semantic, page)
+                except subprocess.TimeoutExpired:
+                    print('semantic=unavailable reason=timeout')
+                except Exception:
+                    print('semantic=unavailable reason=worker')
+        print(result, flag)
+        return CODES[result]
+    except Exception:
+        # Even exception strings and tracebacks can disclose private input.
+        print('ERROR', flag, 'incomplete scan', file=sys.stderr)
+        return CODES['ERROR']

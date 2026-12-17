@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+from contextlib import contextmanager
+from pathlib import Path
+import fcntl
+import json
+import os
+import pwd
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+NIX = '/nix/var/nix/profiles/default/bin/nix'
+FILES = {'flake.nix', 'flake.lock', 'home.nix', 'hosts/home.nix',
+         'hosts/darwin.nix', 'homebrew-manifest.nix',
+         'modules/darwin/homebrew.nix', 'modules/darwin/disk-watch.nix', 'modules/darwin/disk-watch.pl',
+         'uv.nix', 'pnpm.nix', 'skills-manager-cli.nix', 'modules/zsh/default.nix',
+         'modules/zsh/aliases.zsh', 'modules/zsh/path.zsh', 'modules/zsh/completion.zsh'}
+LIVE = Path.home() / '.local/state/nix/profiles/home-manager'
+STATE = Path.home() / '.local/state/dotfiles'
+
+
+def state_directory():
+    override = os.environ.get('DOTFILES_STATE_DIR')
+    if override is None:
+        return STATE
+    directory = Path(override)
+    if not directory.is_absolute() or '..' in directory.parts:
+        raise ValueError('DOTFILES_STATE_DIR must be an absolute path without ..')
+    return directory
+
+
+def prepare_state():
+    state = state_directory()
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = state.stat()
+    if state.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o022:
+        raise RuntimeError('Unsafe dotfiles state directory')
+    if any((state / name).is_symlink() for name in ('lock', 'last-switch.json')):
+        raise RuntimeError('Unexpected link in dotfiles state')
+    return state
+
+
+def context(*, summary=False):
+    home = Path.home()
+    def display(path):
+        try:
+            return str(Path('~') / path.relative_to(home))
+        except ValueError:
+            return str(path)
+
+    git_unknown = False
+
+    def git_path(option, cwd=None):
+        nonlocal git_unknown
+        result = subprocess.run(['/usr/bin/git', 'rev-parse', '--path-format=absolute', option],
+                                cwd=cwd, capture_output=True,
+                                env={'PATH': '/usr/bin:/bin', 'LC_ALL': 'C', 'GIT_OPTIONAL_LOCKS': '0'})
+        if result.returncode == 0:
+            return Path(os.fsdecode(result.stdout.removesuffix(b'\n')))
+        outside = any(line.startswith((b'fatal: not a git repository',
+                                       b'fatal: this operation must be run in a work tree'))
+                      for line in result.stderr.splitlines())
+        if option != '--show-toplevel' or not outside:
+            git_unknown = True
+
+    root = git_path('--show-toplevel')
+    repo = {'root': display(root) if root else None, 'is_dotfiles': False}
+    if root:
+        # Compare Git directories so linked worktrees of this checkout also match.
+        common = git_path('--git-common-dir')
+        repo['is_dotfiles'] = common is not None and common == git_path('--git-common-dir', ROOT)
+
+    mise = Path(os.environ.get('MISE_DATA_DIR') or home / '.local/share/mise')
+    directories = {ROOT / 'bin/mise-cli': 'mise-wrapper', mise / 'shims': 'mise-shim',
+                   home / '.local/bin': 'user-bin', Path('/opt/homebrew/bin'): 'homebrew',
+                   Path('/usr/bin'): 'system', Path('/bin'): 'system',
+                   home / '.nix-profile/bin': 'nix',
+                   Path('/nix/var/nix/profiles/default/bin'): 'nix'}
+    if os.environ.get('VIRTUAL_ENV'):
+        directories[Path(os.environ['VIRTUAL_ENV']) / 'bin'] = 'virtualenv'
+    tools = {}
+    for name in ('node', 'python3', 'uv', 'pnpm'):
+        match = shutil.which(name)
+        path = Path(os.path.abspath(match)) if match else None
+        if path is None:
+            tools[name] = {'path': None, 'source': 'missing'}
+            continue
+        source = directories.get(path.parent, 'other')
+        if name in ('uv', 'pnpm') and path.parent == ROOT / 'bin/mise-only':
+            source = 'mise-only'
+        elif source == 'other' and path.is_relative_to(mise / 'installs'):
+            source = 'mise-install'
+        tools[name] = {'path': display(path), 'source': source}
+    if summary:
+        worktree = 'none' if root is None else 'other'
+        if repo['is_dotfiles']:
+            worktree = 'dotfiles'
+        if git_unknown:
+            worktree = 'unknown'
+        allowed = {'mise-only', 'mise-wrapper', 'mise-shim', 'mise-install', 'user-bin', 'homebrew',
+                   'system', 'nix', 'virtualenv', 'missing'}
+        fields = [f'worktree={worktree}']
+        for name, tool in tools.items():
+            source = tool['source']
+            fields.append(f"{name}={source if source in allowed else 'unknown'}")
+        print(' '.join(fields))
+        return
+    print(json.dumps({'repo': repo, 'tools': tools, 'shell_state': 'use dotfiles-shell-context'},
+                     ensure_ascii=True, indent=2))
+
+
+def check_files():
+    if (ROOT / 'nix').is_symlink():
+        raise RuntimeError('Symlink at nix source root')
+    paths = list((ROOT / 'nix').rglob('*'))
+    if any(p.is_symlink() for p in paths):
+        raise RuntimeError('Symlink inside nix source; review before building')
+    actual = {str(p.relative_to(ROOT / 'nix')) for p in paths if p.is_file()}
+    if actual != FILES:
+        raise RuntimeError('Nix input file list changed; review before building')
+
+def clean_source():
+    check_files()
+    status = subprocess.check_output(['/usr/bin/git', '-C', str(ROOT), 'status', '--porcelain=v1'], text=True)
+    if status:
+        raise RuntimeError('Commit reviewed changes locally before building; working tree is not clean')
+
+def local_account():
+    uid = os.getuid()
+    user = pwd.getpwuid(uid)
+    if (not uid or not user.pw_name or not Path(user.pw_dir).is_absolute()
+            or Path(user.pw_dir).resolve() != Path.home().resolve()):
+        raise RuntimeError('Run as the target non-root account with its own HOME')
+    return {'username': user.pw_name, 'homeDirectory': user.pw_dir}
+
+
+@contextmanager
+def nix_source():
+    """Stage only reviewed inputs and two non-secret account fields for pure evaluation."""
+    check_files()
+    account = local_account()
+    with tempfile.TemporaryDirectory(prefix='dotfiles-nix-') as tmp:
+        source = Path(tmp).resolve()
+        for name in sorted(FILES):
+            target = source / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / 'nix' / name, target)
+        (source / 'account.json').write_text(json.dumps(account))
+        yield source
+
+
+HOME_TARGET = 'homeConfigurations.local.activationPackage'
+DARWIN_TARGET = 'darwinConfigurations.local.system'
+NIX_COMMANDS = {
+    'build': (HOME_TARGET, 'build', '--offline', '--no-link', '--print-out-paths'),
+    'home-preview': (HOME_TARGET, 'build', '--dry-run', '--no-link'),
+    'home-build': (HOME_TARGET, 'build', '--no-link', '--print-out-paths'),
+    'darwin-preview': (DARWIN_TARGET, 'build', '--dry-run', '--no-link'),
+    'darwin-build': (DARWIN_TARGET, 'build', '--no-link', '--print-out-paths'),
+    'darwin-brewfile': ('darwinConfigurations.local.config.homebrew.brewfile', 'eval', '--raw'),
+}
+
+
+def nix_output(mode):
+    clean_source()
+    target, *args = NIX_COMMANDS[mode]
+    with nix_source() as source:
+        return subprocess.check_output([NIX, *args, '--no-update-lock-file', '--no-write-lock-file',
+                                        f'path:{source}#{target}'], text=True)
+
+
+def build():
+    output = nix_output('build').strip()
+    p = Path(output)
+    if p.parent != Path('/nix/store') or not (p / 'activate').is_file():
+        raise RuntimeError('Unexpected build output')
+    return p
+
+def activate(target):
+    subprocess.run([str(target / 'activate')], check=True)
+    if LIVE.resolve() != target:
+        raise RuntimeError('Activation did not select expected generation')
+
+def main():
+    if sys.argv[1:2] in (['secrets'], ['pii']):
+        import runpy
+        try:
+            scanner = runpy.run_path(str(ROOT / 'bin' / ('dotfiles-' + sys.argv[1])))
+        except (OSError, SyntaxError):
+            print('ERROR: scanner unavailable', file=sys.stderr)
+            raise SystemExit(2) from None
+        raise SystemExit(scanner['main'](sys.argv[2:]))
+    if sys.argv[1:] == ['context', '--summary']:
+        return context(summary=True)
+    modes = ['context', 'doctor', 'preflight', 'check', 'activate', 'rollback', *NIX_COMMANDS]
+    if len(sys.argv) != 2 or sys.argv[1] not in modes:
+        raise SystemExit('Usage: dotfiles {' + '|'.join(modes) + '|secrets|pii}')
+    mode = sys.argv[1]
+    if mode in NIX_COMMANDS and mode != 'build':
+        sys.stdout.write(nix_output(mode))
+        return
+    if mode == 'context':
+        return context()
+    if mode == 'doctor':
+        import runpy
+        sys.dont_write_bytecode = True
+        doctor = runpy.run_path(str(ROOT / 'bin/dotfiles-doctor'))
+        raise SystemExit(doctor['diagnose'](ROOT, Path.home(), os.environ))
+    if mode == 'preflight':
+        clean_source()
+        print('PASS: clean reviewed source; no build or activation performed')
+        return
+    if mode in ['build', 'check']:
+        target = build()
+        if mode == 'check' and LIVE.resolve() != target:
+            raise RuntimeError('Live generation differs from committed source')
+        print(('PASS ' if mode == 'check' else '') + str(target))
+        return
+    state = prepare_state()
+    with (state / 'lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        record = state / 'last-switch.json'
+        if mode == 'rollback':
+            data = json.loads(record.read_text())
+            if data['status'] != 'applied' or str(LIVE.resolve()) != data['target']:
+                raise RuntimeError('Rollback state drift; inspect before proceeding')
+            target = Path(data['previous'])
+            if target.parent != Path('/nix/store') or not (target / 'activate').is_file():
+                raise RuntimeError('Previous generation unavailable')
+            activate(target)
+            data['status'] = 'rolled-back'
+        else:
+            target = build()
+            previous = LIVE.resolve(strict=True)
+            if target == previous:
+                print('Already active; no changes')
+                return
+            data = {'previous': str(previous), 'target': str(target), 'status': 'pending'}
+            record.write_text(json.dumps(data, indent=2) + '\n')
+            activate(target)
+            data['status'] = 'applied'
+        record.write_text(json.dumps(data, indent=2) + '\n')
+        print(data['status'] + ': ' + str(target))
+
+if __name__ == '__main__':
+    main()

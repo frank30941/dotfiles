@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Link reviewed agent defaults without replacing existing profile entries."""
+import os
+from pathlib import Path
+import re
+import sys
+
+SOURCE = Path(__file__).resolve().parents[1] / 'agent-config'
+PROFILE_OVERRIDES = ('CODEX_HOME', 'PI_CODING_AGENT_DIR')
+
+
+def check_directory(home, directory):
+    path = home
+    for part in directory.relative_to(home).parts:
+        path /= part
+        if path.is_symlink() or (path.exists() and not path.is_dir()):
+            raise ValueError(f'existing directory entry needs review: {path.relative_to(home)}')
+
+
+def get_links(home):
+    codex = home / '.codex'
+    pi = home / '.pi/agent'
+    for directory in (codex / 'skills', pi / 'skills'):
+        check_directory(home, directory)
+    for profile, fallbacks in ((codex, set()), (pi, {'claude.md'})):
+        if profile.is_dir() and any(
+            entry.name.lower() in fallbacks | {'agents.override.md'} or entry.name == 'AGENTS.MD'
+            for entry in profile.iterdir()
+        ):
+            raise ValueError(f'existing global instructions need review: {profile.relative_to(home)}')
+
+    rules = SOURCE / 'AGENTS.md'
+    if not rules.is_file() or rules.resolve() != rules:
+        raise ValueError('shared rules must be a regular repo file')
+    links = {profile / 'AGENTS.md': rules for profile in (codex, pi)}
+    seen = set()
+    missing = []
+    for line in (SOURCE / 'local-skills.txt').read_text().splitlines():
+        name = line.partition('#')[0].strip()
+        if not name:
+            continue
+        if name in seen or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', name):
+            raise ValueError('invalid or duplicate local skill name')
+        seen.add(name)
+        skill = codex / 'skills' / name
+        file = skill / 'SKILL.md'
+        if skill.is_symlink() or file.is_symlink():
+            raise ValueError(f'local skill source needs review: {name}')
+        if not file.is_file():
+            missing.append(name)
+            continue
+        links[pi / 'skills' / name] = skill
+    return links, missing
+
+
+def main(mode):
+    if any(os.environ.get(name) for name in PROFILE_OVERRIDES):
+        raise ValueError('custom agent directory in use; review the profile before linking')
+    home = Path.home().resolve()
+    links, missing = get_links(home)
+    pending = []
+    for link, target in links.items():
+        if link.is_symlink() and link.resolve() == target:
+            continue
+        if link.exists() or link.is_symlink():
+            raise ValueError(f'existing entry needs review: {link.relative_to(home)}')
+        pending.append((link, target))
+
+    for name in missing:
+        print(f'WARN: local skill missing, skipped: {name}')
+    if mode == 'check':
+        for link, _ in pending:
+            print(f'WARN: default entry missing: {link.relative_to(home)}')
+        if pending or missing:
+            return 1
+    for link, target in pending:
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(target, target_is_directory=target.is_dir())
+        print(f'Linked: {link.relative_to(home)}')
+    print('PASS: shared rules and available listed skills use native agent entries')
+    return 0
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2 or sys.argv[1] not in ('check', 'link'):
+        raise SystemExit('Usage: python3 -B bin/dotfiles-agent-links {check|link}')
+    try:
+        raise SystemExit(main(sys.argv[1]))
+    except (OSError, RuntimeError, ValueError) as error:
+        raise SystemExit(f'Cannot prepare agent links: {error}')

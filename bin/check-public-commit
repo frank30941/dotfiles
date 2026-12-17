@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Check the proposed Git identity and index without printing private values."""
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+
+PRIVATE = {
+    'git-personal.conf', 'git-work.conf', 'git-public.conf', 'ssh-git.conf',
+    'gitnexus.json', 'gitnexus-runtime.json', 'openviking.json',
+    'android-avd', 'obsidian-vault.path', 'cortex-mcp-server.path',
+    'secrets.zsh', 'monorepo-test-env.zsh',
+}
+ENTRIES = {'git/personal.conf', 'git/public.conf', 'git/work.conf', 'git/ssh-github.conf'}
+NOREPLY = re.compile(rb'(?:[1-9][0-9]*\+)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?@users\.noreply\.github\.com')
+
+
+def git(*args):
+    return subprocess.check_output(['/usr/bin/git', *args], stderr=subprocess.DEVNULL)
+
+
+def private_path(path):
+    parts = path.casefold().split('/')
+    if 'private-backup' in parts or any(
+            parent == '.config' and child in ('dotfiles', 'dotfiles-local-tools')
+            for parent, child in zip(parts, parts[1:])):
+        return True
+    if parts[0] == 'git' and parts[-1].endswith('.conf') and path not in ENTRIES:
+        return True
+    return any(name in PRIVATE or name.endswith(('.pem', '.key', '.p12', '.pfx', '.env'))
+               or (name.startswith('.env.') and name != '.env.example') for name in parts)
+
+
+def check_identity():
+    profile = Path.home() / '.config/dotfiles/git-public.conf'
+    for path, mode in ((profile.parent, stat.S_IFDIR | 0o700), (profile, stat.S_IFREG | 0o600)):
+        info = path.lstat()
+        if info.st_uid != os.getuid() or info.st_mode != mode:
+            raise ValueError
+
+    def public_value(key):
+        # Resolve the local include chain independently of command-line overrides.
+        origin, value, end = git('config', '--local', '--includes', '--null',
+                                 '--show-origin', '--get', key).split(b'\0')
+        if origin != b'file:' + os.fsencode(profile) or end or not value.strip():
+            raise ValueError
+        return value
+
+    name = public_value('user.name')
+    email = public_value('user.email')
+    if not NOREPLY.fullmatch(email):
+        raise ValueError
+    expected = name + b' <' + email + b'> '
+    for role in ('GIT_AUTHOR_IDENT', 'GIT_COMMITTER_IDENT'):
+        if not git('var', role).startswith(expected):
+            print(f'FAIL: {role} differs from the public profile.', file=sys.stderr)
+            return False
+    return True
+
+
+def main():
+    try:
+        # Use Git's active index, including temporary indexes for partial commits.
+        paths = git('ls-files', '--cached', '--full-name', '-z').split(b'\0')
+        if any(private_path(os.fsdecode(path)) for path in paths if path):
+            print('FAIL: private path in index. Review git diff --cached --name-only locally.', file=sys.stderr)
+            return 1
+        if not check_identity():
+            return 1
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        print('FAIL: cannot verify public Git identity or index. See docs/setup/git-identities.md.', file=sys.stderr)
+        return 1
+    print('PASS: public Git identity and private path policy')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

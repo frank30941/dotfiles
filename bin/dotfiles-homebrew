@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Nix-declared Homebrew inventory, with explicit non-cleaning reconciliation."""
+from pathlib import Path
+import argparse
+import json
+import os
+import re
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+NIX = '/nix/var/nix/profiles/default/bin/nix-instantiate'
+BREW = '/opt/homebrew/bin/brew'
+MANIFEST = ROOT / 'homebrew/manifest.nix'
+NAME = re.compile(r'[a-zA-Z0-9][a-zA-Z0-9+_.@-]*\Z')
+
+def render(manifest):
+    lines = ['# Generated from dotfiles Homebrew Nix manifest; do not edit.']
+    seen = set()
+    for category, directive in [('system', 'brew'), ('bootstrap', 'brew'), ('casks', 'cask')]:
+        names = manifest[category]
+        if not isinstance(names, list):
+            raise ValueError('Manifest category must be a list: ' + category)
+        for name in names:
+            if not isinstance(name, str) or not NAME.fullmatch(name) or '..' in name:
+                raise ValueError('Unsafe Homebrew package name')
+            key = (directive, name)
+            if key in seen:
+                raise ValueError('Duplicate Homebrew package: ' + name)
+            seen.add(key)
+            lines.append(directive + ' ' + json.dumps(name))
+    taps = set()
+    external = manifest.get('external', [])
+    if not isinstance(external, list):
+        raise ValueError('Manifest category must be a list: external')
+    for entry in external:
+        if not isinstance(entry, dict) or entry.keys() != {'tap', 'url', 'formula'}:
+            raise ValueError('Invalid external Homebrew entry')
+        tap, url, formula = (entry[key] for key in ('tap', 'url', 'formula'))
+        if not all(isinstance(value, str) for value in (tap, url, formula)):
+            raise ValueError('Invalid external Homebrew entry')
+        parts = tap.split('/')
+        if len(parts) != 2 or any(not NAME.fullmatch(part) or '..' in part for part in (*parts, formula)):
+            raise ValueError('Unsafe Homebrew tap or formula name')
+        if url != 'https://github.com/' + tap:
+            raise ValueError('Homebrew tap URL must match its GitHub repository')
+        if ('brew', formula) in seen:
+            raise ValueError('Duplicate Homebrew package: ' + formula)
+        if tap not in taps:
+            taps.add(tap)
+            lines.append('tap ' + json.dumps(tap) + ', ' + json.dumps(url))
+        seen.add(('brew', formula))
+        lines.append('brew ' + json.dumps(tap + '/' + formula))
+    return '\n'.join(lines) + '\n'
+
+def load_manifest():
+    result = subprocess.run([NIX, '--eval', '--strict', '--json', str(MANIFEST)],
+                            check=True, text=True, capture_output=True)
+    return json.loads(result.stdout)
+
+def brew_environment():
+    env = {k:v for k,v in os.environ.items() if not k.startswith('HOMEBREW_BUNDLE_')}
+    env.update(HOMEBREW_NO_AUTO_UPDATE='1', HOMEBREW_NO_ANALYTICS='1',
+               HOMEBREW_NO_INSTALL_CLEANUP='1', HOMEBREW_BUNDLE_NO_UPGRADE='1',
+               HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK='1')
+    return env
+
+def run_brew(args):
+    return subprocess.run([BREW, *args], env=brew_environment(), check=False).returncode
+
+def reconcile(brewfile, apply):
+    rc = run_brew(['bundle', 'check', '--no-upgrade', '--file=' + str(brewfile)])
+    if rc == 0 or not apply or rc != 1:
+        return rc
+    # No cleanup, upgrade, tap trust, service restart, or system activation.
+    rc = run_brew(['bundle', 'install', '--no-upgrade', '--file=' + str(brewfile)])
+    if rc != 0:
+        return rc
+    return run_brew(['bundle', 'check', '--no-upgrade', '--file=' + str(brewfile)])
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=['render', 'check', 'apply'])
+    args = parser.parse_args()
+    content = render(load_manifest())
+    if args.action == 'render':
+        print(content, end='')
+        return 0
+    with tempfile.TemporaryDirectory(prefix='dotfiles-homebrew-') as tmp:
+        path = Path(tmp) / 'Brewfile'
+        path.write_text(content)
+        return reconcile(path, args.action == 'apply')
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Validate the local Gitmoji subject convention without inspecting Git state."""
+from pathlib import Path
+import re
+import sys
+
+# Local allowlist; emoji intent and English wording still require human review.
+EMOJI = ('✨', '🐛', '🚑', '📝', '✅', '🎨', '✏', '♻', '⚡', '🔒',
+         '🗃', '💥', '👽', '🔧', '🔨', '👷', '💚', '➕', '➖', '⬆',
+         '⬇', '📦', '📸')
+
+
+def validate(message):
+    lines = message.splitlines()
+    subject = lines[0] if lines else ''
+    pattern = '(?:' + '|'.join(re.escape(e) for e in EMOJI) + ')\ufe0f? ([^\r\n]+)'
+    match = re.fullmatch(pattern, subject)
+    if not match:
+        return 'Use one supported Gitmoji, a space, and an English summary.'
+    summary = match.group(1)
+    if summary != summary.strip() or not re.match(r'[A-Za-z]', summary):
+        return 'Start the summary with an English verb; do not add a scope or extra spacing.'
+    if re.match(r'[A-Za-z][A-Za-z0-9_-]*(?:\([^)]*\))?\s*:', summary) or re.match(r'\w+\s*\([^)]*\)\s*:', summary):
+        return 'Do not combine Gitmoji with a type prefix or scope, such as fix: or fix(core):.'
+    if len(lines) > 1 and lines[1].strip():
+        return 'Separate the subject and body with a blank line.'
+    return None
+
+
+def main():
+    if len(sys.argv) != 2:
+        print('Usage: check-commit-message <message-file>', file=sys.stderr)
+        return 2
+    try:
+        message = Path(sys.argv[1]).read_text(encoding='utf-8')
+    except (OSError, UnicodeError):
+        print('FAIL: cannot read UTF-8 commit message file', file=sys.stderr)
+        return 2
+    error = validate(message)
+    if error:
+        print('FAIL: ' + error, file=sys.stderr)
+        print('Example: 🐛 Fix npm metadata detection in doctor', file=sys.stderr)
+        print('Allowed: ' + ' '.join(EMOJI), file=sys.stderr)
+        return 1
+    print('PASS: Gitmoji commit message format (intent and wording require review)')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

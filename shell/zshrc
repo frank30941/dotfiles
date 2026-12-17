@@ -1,0 +1,35 @@
+# Shared interactive setup. History and project hooks are separate.
+[[ -o interactive ]] || return 0
+typeset -gU fpath
+autoload -Uz compaudit
+() {
+  local package dir resolved
+  local -a native=("${fpath[@]}")
+  # Use audited package directories instead of the shared Homebrew fpath.
+  [[ ! -d /opt/homebrew/completions/zsh ]] || fpath=(/opt/homebrew/completions/zsh "${fpath[@]}")
+  for package in zsh-completions git docker gh mise ripgrep; do
+    if [[ $package == zsh-completions ]]; then
+      dir=/opt/homebrew/opt/$package/share/zsh-completions
+    else
+      dir=/opt/homebrew/opt/$package/share/zsh/site-functions
+    fi
+    [[ -d "$dir" ]] || continue
+    resolved=${dir:A}
+    [[ "$resolved" == /opt/homebrew/Cellar/$package/* ]] || continue
+    fpath=("$resolved" "${fpath[@]}")
+  done
+  if ! compaudit >/dev/null 2>&1; then
+    fpath=("${native[@]}")
+    print -u2 'dotfiles: package completions skipped; use compaudit to review'
+  fi
+  if compaudit >/dev/null 2>&1; then
+    [[ ! -r "$HOME/.zsh/completion.zsh" ]] || source "$HOME/.zsh/completion.zsh"
+  else
+    print -u2 'dotfiles: native completion skipped; use compaudit to review'
+  fi
+}
+[[ ! -r "$HOME/.zsh/aliases.zsh" ]] || source "$HOME/.zsh/aliases.zsh"
+[[ ! -x /opt/homebrew/bin/mise ]] || source "$HOME/.dotfiles/shell/mise-interactive.zsh"
+source "$HOME/.dotfiles/shell/starship-init.zsh"
+source "$HOME/.dotfiles/shell/autosuggestions.zsh"
+source "$HOME/.dotfiles/shell/syntax-highlighting.zsh"

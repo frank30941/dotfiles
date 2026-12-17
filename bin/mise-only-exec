@@ -1,0 +1,20 @@
+#!/bin/zsh -f
+# Resolve the current project's selection without letting a shim fall back to PATH.
+emulate -L zsh
+tool=${0:t}
+case $tool in
+  uv|pnpm) ;;
+  *) exit 127 ;;
+esac
+data=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
+target=$(MISE_AUTO_INSTALL=0 MISE_OFFLINE=1 /opt/homebrew/bin/mise which "$tool") || exit 127
+if [[ $target != /* || ! -f $target || ! -x $target ||
+      ${target:A} != "${data:A}/installs/$tool/"* ]]; then
+  print -u2 -- "$tool: expected an executable from the dedicated mise installation"
+  exit 127
+fi
+if [[ $tool == pnpm ]]; then
+  export npm_config_manage_package_manager_versions=false
+  export pnpm_config_pm_on_fail=ignore
+fi
+exec "$target" "$@"

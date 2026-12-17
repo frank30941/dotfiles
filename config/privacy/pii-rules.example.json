@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "identifiers": {
+    "accounts": ["demo-account"],
+    "names": ["Example Person"],
+    "emails": ["demo@example.invalid"],
+    "organizations": ["Example Organization"],
+    "domains": ["example.invalid"],
+    "hosts": ["demo-host"]
+  }
+}

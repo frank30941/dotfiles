@@ -1,0 +1,36 @@
+#!/bin/zsh -f
+set -eu
+setopt pipefail extendedglob
+
+# Both checks need the same ref updates. Keep them out of argv and disk files.
+updates=''
+if IFS= read -r -d '' updates; then
+  exit 2  # NUL is invalid in the pre-push protocol.
+fi
+print -rn -- "$updates" | python3 -IB bin/dotfiles pii push
+
+tests=(tests/late-shell-path.py tests/mise-cli.py)
+sources=(shell mise bin/mise-cli nix/modules/zsh "${tests[@]}")
+empty_tree=$(git hash-object -t tree /dev/null)
+
+while read -r local_ref tip remote_ref base; do
+  [[ $remote_ref == refs/heads/* && $tip != 0## ]] || continue
+  if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+    base=$empty_tree
+  fi
+  if git diff --quiet --no-ext-diff "$base" "$tip" -- "${sources[@]}"; then
+    continue
+  elif (( $? != 1 )); then
+    exit 1
+  fi
+
+  (
+    snapshot=$(mktemp -d)
+    trap 'rm -rf -- "$snapshot"' EXIT
+    git archive "$tip" -- shell bin/mise-cli nix/modules/zsh "${tests[@]}" |
+      tar -xf - -C "$snapshot"
+    for suite in "${tests[@]}"; do
+      python3 -B "$snapshot/$suite" </dev/null
+    done
+  )
+done <<< "$updates"

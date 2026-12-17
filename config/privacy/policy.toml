@@ -1,0 +1,14 @@
+version = 1
+
+[rules]
+PII-001 = "BLOCK"
+PII-002 = "BLOCK"
+PII-003 = "BLOCK"
+PII-004 = "BLOCK"
+PII-005 = "BLOCK"
+PII-006 = "BLOCK"
+PII-007 = "REVIEW"
+PII-009 = "BLOCK"
+
+# Each [[exceptions]] entry requires rule, path, sha256 (line without newline) and reason.
+# Only PII-001, PII-002, PII-005 and PII-007 may have exceptions.

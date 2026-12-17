@@ -1,0 +1,24 @@
+OpenViking MCP adapter for Codex
+
+Upstream: https://github.com/volcengine/OpenViking
+Version: v0.5.6
+Commit: 831ad81f5838d3502812a48bbec2e1d2930ed13c
+Copyright © 2026 Volcano Engine (火山引擎) and the OpenViking contributors.
+Vendor license: Apache-2.0
+
+vendor/*.mjs are unmodified copies from examples/memory-plugin-shared/lib/.
+vendor/LICENSE is the verbatim examples/LICENSE from the same commit.
+The upstream README lists the license for examples/ separately from the
+AGPLv3 license for the core server. See ../../THIRD_PARTY_NOTICES.md.
+
+Run offline from the dotfiles root, with no dependency installation:
+  python3 -IB tests/openviking-vendor.py
+  node bin/openviking-mcp-readonly/synthetic-test.mjs
+  node bin/openviking-mcp-readonly/synthetic-full-test.mjs
+
+For updates, review licensing and notices at the new commit. Verify each
+upstream file independently before updating the pinned SHA-256 values in
+tests/openviking-vendor.py, this record and the third-party notices.
+
+Deployment checks covered initialize and tools/list only. No hosted data
+was read or written. Keep Codex prompt approval and the find/read allowlist.

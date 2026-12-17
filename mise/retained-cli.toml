@@ -1,0 +1,4 @@
+# Inventory of Corepack bundled in the current Node install; not a separate tool activation.
+[current_corepack]
+node_version = "24.22.3"
+version = "0.36.0"

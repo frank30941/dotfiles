@@ -1,0 +1,75 @@
+{
+  "clef-flash": {
+    "repo": "Cloudflare/clef-flash",
+    "revision": "22b75507981345858dd152fbd9a6f8c0c4068b0a",
+    "sha256sums": [
+      "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715  chat_template.jinja",
+      "66f87f6fb2616b46604daf2a9c67ddc87938296d07156efa34d59b5be49e3238  config.json",
+      "77efe959a38b5b17b241543e129e695f3c77465ece55a25985279bd8176279a0  joint_head_config.json",
+      "0e304cf7c6500e8bb59bef7e2afd2c6373f82596dfb3b57d1aa93c175e2dc3a3  joint_schema_model.py",
+      "941305ff9f77551e145a6cea976ef456cd5cb208cbece99f168376c752fcf96c  model.safetensors.index.json",
+      "d89ef49ce9cd37fbf510158e13c1ef063d9286411c1ec9049932dbe0487143b1  processor_config.json",
+      "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523  tokenizer.json",
+      "91a08f825d370d085d692e04cf117cdd7faad7bf18e996f1e6031b6dab03db72  tokenizer_config.json",
+      "19cdcec8c81dc9212be320fff47462ab342fbc1278be4368fb3da71241cf5ba0  joint_head.safetensors",
+      "8b45a8e968141cdcc58fb71c9adfc258e2c77b5f062bc636c1fd5bc5d916b565  model-00001-of-00004.safetensors",
+      "7590856c713eed844a2dcf48e6c43c4de165b788bc3f80e328311183cdbc7db8  model-00002-of-00004.safetensors",
+      "e6eac2467952c33361ed7dcb3c7959d1086bbe57201cd3749c3d769fdc17fe63  model-00003-of-00004.safetensors",
+      "9fcecc6556b39171238373a465f409794b7f821fb4cd1e6459e3a9c0fe317af7  model-00004-of-00004.safetensors"
+    ]
+  },
+  "Julia-1": {
+    "repo": "SupersonicLabs/Julia-1",
+    "revision": "9c4e0c5870f7841fb74a23033eab723b3fea7bd7",
+    "sha256sums": [
+      "da8dc5e01fa7c23035ac5b9f02979ba114aac6fc039d7635f56e8043ef8f9672  config.json",
+      "c79cda42d42ddf777218254845ce92fb25a10dc35874be40d06abd707894523d  encoder/config.json",
+      "415468ae1c229186e63a277b2fd2e5ee3bbf4c00655125c0e43e01d5a8406e8a  inference-policy.json",
+      "02485eb4dd7dadd13907380d1a9c3398709bd8af54b3e0e12b3061a3ebb5c1da  julia/__init__.py",
+      "138ab63182f25473ce3886296c47ac44e94fc50ae5270927ae4c373f7bb49137  julia/cuda.py",
+      "e3510fa4152ec11fa193046715991f44d7c2f85fd2488a98ef11c9d3db23da4e  julia/data.py",
+      "79b4e716365a6e07da4580ead725d5b76d06ef3a824a3ec23738feba64704b36  julia/inference.py",
+      "ef2ba82fe20cdf0db7bb887e9ef075476ed08b985ce9a95be0de3e26246ecc81  julia/model.py",
+      "2a0197d2e0fa5a3c4b06b93599a85706724df7b0d2cc821a13ed293aef59f206  julia/probabilities.py",
+      "ed89e66a70fcedac1339347bd8fcca69fd2cd1a31535ad0148dae42c610b544d  julia/typed.py",
+      "b9b881646beeac5414eaa78b39d3fe89ff8a2c062731ad718432620f9aee6bf7  julia_config.json",
+      "d3322e07820ad33b38e4bf5b4c4833c6b7e858ca553754fb8cac682ee802fd25  provenance.json",
+      "609d8f4c067cd3950f88594c5a802616cea245823836ef5848ee4fc40aab5b6f  tokenizer/tokenizer.json",
+      "6b069e57db0ce0794c22547725275f22618809c4ef4249307337e651a0dfef8c  tokenizer/tokenizer_config.json",
+      "df853bf7fe424420011f3d0c47a05d7341aa9eefa7fb9f203ea4aada4ad95b72  model.safetensors"
+    ]
+  },
+  "laya-multilingual": {
+    "repo": "convaiinnovations/laya-multilingual",
+    "revision": "d271d5625fc09acfb6e28398584275fdbec9134f",
+    "sha256sums": [
+      "7add7c041b53f7091e65908553af79ab3f077946e5f2312d510ae13b17c7c134  config.json",
+      "83f6916d13ef0f556ac461f28308dc2bffa7ebeadee8ec9e2db5812020ea5bb4  encoder/config.json",
+      "25061739243b617ad88d1219ba6f8a9c86c5881ca28df024fa2d9b3b2fcc30c6  rl_agent_config.json",
+      "609d8f4c067cd3950f88594c5a802616cea245823836ef5848ee4fc40aab5b6f  tokenizer/tokenizer.json",
+      "424b69444bf7b5809dc2cd2e36d0bd71b8055124dd24274d6db3c655d38205e7  tokenizer/tokenizer_config.json",
+      "9d628fd971b700382ac6f65920a86f149777b2e748e0c955fb3b19695aa8f204  model.safetensors"
+    ]
+  },
+  "Intern-Decision-0.8B": {
+    "repo": "internlm/Intern-Decision-0.8B",
+    "revision": "42457fafd13d10d0b0d9be46cb30a23caa409994",
+    "sha256sums": [
+      "f1073c68b68e68ea82a576cf0865df14fc71408681b35724a4d17a214db5a97d  added_tokens.json",
+      "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80  chat_template.jinja",
+      "b90b86f35c8e6925ef74ee04d0e758f0a845c83a42089ad82bbaa948de9b4204  config.json",
+      "62664f5bebb593e825370f82b2733edd13b16118b436d09db2f0c36405b9b4ea  inference.py",
+      "3bd640ba6d8da8f5844f3548b7e2184fc664dd670e1447e425a48dbaaad1ef43  merges.txt",
+      "f71a08fca77f74382c1b358bbf958bdbc9f82008c1bd7e9a842fc412eeec3ba9  model.safetensors.index.json",
+      "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516  preprocessor_config.json",
+      "02c0c88f275a15197a3b600ccd6ae7976e9b8b67e8eb5d7500d256d91cb6791b  special_tokens_map.json",
+      "94a639c4b33b192cc5a22cd3d7f0aaf6d97efa9577957a0382b55292ca4f0f00  tokenizer.json",
+      "f26d55ed6da1fc0de69fbaefae7b855f762e36d0052c05f4fdec312f72a22ae1  tokenizer_config.json",
+      "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13  video_preprocessor_config.json",
+      "4ab0d5c096294054b66444a116a20baf6e29998fc1fae410ffe4b6fadbc56b5c  vocab.json",
+      "4acc4bd67febb2466ef7c282099fd05ee0ba47b853b6c49b9e763fb642957820  model-language-0001-save_rank0.safetensors",
+      "7f81b4ab1b4434c4d0322c849525337c1746f0ca4b9beac107a94e23b2952fee  model-projector-0001-save_rank0.safetensors",
+      "bf8e03e3be40018e51037b46bb8ebe0471e2aceb394ad988632cce2c87d2e177  model-vision-0001-save_rank0.safetensors"
+    ]
+  }
+}

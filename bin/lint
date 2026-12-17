@@ -1,0 +1,36 @@
+#!/bin/zsh -f
+set -eu
+
+root=${0:A:h:h}
+if (( $# > 1 )) || { (( $# == 1 )) && [[ $1 != --path-test ]]; }; then
+  print -u2 'Usage: lint [--path-test]'
+  exit 2
+fi
+
+for tool in python3 nix-instantiate; do
+  if ! (( $+commands[$tool] )); then
+    print -u2 "Missing required tool: $tool"
+    exit 1
+  fi
+done
+
+command python3 -B "$root/bin/check-tool-versions"
+
+for file in "$root/mise/gitleaks/install.zsh" "$root/bin/lint" "$root/bin/cortex-mcp" "$root/bin/mise-only-exec" "$root"/shell/*(N.) "$root"/nix/modules/zsh/*.zsh(N.) "$root"/tests/*.zsh(N.); do
+  /bin/zsh -n "$file"
+done
+print 'PASS: zsh syntax'
+
+for file in "$root"/nix/**/*.nix(N.) "$root"/homebrew/*.nix(N.); do
+  command nix-instantiate --parse "$file" > /dev/null
+done
+print 'PASS: Nix syntax'
+
+command python3 -c 'import ast, pathlib, sys; ast.parse(pathlib.Path(sys.argv[1]).read_text())' "$root/bin/dotfiles"
+command python3 -c 'import ast, pathlib, sys; ast.parse(pathlib.Path(sys.argv[1]).read_text())' "$root/bin/dotfiles-homebrew"
+command python3 -IB -c 'import ast, pathlib, sys; ast.parse(pathlib.Path(sys.argv[1]).read_text())' "$root/bin/dotfiles-secrets"
+print 'PASS: Python syntax'
+
+if (( $# == 1 )); then
+  /bin/zsh -f "$root/tests/shell-path.zsh"
+fi

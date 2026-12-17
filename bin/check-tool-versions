@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Require explicit release versions in repo-owned mise TOML without running mise."""
+from pathlib import Path
+import re
+import sys
+import tomllib
+
+
+def check_version(value):
+    if isinstance(value, str) and value.strip():
+        if any(part.strip().casefold() == 'latest' for part in value.split(':')):
+            raise ValueError('latest is forbidden; use a reviewed explicit version')
+        if not re.fullmatch(r'v?\d+(?:\.\d+){2,}(?:[a-zA-Z][\w.-]*|[-+][\w.+-]+)?|ref:[0-9a-fA-F]{40}|ref:[0-9a-fA-F]{64}', value):
+            raise ValueError('use a full release version or ref:<full commit>; floating requests are forbidden')
+    elif isinstance(value, dict) and 'version' in value:
+        check_version(value['version'])
+    elif isinstance(value, list) and value:
+        for entry in value:
+            check_version(entry)
+    else:
+        raise ValueError('an explicit version is required; implicit latest is forbidden')
+
+
+def main():
+    root = Path(__file__).resolve().parents[1]
+    paths = [Path(arg) for arg in sys.argv[1:]] if len(sys.argv) > 1 else sorted((root / 'mise').rglob('*.toml'))
+    if not paths:
+        print('FAIL: no mise TOML files found', file=sys.stderr)
+        return 1
+    failed = False
+    for path in paths:
+        try:
+            with path.open('rb') as file:
+                config = tomllib.load(file)
+            tools = config.get('tools', {})
+            if not isinstance(tools, dict):
+                raise ValueError('[tools] must be a table')
+        except (OSError, ValueError) as error:
+            print(f'FAIL: {path}: {error}', file=sys.stderr)
+            failed = True
+            continue
+        for name, value in tools.items():
+            try:
+                check_version(value)
+            except ValueError as error:
+                print(f'FAIL: {path}: tools.{name}: {error}', file=sys.stderr)
+                failed = True
+    if not failed:
+        print('PASS: mise tool declarations use explicit release versions')
+    return int(failed)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

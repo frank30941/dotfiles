@@ -1,0 +1,734 @@
+"""Read-only diagnostics for dotfiles and known system entries."""
+from hashlib import file_digest
+from pathlib import Path
+import json
+import os
+import plistlib
+import pwd
+import re
+import runpy
+import stat
+import subprocess
+import sys
+import tomllib
+from xml.parsers.expat import ExpatError
+
+
+DARWIN_STORE = Path('/nix/store')
+DARWIN_CURRENT = Path('/run/current-system')
+DARWIN_PROFILE = Path('/nix/var/nix/profiles/system')
+DISK_WATCH_LABEL = 'org.nixos.dotfiles-disk-watch'
+
+
+def check_darwin_source(root, report):
+    host = 'nix/hosts/darwin.nix'
+    module = 'nix/modules/darwin/disk-watch.nix'
+    script = 'nix/modules/darwin/disk-watch.pl'
+    required = ('nix/flake.nix', 'nix/flake.lock', host, 'nix/homebrew-manifest.nix',
+                'nix/modules/darwin/homebrew.nix', module, script)
+    try:
+        for name in required:
+            path = root / name
+            if path.resolve(strict=True) != path or not path.is_file():
+                report('FAIL', 'Darwin source', f'{name} is not a regular repo source file')
+                return None, None
+        flake_source = (root / 'nix/flake.nix').read_text()
+        host_source = (root / host).read_text()
+        module_source = (root / module).read_text()
+        payload = (root / script).read_bytes().decode()
+    except FileNotFoundError:
+        report('FAIL', 'Darwin source', 'required Darwin source missing')
+        return None, None
+    except (OSError, RuntimeError, ValueError):
+        report('UNKNOWN', 'Darwin source', 'required Darwin source could not be inspected')
+        return None, None
+
+    imports = re.search(r'\bimports\s*=\s*\[([^\]]*)\]', host_source)
+    paths = set(re.sub(r'#[^\n]*', '', imports[1]).split()) if imports else set()
+    if (not re.search(r'(?m)^\s*darwinConfigurations\.local\s*=', flake_source)
+            or './hosts/darwin.nix' not in flake_source
+            or not {'../modules/darwin/homebrew.nix', '../modules/darwin/disk-watch.nix'} <= paths
+            or 'builtins.readFile ./disk-watch.pl' not in module_source or not payload.strip()):
+        report('FAIL', 'Darwin source', 'expected flake host, host imports or collector reference missing')
+        return None, None
+    if ('specialArgs = { inherit account; };' not in flake_source
+            or 'builtins.readFile ./account.json' not in flake_source
+            or not re.search(r'(?m)^\s*system\.primaryUser\s*=\s*account\.username\s*;', host_source)):
+        report('FAIL', 'Darwin source', 'expected local primary user binding missing')
+        return payload, None
+    try:
+        primary_user = pwd.getpwuid(os.getuid()).pw_name
+    except (KeyError, OSError):
+        report('UNKNOWN', 'Darwin source', 'local account unavailable')
+        return payload, None
+    report('PASS', 'Darwin source', 'required repo files and references found (static check; no Nix evaluation)')
+    return payload, primary_user
+
+
+def check_home_loaders(root, home, env, report):
+    for name in ('zshenv', 'zprofile'):
+        entry = home / f'.{name}'
+        expected = f'source "$HOME/.dotfiles/shell/{name}"\n'.encode()
+        try:
+            if env.get('ZDOTDIR') and Path(env['ZDOTDIR']).resolve() != home.resolve():
+                report('UNKNOWN', entry.name, 'ZDOTDIR selects another directory; not inspected')
+                continue
+            info = entry.lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_size != len(expected):
+                report('UNKNOWN', entry.name, 'not the documented one-line loader; contents not inspected')
+                continue
+            with entry.open('rb') as stream:
+                matches = stream.read(len(expected) + 1) == expected
+            if not matches or (home / '.dotfiles/shell' / name).resolve(strict=True) != root / 'shell' / name:
+                report('UNKNOWN', entry.name, 'documented loader to this checkout could not be confirmed')
+            elif not (root / 'shell' / name).is_file() or not os.access(root / 'shell' / name, os.R_OK):
+                report('FAIL', entry.name, 'repo target is not a readable file')
+            else:
+                report('PASS', entry.name, 'documented loader points to this repo (not executed)')
+        except FileNotFoundError:
+            report('FAIL', entry.name, 'required loader or repo target missing')
+        except (OSError, RuntimeError):
+            report('UNKNOWN', entry.name, 'loader could not be inspected')
+
+
+def check_disk_watch_plists(generation, payload, installed_path, report):
+    name = DISK_WATCH_LABEL + '.plist'
+
+    def read_plist(path, allowed_root, allow_store_link=False):
+        resolved = path.resolve(strict=True)
+        if not resolved.is_relative_to(allowed_root) or not resolved.is_file():
+            raise ValueError()
+        if not allow_store_link and resolved != path:
+            raise ValueError()
+        with resolved.open('rb') as stream:
+            data = stream.read(65537)
+        if len(data) > 65536:
+            raise ValueError()
+        return plistlib.loads(data)
+
+    try:
+        generated = read_plist(generation / 'user/Library/LaunchAgents' / name, DARWIN_STORE,
+                               allow_store_link=True)
+    except FileNotFoundError:
+        report('WARN', 'disk-watch generation', 'active generation does not contain the disk-watch LaunchAgent')
+        return
+    except (OSError, RuntimeError, ValueError, ExpatError, OverflowError):
+        report('UNKNOWN', 'disk-watch generation', 'generated plist could not be inspected')
+        return
+
+    expected = {
+        'Label': DISK_WATCH_LABEL,
+        'ProcessType': 'Background',
+        'ProgramArguments': ['/usr/bin/perl', '-e', payload],
+        'StartCalendarInterval': {'Weekday': 1, 'Hour': 10, 'Minute': 0},
+    }
+    if payload is None:
+        report('UNKNOWN', 'disk-watch generation', 'generated plist exists; repo collector unavailable for comparison')
+    elif generated == expected:
+        report('PASS', 'disk-watch generation', 'generated plist matches the repo collector and weekly schedule')
+    else:
+        report('WARN', 'disk-watch generation', 'generated plist differs from the repo collector or expected settings')
+
+    if installed_path is None:
+        report('UNKNOWN', 'disk-watch plist', 'check the installed plist as the configured primary user')
+        return
+    try:
+        installed = read_plist(installed_path, installed_path.parent)
+    except FileNotFoundError:
+        report('FAIL', 'disk-watch plist', 'generation includes the agent but installed user plist is missing')
+    except (OSError, RuntimeError, ValueError, ExpatError, OverflowError):
+        report('UNKNOWN', 'disk-watch plist', 'installed user plist could not be inspected')
+    else:
+        if installed == generated:
+            report('PASS', 'disk-watch plist', 'installed user plist matches the active generation')
+            return True
+        else:
+            report('FAIL', 'disk-watch plist', 'installed user plist differs from the active generation')
+
+
+def check_darwin_live(home, payload, primary_user, report):
+    if sys.platform != 'darwin':
+        report('UNKNOWN', 'Darwin generation', 'live Darwin checks require macOS')
+        report('UNKNOWN', 'disk-watch generation', 'generated plist check requires macOS')
+        report('UNKNOWN', 'disk-watch launchd', 'GUI registration requires macOS')
+        return
+    uid = os.getuid()
+    installed_path = None
+    managed = False
+    try:
+        account = pwd.getpwuid(uid)
+        if uid != 0 and account.pw_name == primary_user and Path(account.pw_dir).resolve() == home.resolve():
+            installed_path = home.resolve() / 'Library/LaunchAgents' / (DISK_WATCH_LABEL + '.plist')
+    except (OSError, RuntimeError, KeyError):
+        pass
+    try:
+        generation = DARWIN_CURRENT.resolve(strict=True)
+        if generation.parent != DARWIN_STORE or not (generation / 'activate').is_file():
+            report('UNKNOWN', 'Darwin generation', 'current-system is not a recognizable Darwin store generation')
+            report('UNKNOWN', 'disk-watch generation', 'no usable active generation for plist inspection')
+        else:
+            if DARWIN_PROFILE.resolve() == generation:
+                report('PASS', 'Darwin generation', f'current-system matches system profile ({generation.name})')
+            else:
+                report('WARN', 'Darwin generation', 'current-system and system profile select different targets')
+            managed = check_disk_watch_plists(generation, payload, installed_path, report)
+    except (OSError, RuntimeError):
+        report('UNKNOWN', 'Darwin generation', 'current-system or system profile unavailable')
+        report('UNKNOWN', 'disk-watch generation', 'no usable active generation for plist inspection')
+
+    try:
+        if installed_path is None:
+            report('UNKNOWN', 'disk-watch launchd', 'run as the configured primary user with its own HOME')
+            return
+        result = subprocess.run(['/bin/launchctl', 'print', f'gui/{uid}/{DISK_WATCH_LABEL}'],
+                                capture_output=True,
+                                env={'LC_ALL': 'C'}, text=True, errors='replace', timeout=5)
+    except (OSError, RuntimeError, KeyError, subprocess.TimeoutExpired):
+        report('UNKNOWN', 'disk-watch launchd', 'GUI registration could not be queried')
+        return
+    if result.returncode == 0:
+        report('PASS', 'disk-watch launchd', 'label registered in the current GUI domain (job execution not checked)')
+        match = re.search(r'(?m)^\s*path = ([^\r\n]+)$', result.stdout)
+        source = Path(match[1]) if match else None
+        if source == installed_path and managed:
+            report('PASS', 'disk-watch launchd source', 'registration points to the user plist that matches the generation')
+        elif source == installed_path:
+            report('WARN', 'disk-watch launchd source', 'registration points to the user plist; generation management unconfirmed')
+        else:
+            report('UNKNOWN', 'disk-watch launchd source', 'registration source could not be confirmed')
+    elif f'Could not find service "{DISK_WATCH_LABEL}"' in result.stderr:
+        report('WARN', 'disk-watch launchd', 'label not registered in the current GUI domain')
+    else:
+        report('UNKNOWN', 'disk-watch launchd', 'GUI registration unavailable or access denied')
+
+
+def scan_commands(directory, index, commands, report):
+    """Inspect one directory level. Never read or print arbitrary entry contents/names."""
+    label = f'PATH[{index}]'
+    dangling = unknown = 0
+    try:
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                try:
+                    info = entry.stat()
+                    if stat.S_ISREG(info.st_mode) and os.access(entry.path, os.X_OK):
+                        commands.setdefault(entry.name, []).append(index)
+                except FileNotFoundError:
+                    if entry.is_symlink():
+                        dangling += 1
+                    else:
+                        unknown += 1
+                except OSError:
+                    unknown += 1
+    except OSError:
+        report('UNKNOWN', label, 'directory scan incomplete')
+    if dangling:
+        report('WARN', label, f'dangling links={dangling}')
+    if unknown:
+        report('UNKNOWN', label, f'entries with unavailable metadata={unknown}')
+
+
+def check_path_health(env, installs, tools, specs, report, emit):
+    # Only compare known storage names, never guess a backend from an arbitrary path.
+    keys = {storage: key for key, storage, _ in specs.values()}
+    directories = env['PATH'].split(os.pathsep) if 'PATH' in env else []
+    if not directories:
+        report('WARN', 'PATH', 'unset')
+    seen, commands = {}, {}
+    duplicates = missing = mise_dirs = 0
+    for index, raw in enumerate(directories, 1):
+        label = f'PATH[{index}]'
+        directory = Path(raw)
+        if not raw or not directory.is_absolute():
+            kind = 'relative' if raw else 'empty'
+            report('WARN', label, f'{kind} component depends on working directory; inventory skipped')
+            continue
+        try:
+            info = directory.stat()
+        except FileNotFoundError:
+            missing += 1
+            report('WARN', label, 'missing directory')
+            continue
+        except NotADirectoryError:
+            report('WARN', label, 'not a directory')
+            continue
+        except OSError:
+            report('UNKNOWN', label, 'directory metadata unavailable')
+            continue
+        if not stat.S_ISDIR(info.st_mode):
+            report('WARN', label, 'not a directory')
+            continue
+        identity = (info.st_dev, info.st_ino)
+        if identity in seen:
+            duplicates += 1
+            report('WARN', label, f'same directory as PATH[{seen[identity]}]')
+            continue
+        seen[identity] = index
+        if info.st_mode & stat.S_IWOTH:
+            report('WARN', label, 'world-writable directory mode')
+        if not os.access(directory, os.X_OK):
+            report('UNKNOWN', label, 'directory not searchable')
+            continue
+        if directory.is_relative_to(installs):
+            parts = directory.relative_to(installs).parts
+            if len(parts) >= 2 and '..' not in parts:
+                mise_dirs += 1
+                storage, version = parts[:2]
+                key = keys.get(storage, storage)
+                if key in tools:
+                    values = tools[key]
+                    values = values if isinstance(values, list) else [values]
+                    versions = [v.get('version') if isinstance(v, dict) else v for v in values]
+                    if version not in versions:
+                        report('WARN', label, f'{key} differs from global mise declaration; check project overrides')
+        scan_commands(directory, index, commands, report)
+
+    emit(f'PATH inventory: entries={len(directories)} unique_dirs={len(seen)} duplicates={duplicates} '
+         f'missing={missing} mise_dirs={mise_dirs}')
+    emit(f'PATH commands (observed): executable_entries={sum(map(len, commands.values()))} '
+         f'names={len(commands)} multiple_entries={sum(len(v) > 1 for v in commands.values())}')
+    tracked = ('uv', 'pnpm', 'uvx', 'pnpx', 'node', 'npm', 'npx', 'corepack', 'yarn',
+               'mise', 'brew', 'nix', 'python3', 'pip3', 'git', 'rg', 'omlx', 'go',
+               'bazel', 'bazelisk', 'kubectl', 'asyncapi', 'mssql')
+    positions = [name + '=' + ','.join(map(str, commands[name])) for name in tracked if name in commands]
+    for start in range(0, len(positions), 6):
+        emit('PATH positions (1-based): ' + ' '.join(positions[start:start + 6]))
+    emit('PATH inventory counts each absolute directory once. Multiple entries may be wrappers or shims.')
+
+
+def check_pii(root, home, report):
+    def regular(path):
+        if path.resolve() != path or not stat.S_ISREG(path.stat().st_mode):
+            raise ValueError
+        return path
+
+    def verify(path, source, name):
+        # Extract public digest constants without importing the scanners.
+        matches = re.findall(rf"^{name} = '([0-9a-f]{{64}})'$", regular(root / source).read_text(), re.M)
+        with regular(path).open('rb') as stream:
+            if matches != [file_digest(stream, 'sha256').hexdigest()]:
+                raise ValueError
+
+    def check(name, operation):
+        try:
+            operation()
+        except (FileNotFoundError, ValueError, KeyError, TypeError, SyntaxError):
+            report('FAIL', name, 'required source or entry missing, redirected or invalid')
+        except (OSError, RuntimeError):
+            report('UNKNOWN', name, 'could not inspect entry')
+        else:
+            report('PASS', name, 'static check passed')
+
+    def policy():
+        module = regular(root / 'bin/pii_policy.py')
+        runpy.run_path(str(module))['load_policy'](root, home, False)
+
+    def detector():
+        verify(root / 'config/privacy/gitleaks-pii.toml', 'bin/pii_detect.py', 'CONFIG_SHA256')
+
+    def binary():
+        pin = regular(root / 'mise/gitleaks/mise.toml')
+        version = tomllib.loads(pin.read_text())['tools']['github:gitleaks/gitleaks']['version']
+        if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+            raise ValueError
+        tool = (home / '.local/share/dotfiles/mise-gitleaks/installs'
+                / 'github-gitleaks-gitleaks' / version / 'gitleaks')
+        if tool.resolve() != tool:
+            raise ValueError
+        try:
+            tool.lstat()
+        except FileNotFoundError:
+            report('WARN', 'PII Gitleaks', 'pinned binary not installed')
+            return
+        verify(tool, 'bin/dotfiles-secrets', 'BINARY_SHA256')
+        if not os.access(tool, os.X_OK):
+            raise ValueError
+        report('PASS', 'PII Gitleaks', 'pinned binary hash and executable mode match')
+
+    def declarations():
+        for name in ('dotfiles', 'dotfiles-pii', 'dotfiles-secrets', 'check-public-commit', 'pii_push.py'):
+            regular(root / 'bin' / name)
+        # Match the repo's local hook layout, without loading a YAML implementation.
+        source = regular(root / '.pre-commit-config.yaml').read_text()
+        blocks = re.split(r'^      - id: ', source, flags=re.M)
+        for mode, stage in [('staged', 'pre-commit'), ('message', 'commit-msg')]:
+            matches = [b.splitlines()[1:] for b in blocks[1:] if b.startswith(f'pii-{mode}\n')]
+            if len(matches) != 1:
+                raise ValueError
+            lines = matches[0]
+            stages = [line for line in lines if line.startswith('        stages:')]
+            if not stages and mode == 'staged' and 'default_stages: [pre-commit]' in blocks[0].splitlines():
+                stages = ['        stages: [pre-commit]']
+            if (stages != [f'        stages: [{stage}]']
+                    or f'        entry: python3 -IB bin/dotfiles pii {mode}' not in lines
+                    or '        language: system' not in lines
+                    or '        always_run: true' not in lines
+                    or (mode == 'staged' and '        pass_filenames: false' not in lines)
+                    or (mode == 'message' and '        pass_filenames: false' in lines)):
+                raise ValueError
+        push = regular(root / 'bin/pre-push')
+        command = 'print -rn -- "$updates" | python3 -IB bin/dotfiles pii push'
+        if not os.access(push, os.X_OK) or command not in push.read_text().splitlines():
+            raise ValueError
+
+    check('PII policy', policy)
+    check('PII detector', detector)
+    check('PII hook declarations', declarations)
+    try:
+        binary()
+    except (ValueError, KeyError, TypeError, FileNotFoundError):
+        report('FAIL', 'PII Gitleaks', 'invalid pin or damaged installation')
+    except (OSError, RuntimeError):
+        report('UNKNOWN', 'PII Gitleaks', 'could not inspect pinned binary')
+
+    # Check metadata only. Never follow external hook links or open Git config.
+    hooks = root / '.git/hooks'
+    try:
+        if (root / '.git').is_symlink() or not (root / '.git').is_dir() or hooks.is_symlink():
+            report('UNKNOWN', 'PII hooks', 'default Git hooks directory unavailable or redirected')
+            return
+        for name in ('pre-commit', 'commit-msg', 'pre-push'):
+            path = hooks / name
+            label = f'PII default {name}'
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                report('WARN', label, 'not installed at default location')
+                continue
+            if stat.S_ISLNK(info.st_mode):
+                if name == 'pre-push' and path.readlink() in (Path('../../bin/pre-push'), root / 'bin/pre-push'):
+                    target = root / 'bin/pre-push'
+                    if target.is_file() and os.access(target, os.X_OK) and target.resolve() == target:
+                        report('PASS', label, 'linked to repo entry')
+                    else:
+                        report('FAIL', label, 'repo entry missing or broken')
+                else:
+                    report('UNKNOWN', label, 'external link not inspected')
+            elif not stat.S_ISREG(info.st_mode) or not os.access(path, os.X_OK):
+                report('FAIL', label, 'invalid or non-executable hook')
+            else:
+                report('UNKNOWN', label, 'executable present; provider not verified')
+        report('UNKNOWN', 'PII hooks', 'effective hooksPath and runtime behavior not verified')
+    except OSError:
+        report('UNKNOWN', 'PII hooks', 'default hook metadata unavailable')
+
+
+def diagnose(root, home, env, emit=print, error=None):
+    if error is None:
+        error = lambda message: print(message, file=sys.stderr)
+    counts = dict.fromkeys(('PASS', 'WARN', 'FAIL', 'UNKNOWN'), 0)
+    emit('Read-only doctor: repo declarations, PII checks, Darwin generation, disk-watch, shell entries and inherited PATH.')
+    emit('PASS = check passed; WARN = review needed; FAIL = broken requirement; UNKNOWN = not verified.')
+    emit('The only system query is launchctl print for the disk-watch label. No activation, hooks, network or repairs.')
+
+    def report(level, name, detail):
+        counts[level] += 1
+        emit(f'{level} {name}: {detail}')
+
+    def executable(path):
+        return path.is_file() and os.access(path, os.X_OK)
+
+    def lookup(name):
+        # Empty PATH components mean the current directory, just as in a shell.
+        if 'PATH' not in env:
+            return None
+        for directory in env['PATH'].split(os.pathsep):
+            path = Path(directory or '.') / name
+            try:
+                if executable(path):
+                    return path.absolute()
+            except OSError:
+                # An inaccessible candidate must not abort other diagnostics.
+                continue
+        return None
+
+    def check_path(name, expected, label, installed_entries=()):
+        actual = lookup(name)
+        if actual is None:
+            report('FAIL', name, 'not found on inherited PATH')
+        elif actual == expected.absolute():
+            report('PASS', name, 'PATH selects expected entry: ' + label)
+        elif actual in installed_entries:
+            report('PASS', name, 'PATH selects declared installation entry')
+        else:
+            # Caller paths may contain private data.
+            report('WARN', name, 'another PATH entry takes precedence; may be an intentional override')
+
+    def check_shim(name, shim):
+        if not executable(shim):
+            report('FAIL', name, 'mise shim missing, broken or not executable')
+        elif shim.is_symlink() and shim.resolve() == Path('/opt/homebrew/bin/mise').resolve():
+            report('PASS', name, 'shim points to expected mise provider')
+        else:
+            report('UNKNOWN', name, 'shim exists; provider not confirmed without execution')
+
+    def read_package(meta, package):
+        if not meta.is_file():
+            raise ValueError()
+        value = json.loads(meta.read_text())
+        found = value.get('version')
+        if not isinstance(found, str) or value.get('name') != package:
+            raise ValueError()
+        check_version(found)
+        return value
+
+    def check_npm_entries(name, install, version, package):
+        install_root = install.resolve()
+        if install_root != installs.resolve() / install.parent.name / version:
+            report('UNKNOWN', name, 'declared installation points elsewhere; not inspected')
+            return set()
+        if not install.is_dir():
+            report('FAIL', name, 'declared installation directory not found')
+            return set()
+
+        entries = set()
+        layouts = [install / prefix / package / 'package.json' for prefix in ('node_modules', 'lib/node_modules')]
+        present = [meta for meta in layouts if meta.exists() or meta.is_symlink()]
+        if not present:
+            report('UNKNOWN', name, 'declared package metadata unavailable')
+        for meta in present:
+            package_root = meta.parent.resolve()
+            resolved_meta = meta.resolve()
+            if not resolved_meta.is_relative_to(installs.resolve()):
+                report('UNKNOWN', name, 'declared package metadata outside managed installations; not read')
+                continue
+            if not package_root.is_relative_to(install_root) or not resolved_meta.is_relative_to(install_root):
+                report('UNKNOWN', name, 'declared package metadata outside declared installation; not read')
+                continue
+            if resolved_meta != package_root / 'package.json':
+                report('UNKNOWN', name, 'declared package metadata redirected; not read')
+                continue
+            try:
+                value = read_package(resolved_meta, package)
+            except (OSError, ValueError, AttributeError):
+                report('UNKNOWN', name, 'declared package metadata invalid; contents not displayed')
+                continue
+            found = value['version']
+            report('PASS' if found == version else 'WARN', name,
+                   f'declared package version {found}; declaration {version}')
+
+            bins = value.get('bin')
+            if isinstance(bins, str):
+                bins = {package.split('/')[-1]: bins}
+            relative = bins.get(name) if isinstance(bins, dict) else None
+            if not isinstance(relative, str) or not relative:
+                report('FAIL', name, 'package command mapping missing')
+                continue
+            target = (package_root / relative).resolve()
+            if not target.is_relative_to(package_root):
+                report('UNKNOWN', name, 'command target outside package; not inspected')
+                continue
+            matched = set()
+            wrapper = meta.parents[len(Path(package).parts)] / '.bin' / name
+            for entry in (install / 'bin' / name, wrapper):
+                resolved = entry.resolve()
+                if not resolved.is_relative_to(install_root) or not executable(entry):
+                    continue
+                if entry.is_symlink() and resolved == target:
+                    report('PASS', name, 'installed entry matches package mapping (not runtime verification)')
+                    matched.add(entry)
+                elif entry == wrapper and not entry.is_symlink() and target.is_file():
+                    report('PASS', name, 'installed wrapper and package command target exist (wrapper contents not inspected)')
+                    matched.add(entry)
+            if not matched:
+                report('FAIL', name, 'installed entry missing or does not match package mapping')
+            if found == version:
+                entries.update(matched)
+        return entries
+
+    def check_retained_corepack(inventory):
+        if not inventory.resolve().is_relative_to((root / 'mise').resolve()):
+            report('FAIL', 'retained CLI', 'inventory outside repo; not read')
+            return
+        current = tomllib.loads(inventory.read_text()).get('current_corepack', {})
+        try:
+            node_version = current.get('node_version')
+            version = current.get('version')
+            for value in (node_version, version):
+                if not isinstance(value, str):
+                    raise ValueError()
+                check_version(value)
+        except (ValueError, AttributeError):
+            report('FAIL', 'retained CLI', 'invalid inventory; installations not inspected')
+            return
+
+        name = 'corepack'
+        shim = data / 'shims' / name
+        check_shim(name, shim)
+        entries = check_corepack_install(name, node_version, version)
+        check_path(name, shim, 'mise/shims/corepack', entries)
+
+    def check_corepack_install(name, node_version, version):
+        prefix = installs / 'node' / node_version
+        meta = prefix / 'lib/node_modules/corepack/package.json'
+        if (not prefix.resolve().is_relative_to(installs.resolve()) or
+                not meta.resolve().is_relative_to(prefix.resolve())):
+            report('UNKNOWN', name, 'retained metadata outside expected installation; not read')
+            return ()
+        try:
+            value = read_package(meta.resolve(), name)
+        except (OSError, ValueError, AttributeError):
+            report('UNKNOWN', name, 'retained metadata unavailable or invalid; contents not displayed')
+            return ()
+        found = value['version']
+        report('PASS' if found == version else 'WARN', name,
+               f'retained package version {found}; inventory {version}')
+        bins = value.get('bin')
+        target = bins.get(name) if isinstance(bins, dict) else bins
+        if not isinstance(target, str) or not target:
+            report('FAIL', name, 'retained package command mapping missing')
+            return ()
+        expected = (meta.parent / target).resolve()
+        entry = prefix / 'bin' / name
+        if not expected.is_relative_to(meta.parent.resolve()):
+            report('UNKNOWN', name, 'retained command target outside package; not inspected')
+        elif not executable(entry) or entry.resolve() != expected:
+            report('FAIL', name, 'retained entry missing or does not match package mapping')
+        else:
+            report('PASS', name, 'retained entry matches package mapping (not runtime verification)')
+            if found == version:
+                return (entry,)
+        return ()
+
+    try:
+        check_version = runpy.run_path(str(root / 'bin/check-tool-versions'))['check_version']
+        tools = {}
+        files = sorted((root / 'mise').rglob('*.toml'))
+        if not files:
+            report('FAIL', 'declarations', 'no repo mise TOML files')
+        for file in files:
+            if not file.resolve().is_relative_to((root / 'mise').resolve()):
+                report('FAIL', file.name, 'declaration points outside repo mise directory; not read')
+                continue
+            try:
+                entries = tomllib.loads(file.read_text()).get('tools', {})
+                if not isinstance(entries, dict):
+                    raise ValueError()
+                for name, value in entries.items():
+                    try:
+                        check_version(value)
+                    except ValueError:
+                        report('FAIL', name, 'invalid fixed version declaration')
+                    if name in tools:
+                        report('WARN', name, 'duplicate declaration; effective precedence not evaluated')
+                    tools[name] = value
+            except (OSError, ValueError):
+                report('FAIL', file.name, 'cannot read or parse repo declaration')
+        if files and not counts['FAIL']:
+            report('PASS', 'declarations', f'{len(tools)} fixed tool declarations checked')
+
+        payload, primary_user = check_darwin_source(root, report)
+        check_darwin_live(home, payload, primary_user, report)
+        check_home_loaders(root, home, env, report)
+        check_pii(root, home, report)
+
+        data = Path(env.get('MISE_DATA_DIR') or home / '.local/share/mise').absolute()
+        installs = data / 'installs'
+        migrated = {'adr', 'gitnexus', 'gws', 'yarn', 'yarnpkg'}
+        specs = {
+            'adr': ('npm:adr', 'npm-adr', 'adr'),
+            'gitnexus': ('npm:gitnexus', 'npm-gitnexus', 'gitnexus'),
+            'gws': ('npm:@googleworkspace/cli', 'npm-googleworkspace-cli', '@googleworkspace/cli'),
+            'yarn': ('npm:corepack', 'npm-corepack', 'corepack'),
+            'yarnpkg': ('npm:corepack', 'npm-corepack', 'corepack'),
+            'pi': ('npm:@earendil-works/pi-coding-agent', 'npm-earendil-works-pi-coding-agent', '@earendil-works/pi-coding-agent'),
+            'defuddle': ('npm:defuddle', 'npm-defuddle', 'defuddle'),
+            'mssql': ('npm:sql-cli', 'npm-sql-cli', 'sql-cli'),
+            'asyncapi': ('npm:@asyncapi/cli', 'npm-asyncapi-cli', '@asyncapi/cli'),
+            'node': ('node', 'node', None),
+            'npm': ('node', 'node', None),
+            'npx': ('node', 'node', None),
+            'markdownlint-cli2': ('npm:markdownlint-cli2', 'npm-markdownlint-cli2', 'markdownlint-cli2'),
+            'redocly': ('npm:@redocly/cli', 'npm-redocly-cli', '@redocly/cli'),
+            'openapi': ('npm:@redocly/cli', 'npm-redocly-cli', '@redocly/cli'),
+            'openwiki': ('npm:openwiki', 'npm-openwiki', 'openwiki'),
+            'uv': ('uv', 'uv', None),
+            'pnpm': ('pnpm', 'pnpm', 'pnpm'),
+            'pnpx': ('pnpm', 'pnpm', 'pnpm'),
+        }
+        check_path_health(env, installs, tools, specs, report, emit)
+        for name, (key, install_name, package) in specs.items():
+            declaration = tools.get(key)
+            version = declaration.get('version') if isinstance(declaration, dict) else declaration
+            if not isinstance(version, str):
+                report('UNKNOWN', name, 'single declared version unavailable')
+                continue
+            # Do not use malformed declarations as file paths.
+            try:
+                check_version(version)
+            except ValueError:
+                continue
+            install = installs / install_name / version
+            shim = data / 'shims' / name
+            shim_label = 'mise/shims/' + name
+            check_shim(name, shim)
+            if name in ('uv', 'pnpm'):
+                wrapper = root / 'bin/mise-only' / name
+                if not executable(wrapper):
+                    report('FAIL', name, 'required mise-only entry missing, broken or not executable')
+                elif lookup(name) != wrapper.absolute():
+                    report('FAIL', name, 'PATH bypasses required mise-only entry')
+                else:
+                    report('PASS', name, 'PATH selects expected entry: repo/bin/mise-only/' + name)
+            if install_name == 'pnpm':
+                entries = check_npm_entries(name, install, version, package)
+                if name == 'pnpx':
+                    check_path(name, shim, shim_label, entries)
+                continue
+            if name not in ('npm', 'npx'):
+                if install.is_dir():
+                    report('PASS', name, 'declared installation directory exists (not binary verification)')
+                elif key.startswith('npm:') and not executable(shim):
+                    report('WARN', name, 'declared installation directory not found; repo wrapper has no usable shim')
+                else:
+                    report('WARN', name, 'declared installation directory not found; backend layout may differ')
+            if name == 'node' and not executable(install / 'bin/node'):
+                report('FAIL', name, 'declared installation entry missing, broken or not executable')
+            if key == 'node' or key.startswith('npm:'):
+                wrapper = root / 'bin/mise-cli' / name
+                if not executable(wrapper):
+                    report('FAIL', name, 'expected command entry missing, broken or not executable')
+                check_path(name, wrapper, 'repo/bin/mise-cli/' + name)
+            elif name != 'uv':
+                check_path(name, shim, shim_label)
+
+            if name in migrated:
+                check_npm_entries(name, install, version, package)
+                continue
+
+            # Read only known package metadata inside managed installation trees.
+            if not package:
+                continue
+            layouts = [install / prefix / package / 'package.json'
+                       for prefix in ('node_modules', 'lib/node_modules')]
+            present = [meta for meta in layouts if meta.exists() or meta.is_symlink()]
+            if not present:
+                report('UNKNOWN', name, 'declared package metadata unavailable')
+            for meta in present:
+                resolved = meta.resolve()
+                if not resolved.is_relative_to(installs.resolve()):
+                    report('UNKNOWN', name, 'declared package metadata outside managed installations; not read')
+                    continue
+                try:
+                    value = read_package(resolved, package)
+                    found = value['version']
+                    report('PASS' if found == version else 'WARN', name,
+                           f'declared package version {found}; declaration {version}')
+                except (OSError, ValueError, AttributeError):
+                    report('UNKNOWN', name, 'declared package metadata invalid; contents not displayed')
+        inventory = root / 'mise/retained-cli.toml'
+        if inventory.exists() or inventory.is_symlink():
+            check_retained_corepack(inventory)
+        report('UNKNOWN', 'scope', 'project overrides, aliases/functions, runtime versions, private .zshrc, hook execution, MCP and network not inspected')
+    except (OSError, RuntimeError, ValueError):
+        error('ERROR doctor: diagnostic could not complete; no repair attempted (exit 2).')
+        return 2
+    emit('Summary: ' + ', '.join(f'{key}={value}' for key, value in counts.items()))
+    if counts['WARN']:
+        emit('Next: review reported differences before changing settings or activating a generation.')
+    if counts['FAIL']:
+        emit('Next: review the reported declaration/entry and its tool guide; doctor does not reinstall or repair it.')
+    emit('For a trusted project, use `mise which <command>` there to check the executable mise selects.')
+    emit('Guide: docs/tool-management-guide.md; recovery: docs/tool-management-runbook.md.')
+    emit('Exit: 1 if FAIL exists, otherwise 0 (WARN/UNKNOWN may remain); incomplete diagnostics use stderr and exit 2.')
+    return int(counts['FAIL'] > 0)

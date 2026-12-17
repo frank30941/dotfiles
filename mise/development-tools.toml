@@ -1,0 +1,45 @@
+[tools]
+"npm:adr" = "1.5.2"
+"npm:gitnexus" = "1.6.12"
+"npm:@googleworkspace/cli" = "0.22.5"
+"npm:@earendil-works/pi-coding-agent" = "1.5.0"
+"npm:defuddle" = "0.19.3"
+"npm:sql-cli" = "0.6.2"
+"npm:@asyncapi/cli" = "6.3.1"
+buf = "1.75.0"
+mage = "1.17.2"
+"npm:markdownlint-cli2" = "0.24.0"
+actionlint = "1.7.12"
+antigravity-cli = "1.1.7"
+bazel = "9.3.3"
+bazelisk = "1.30.0"
+"github:Tinder/bazel-diff" = { version = "76.0.0", asset_pattern = "bazel-diff-rust-macos-arm64", bin = "bazel-diff", checksum = "sha256:d77a3a959f780407fee667fd3e39f973e42970063078df8cc25b7609bd68d4e8" }
+"github:google/osv-scanner" = "2.7.1"
+go = "1.27.4"
+# Only expose Lean commands. Keep the bundled clang and ld off the shell PATH.
+lean = [
+  { version = "4.36.0", asset_pattern = "lean-4.36.0-darwin_aarch64.tar.zst", checksum = "sha256:49acada8749ad1343eff1224a3d2510ac61ed53363d37b5e738e8c587e7deabd", bin_path = "lean-bin", postinstall = 'cd "$MISE_TOOL_INSTALL_PATH" && mkdir -p lean-bin && for cmd in lean lake leanc; do ln -s "../lean-4.36.0-darwin_aarch64/bin/$cmd" lean-bin/ || exit 1; done' },
+  { version = "4.35.0", asset_pattern = "lean-4.35.0-darwin_aarch64.tar.zst", checksum = "sha256:c0c6f34f35ba1dcc5c4a5fd106fefab9eb5e8469712624dd2c868d51b63177c2", bin_path = "lean-bin", postinstall = 'cd "$MISE_TOOL_INSTALL_PATH" && mkdir -p lean-bin && for cmd in lean lake leanc; do ln -s "../lean-4.35.0-darwin_aarch64/bin/$cmd" lean-bin/ || exit 1; done' },
+]
+"github:conao3/lean-leanfran" = { version = "0.17.0", asset_pattern = "leanfran-v0.17.0-aarch64-apple-darwin.tar.gz", checksum = "sha256:d2fcf8a92a59974c1c8e3d60078a2255ae0911d91d6f17e3258b0793e96540c0" }
+"go:github.com/kitproj/go2lean/cmd/go2lean" = "0.9.0"
+"go:golang.org/x/tools/cmd/goimports" = "0.52.0"
+node = "24.22.3"
+"npm:@redocly/cli" = "2.77.0"
+"npm:openwiki" = "0.9.0"
+"npm:@openviking/cli" = "0.5.4"
+prek = "0.5.10"
+"github:rtk-ai/rtk" = { version = "1.2.1", asset_pattern = "rtk-oss-aarch64-apple-darwin.tar.gz", bin = "rtk", checksum = "sha256:5a37e5e8e016b559597024900e7b21cff7a0015aa189ac6ac80d461cbb4be65b" }
+yamlfmt = "0.21.0"
+yamllint = "1.38.0"
+uv = "0.13.7"
+pnpm = "10.34.10"
+kubectl = "1.37.2"
+minikube = "1.39.0"
+skaffold = "2.12.0"
+
+# Keep pnpm/pnpx on the dedicated pnpm provider; Corepack supplies Yarn.
+"npm:corepack" = "0.34.6"
+
+[tool_alias.pnpm]
+backend = "npm:pnpm"
