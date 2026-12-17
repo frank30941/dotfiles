@@ -65,3 +65,7 @@
 ## 回復
 
 依 [Runbook](docs/tool-management-runbook.md#回復) 判斷回復範圍。`bin/dotfiles rollback` 僅適用於[符合條件的 Home Manager activation](docs/tool-management-runbook.md#home-manager-回復條件)，不會還原 Git、私人 shell 檔案或 Homebrew 套件。
+
+## 授權
+
+本專案的原創程式碼與文件採用 [MIT 授權](LICENSE)。收錄的 OpenViking 共用程式庫沿用 [Apache License 2.0](bin/openviking-mcp-readonly/vendor/LICENSE)，來源與適用檔案見[第三方授權聲明](THIRD_PARTY_NOTICES.md)。
