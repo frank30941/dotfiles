@@ -1,6 +1,8 @@
 # Codex 與 Pi 共用設定
 
-[共用規則](../../agent-config/AGENTS.md) 與[自建技能清單](../../agent-config/local-skills.txt) 由 dotfiles 維護。repo 根目錄的 `AGENTS.md` 仍是 dotfiles 專案指令。技能內容留在已審閱的本機目錄，使用 Skills Manager 管理的技能與第三方套件沿用原本的入口。
+dotfiles 保存[共用指令](../../agent-config/AGENTS.md)、[公開技能部署清單](../../agent-config/local-skills.txt)與[繁體中文技術寫作](../../agent-config/skills/zh-tw-technical-writing/SKILL.md)的原始碼。Codex 與 Pi 的技能入口指向同一份原始碼，修改後開新工作階段即可重新載入。
+
+`bin/dotfiles-agent-links` 只自行連結 `AGENTS.md`。公開技能由 [Skills Manager CLI](skills-manager-cli.md#dotfiles-外部技能庫) 從外部技能庫 `agent-config/skills` 依清單部署，不執行全域同步。私有技能由[預設本機技能庫](skills-manager-cli.md#預設本機技能庫)另行管理。公開部署不需要私有技能，也不會移除清單外的入口。
 
 | 工具 | 預設入口 | 載入順序 |
 | --- | --- | --- |
@@ -11,11 +13,26 @@
 
 ## 檢查、套用與回復
 
-1. 從 repo 根目錄執行 `python3 -B bin/dotfiles-agent-links check` 檢查預設入口。若有原指令檔、覆寫、Pi fallback 或同名技能入口，先確認歸屬，將需要保留的原入口備份至 repo 外。入口有衝突時，工具停止且不覆寫；規則合併需個別審閱。
-2. HOME 寫入獲准後，對審閱通過且未占用的預設入口執行 `python3 -B bin/dotfiles-agent-links link`，再執行 `check`。只建立個別連結。若沒有清單指定的本機自建技能，會略過該技能並回報；不下載、安裝、同步或清理。規則與技能會在新的 agent 工作階段載入。
-3. 回復前逐一確認連結仍指向這次的來源，只移除這次新增的入口連結，再依備份還原曾移開的入口。保留原本的 Codex 技能目錄、其他 Pi 技能和專案設定。
+先依[獨立 CLI 安裝指南](skills-manager-cli.md#建置與選擇性啟用)確認 `~/.local/bin/skills-manager-cli` 為 1.43.3。兩個 Agent 的預設目錄都必須存在。從 dotfiles 根目錄操作。
 
-受控回歸測試使用 `python3 -B tests/agent-config.py`，用暫存 HOME 檢查連結與衝突處理。
+1. 執行 `python3 -IB bin/dotfiles-agent-links check`。此步驟只核對檔案與連結，不初始化資料庫。新機缺少指令或技能入口時會列出缺項。若已有不同來源或實體目錄，先比對內容並將舊入口備份至 repo 與技能搜尋路徑之外。相同目標的連結可由 CLI 接管。
+2. 執行 `python3 -IB bin/dotfiles-agent-links plan`。此步驟會初始化獨立的 external 資料庫，僅預演部署。確認只有 `zh-tw-technical-writing` 與 `codex`、`pi` 共兩組配對。
+3. 獲准後執行 `python3 -IB bin/dotfiles-agent-links link`，再執行 `check` 與 `plan`。應看到連結檢查通過且 `changed_pairs` 為零。可用 `skills-manager-cli --skills-root "$HOME/.dotfiles/agent-config/skills" skills status zh-tw-technical-writing` 核對部署紀錄。
+4. 回復時先用相同的 `--skills-root` 和 `skills undeploy <名稱> --agent codex --agent pi --dry-run` 核對目標。取得授權後才取消對應部署並還原備份。移出清單不會自動移除既有入口。保留無關技能和設定。
+
+執行 `.venv/bin/python -IB -m pytest tests/agent-config.py`，在暫存 HOME 和技能庫驗證預演、實際部署、重複套用、衝突及失敗處理。測試使用已安裝的獨立 CLI，不使用正式資料庫。
+
+## 技能漸進式載入測試
+
+在已安裝 ChatGPT 桌面版與 mise 管理的 Pi、Node 的 Mac，從 dotfiles 根目錄執行 `.venv/bin/python -IB tests/agent-skill-loading.py`。可在指令後指定 `LoadingTests.test_codex` 或 `LoadingTests.test_pi`。執行環境須允許本機 127.0.0.1 監聽隨機連接埠。
+
+測試在暫存 HOME 透過 Skills Manager 部署公開技能和合成測試技能，以本機 Responses 模擬服務接收 App 內附的 Codex 執行檔與 Pi 的請求。測試不使用正式金鑰、不保存請求或工作階段。任一工具缺少、逾時或載入結果不符時，測試失敗。
+
+1. 一般提示只能看到共用指令與每份技能各一個入口，不能帶入此技能正文或指南。
+2. 分別以 Codex 的 `$技能名稱` 與 Pi 的 `/skill:技能名稱` 指定兩份技能，核對請求只展開指定技能的正文與參考路徑，尚未帶入指南內容。
+3. 逐一要求工具讀取兩份技能各自的參考指南，確認下一次請求只包含該指南的內容。
+
+模擬服務固定指定讀取目標。驗證模型自主選擇時，另在隔離工作階段部署公開寫作技能，要求改寫一段技術文件，再要求修訂程式碼註解，不提示技能名稱。核對模型是否依任務先讀 `SKILL.md`，再按需選讀指南。桌面 GUI 與正式模型結果須分開記錄。
 
 ## Agent 換機驗收
 

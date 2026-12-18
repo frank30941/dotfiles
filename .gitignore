@@ -48,3 +48,11 @@ logs/
 !/git/public.conf
 !/git/work.conf
 !/git/ssh-github.conf
+
+# Skills Manager uses a dedicated external library. Keep only portable metadata.
+/agent-config/skills/.skills-manager/*
+!/agent-config/skills/.skills-manager/schema.json
+!/agent-config/skills/.skills-manager/skills/
+/agent-config/skills/.skills-manager/skills/*
+!/agent-config/skills/.skills-manager/skills/*.json
+/agent-config/skills/**/.idea/

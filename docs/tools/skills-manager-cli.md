@@ -14,6 +14,18 @@ CLI 依本 repo「Nix 為主」的原則管理。`nix/skills-manager-cli.nix` �
 
 新版 GUI 第一次啟動會發布配套 CLI 到 `~/.skills-manager/bin`。需要遵循官方 `manage-skills` 流程的 agent 應先解析該 bridge，驗證 `.version` 與 binary 完整；若 bridge 不完整應停止，不自行 fallback。現有 PATH 上的獨立 Nix CLI 仍保留，更新時須維持版本相容。
 
+## 預設本機技能庫
+
+私有技能用 Skills Manager 預設本機技能庫管理。使用 CLI 時省略 `--skills-root`，先確認預設庫位置在公開 repo 之外。技能名稱、內容、註冊資料與專案專用指令都留在本機，不寫入公開清單、共用指令、文件或測試。憑證不得放進任何技能庫。
+
+兩個技能庫共用 Agent 的部署目錄。請使用不同的技能名稱，先用 `skills deploy <名稱> --agent codex --agent pi --dry-run` 核對目標，遇到同名入口時先查明來源，不覆寫。獲准部署後，用 `skills status <名稱>` 核對兩個入口。換機時分開還原預設庫與公開技能，單靠 dotfiles 無法還原私有技能。
+
+## dotfiles 外部技能庫
+
+[部署流程](agent-config.md#檢查套用與回復)固定指定 `--skills-root "$HOME/.dotfiles/agent-config/skills"`。CLI 依技能庫路徑分開保存 `~/.skills-manager/external/` 下的狀態。日常編輯只改技能來源，不需要反覆匯入。不要對這個目錄執行預設庫搬移、整批更新或 Git 備份命令。
+
+新技能首次註冊時，先在隔離 HOME 的空白外部技能庫執行 `skills install --local <來源目錄>`。核對匯入結果後，保留技能目錄、CLI 產生的 `.skills-manager/schema.json` 和 `.skills-manager/skills/<id>.json`。每個技能保留原有 ID。確認來源類型為 local，沒有私人路徑或憑證，再將名稱加入清單。單獨複製技能目錄不會註冊，使用同一路徑作為來源和目的地也會失敗。不要納入資料庫、快取或本機預設組合。
+
 ## 技能內容更新界線
 
 更新 CLI 時不要連帶執行 `skills update --all` 或同步。依[供應鏈規則](../supply-chain-security.md)逐項確認上游、revision、本機修改與部署目的地。來源缺失或指回中央副本時，保留未知。CLI 雜湊不涵蓋技能、GUI bridge 或資料庫。

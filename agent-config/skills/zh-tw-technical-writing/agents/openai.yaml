@@ -1,0 +1,4 @@
+interface:
+  display_name: "繁體中文技術寫作"
+  short_description: "撰寫技術文章、設計文件與程式碼註解，使用自然精確的台灣繁體中文"
+  default_prompt: "請使用 $zh-tw-technical-writing 改寫提供的技術內容，依文章、設計文件或程式碼註解選擇合適的表達方式。"
