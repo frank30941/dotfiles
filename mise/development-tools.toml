@@ -2,7 +2,7 @@
 "npm:adr" = "1.5.2"
 "npm:gitnexus" = "1.6.12"
 "npm:@googleworkspace/cli" = "0.22.5"
-"npm:@earendil-works/pi-coding-agent" = "1.5.0"
+"npm:@earendil-works/pi-coding-agent" = "1.10.0"
 "npm:defuddle" = "0.19.3"
 "npm:sql-cli" = "0.6.2"
 "npm:@asyncapi/cli" = "6.3.1"

@@ -9,7 +9,8 @@ Pi 本體由 mise 的 npm backend 管理，`bin/mise-cli/pi` 轉交 shim，保�
 先依移轉指南準備 mise 的 Node 24.22.3，在一般 zsh 確認 `command -v node npm` 與 `node --version`，再安裝 Pi：
 
 ```sh
-NPM_CONFIG_IGNORE_SCRIPTS=true mise install npm:@earendil-works/pi-coding-agent@1.5.0
+pi_version=1.10.0
+NPM_CONFIG_IGNORE_SCRIPTS=true mise install "npm:@earendil-works/pi-coding-agent@$pi_version"
 ~/.dotfiles/bin/dotfiles doctor
 ```
 
@@ -26,6 +27,8 @@ pi install "npm:${PI_PACKAGE:?}@${PI_VERSION:?}"
 ## 更新與檢查
 
 依[供應鏈來源與更新規則](../supply-chain-security.md)逐項更新；不要以整批更新取得待審閱版本。
+
+`pi update --all` 可能先更新擴充，才回報本體不能自行更新。本體仍由 mise 選版；若 Homebrew 版 mise 在 Sigstore 驗證出現 `bad protocol version`，先確認是否低於 [2026.12.2](https://github.com/jdx/mise/releases/tag/v2026.12.2)，不要關閉驗證。
 
 1. 記錄目標套件的目前版本、可信上游、預定版本與本機修改；Pi 本體、npm 擴充及本機擴充分開處理。無法確認來源時先保留現況。
 2. 審閱該版變更、安裝腳本、間接依賴及權限需求，備份會被修改的設定與套件資料至 repo 外。直接版本 pin 不代表間接依賴已完整鎖定。
