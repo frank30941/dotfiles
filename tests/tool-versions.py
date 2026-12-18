@@ -1,101 +1,165 @@
-#!/usr/bin/env python3
+# Copyright (c) 2026 frank30941
 """Exercise the version policy on temporary TOML; never invoke mise."""
-from pathlib import Path
+
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
+
+from hamcrest import assert_that, equal_to, is_in
+
+run_process = runpy.run_path(
+    str(Path(__file__).resolve().with_name("fixture_process.py")),
+)["run_process"]
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class ToolVersionTests(unittest.TestCase):
-    def check_config(self, content):
-        with tempfile.TemporaryDirectory(prefix='dotfiles-version-test-') as directory:
-            config = Path(directory) / 'tools.toml'
-            config.write_text(content)
-            return subprocess.run([sys.executable, '-B', str(ROOT / 'bin/check-tool-versions'), str(config)],
-                                  capture_output=True, text=True)
+    """Regression tests for tool version."""
 
-    def test_accepts_pins_and_ignores_comments_and_other_fields(self):
-        result = self.check_config('''# latest is prohibited in versions
+    def check_config(self, content: str) -> subprocess.CompletedProcess:
+        """Validate a temporary mise declaration."""
+        with tempfile.TemporaryDirectory(prefix="dotfiles-version-test-") as directory:
+            config = Path(directory) / "tools.toml"
+            config.write_text(content)
+            return run_process(
+                [
+                    sys.executable,
+                    "-B",
+                    str(ROOT / "bin/check-tool-versions"),
+                    str(config),
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+
+    def test_accepts_pins_and_ignores_comments_and_other_fields(self) -> None:
+        """Verify accepts pins and ignores comments and other fields."""
+        result = self.check_config("""# latest is prohibited in versions
 [tools]
 node = "24.13.1"
 uv = ["0.13.7", "0.12.1"]
 "github:owner/tool" = { version = "1.2.3", asset_pattern = "latest-build" }
 [settings]
 example = "latest"
-''')
-        self.assertEqual(result.returncode, 0, result.stderr)
+""")
+        assert_that(result.returncode, equal_to(0), str(result.stderr))
 
-    def test_rejects_latest_in_each_supported_declaration_shape(self):
-        for declaration in ('"latest"', '{ version = "latest" }',
-                            '["1.2.3", "latest"]', '[{ version = "latest" }]',
-                            '"latest:24"', '"prefix:latest"', '" LATEST "'):
+    def test_rejects_latest_in_each_supported_declaration_shape(self) -> None:
+        """Verify rejects latest in each supported declaration shape."""
+        for declaration in (
+            '"latest"',
+            '{ version = "latest" }',
+            '["1.2.3", "latest"]',
+            '[{ version = "latest" }]',
+            '"latest:24"',
+            '"prefix:latest"',
+            '" LATEST "',
+        ):
             with self.subTest(declaration=declaration):
-                result = self.check_config('[tools]\nnode = ' + declaration + '\n')
-                self.assertEqual(result.returncode, 1, result.stderr)
-                self.assertIn('tools.toml', result.stderr)
-                self.assertIn('node', result.stderr)
-                self.assertIn('latest', result.stderr.lower())
+                result = self.check_config("[tools]\nnode = " + declaration + "\n")
+                assert_that(result.returncode, equal_to(1), str(result.stderr))
+                assert_that("tools.toml", is_in(result.stderr))
+                assert_that("node", is_in(result.stderr))
+                assert_that("latest", is_in(result.stderr.lower()))
 
-    def test_rejects_implicit_or_invalid_versions(self):
-        for declaration in ('{}', '{ bin = "tool" }', '[]', 'true', '""'):
+    def test_rejects_implicit_or_invalid_versions(self) -> None:
+        """Verify rejects implicit or invalid versions."""
+        for declaration in ("{}", '{ bin = "tool" }', "[]", "true", '""'):
             with self.subTest(declaration=declaration):
-                result = self.check_config('[tools]\nnode = ' + declaration + '\n')
-                self.assertEqual(result.returncode, 1, result.stderr)
-                self.assertIn('node', result.stderr)
+                result = self.check_config("[tools]\nnode = " + declaration + "\n")
+                assert_that(result.returncode, equal_to(1), str(result.stderr))
+                assert_that("node", is_in(result.stderr))
 
-    def test_rejects_other_floating_requests(self):
-        for version in ('lts', 'lts/iron', 'stable', 'nightly', '*', '24', '24.13',
-                        '24.x', '^24.13.1', '~24.13.1', '>=24.0.0',
-                        'prefix:24', 'ref:main', 'main', 'master'):
+    def test_rejects_other_floating_requests(self) -> None:
+        """Verify rejects other floating requests."""
+        for version in (
+            "lts",
+            "lts/iron",
+            "stable",
+            "nightly",
+            "*",
+            "24",
+            "24.13",
+            "24.x",
+            "^24.13.1",
+            "~24.13.1",
+            ">=24.0.0",
+            "prefix:24",
+            "ref:main",
+            "main",
+            "master",
+        ):
             with self.subTest(version=version):
                 result = self.check_config(f'[tools]\nnode = "{version}"\n')
-                self.assertEqual(result.returncode, 1, result.stderr)
-                self.assertIn('node', result.stderr)
+                assert_that(result.returncode, equal_to(1), str(result.stderr))
+                assert_that("node", is_in(result.stderr))
 
-    def test_accepts_full_release_and_commit_versions(self):
-        for version in ('24.13.1', 'v1.2.3', '1.2.3-rc.1', '1.2.3+build.4',
-                        '3.13.1t', '2026.11.10', 'ref:' + 'a1' * 20):
+    def test_accepts_full_release_and_commit_versions(self) -> None:
+        """Verify accepts full release and commit versions."""
+        for version in (
+            "24.13.1",
+            "v1.2.3",
+            "1.2.3-rc.1",
+            "1.2.3+build.4",
+            "3.13.1t",
+            "2026.11.10",
+            "ref:" + "a1" * 20,
+        ):
             with self.subTest(version=version):
                 result = self.check_config(f'[tools]\nnode = "{version}"\n')
-                self.assertEqual(result.returncode, 0, result.stderr)
+                assert_that(result.returncode, equal_to(0), str(result.stderr))
 
-    def test_invalid_toml_fails(self):
-        result = self.check_config('[tools\n')
-        self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn('tools.toml', result.stderr)
+    def test_invalid_toml_fails(self) -> None:
+        """Verify invalid toml fails."""
+        result = self.check_config("[tools\n")
+        assert_that(result.returncode, equal_to(1), str(result.stderr))
+        assert_that("tools.toml", is_in(result.stderr))
 
-    def test_lint_rejects_latest_in_new_nested_config(self):
-        with tempfile.TemporaryDirectory(prefix='dotfiles-lint-test-') as directory:
+    def test_lint_rejects_latest_in_new_nested_config(self) -> None:
+        """Verify lint rejects latest in new nested config."""
+        with tempfile.TemporaryDirectory(prefix="dotfiles-lint-test-") as directory:
             root = Path(directory)
-            (root / 'bin').mkdir()
-            for name in ('lint', 'check-tool-versions', 'dotfiles', 'dotfiles-homebrew',
-                         'dotfiles-secrets', 'cortex-mcp', 'mise-only-exec'):
-                shutil.copy2(ROOT / 'bin' / name, root / 'bin' / name)
-            (root / 'mise/nested').mkdir(parents=True)
-            shutil.copytree(ROOT / 'mise/gitleaks', root / 'mise/gitleaks')
-            config = root / 'mise/nested/new-tools.toml'
-            config.write_text('[tools]\n"npm:example" = "latest"\n')
-            toolbin = root / 'toolbin'
+            (root / "bin").mkdir()
+            for name in (
+                "lint",
+                "check-tool-versions",
+                "dotfiles",
+                "dotfiles-homebrew",
+                "dotfiles-secrets",
+                "cortex-mcp",
+                "mise-only-exec",
+            ):
+                shutil.copy2(ROOT / "bin" / name, root / "bin" / name)
+            (root / "mise/nested").mkdir(parents=True)
+            shutil.copytree(ROOT / "mise/gitleaks", root / "mise/gitleaks")
+            config = root / "mise/nested/new-tools.toml"
+            toolbin = root / "toolbin"
             toolbin.mkdir()
-            (toolbin / 'python3').symlink_to(sys.executable)
-            parser = toolbin / 'nix-instantiate'
-            parser.write_text('#!/bin/sh\nexit 99\n')
+            (toolbin / "python3").symlink_to(sys.executable)
+            parser = toolbin / "nix-instantiate"
+            parser.write_text("#!/bin/sh\nexit 99\n")
             parser.chmod(0o755)
-            env = {'HOME': directory, 'PATH': str(toolbin) + ':/usr/bin:/bin'}
-            result = subprocess.run(['/bin/zsh', '-f', str(root / 'bin/lint')],
-                                    env=env, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 1, result.stderr)
-            self.assertIn('new-tools.toml', result.stderr)
-            self.assertIn('npm:example', result.stderr)
-            config.write_text('[tools]\n"npm:example" = "1.2.3"\n')
-            result = subprocess.run(['/bin/zsh', '-f', str(root / 'bin/lint')],
-                                    env=env, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
+            env = {"HOME": directory, "PATH": str(toolbin) + ":/usr/bin:/bin"}
+            for version, status in (("latest", 1), ("1.2.3", 0)):
+                config.write_text(f'[tools]\n"npm:example" = "{version}"\n')
+                result = run_process(
+                    ["/bin/zsh", "-f", str(root / "bin/lint")],
+                    check=False,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+                assert_that(result.returncode, equal_to(status), str(result.stderr))
+                if status:
+                    assert_that("new-tools.toml", is_in(result.stderr))
+                    assert_that("npm:example", is_in(result.stderr))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

@@ -10,7 +10,8 @@ fi
 print -rn -- "$updates" | python3 -IB bin/dotfiles pii push
 
 tests=(tests/late-shell-path.py tests/mise-cli.py)
-sources=(shell mise bin/mise-cli nix/modules/zsh "${tests[@]}")
+helpers=(bin/checked_process.py tests/fixture_process.py tests/fixture_tools.py)
+sources=("${helpers[@]}" shell mise bin/mise-cli nix/modules/zsh "${tests[@]}")
 empty_tree=$(git hash-object -t tree /dev/null)
 
 while read -r local_ref tip remote_ref base; do
@@ -27,7 +28,14 @@ while read -r local_ref tip remote_ref base; do
   (
     snapshot=$(mktemp -d)
     trap 'rm -rf -- "$snapshot"' EXIT
-    git archive "$tip" -- shell bin/mise-cli nix/modules/zsh "${tests[@]}" |
+    snapshot_files=(shell bin/mise-cli nix/modules/zsh "${tests[@]}")
+    # Older tips have self-contained tests.
+    for helper in "${helpers[@]}"; do
+      if git cat-file -e "${tip}:$helper" 2>/dev/null; then
+        snapshot_files+=("$helper")
+      fi
+    done
+    git archive "$tip" -- "${snapshot_files[@]}" |
       tar -xf - -C "$snapshot"
     for suite in "${tests[@]}"; do
       python3 -B "$snapshot/$suite" </dev/null

@@ -26,7 +26,7 @@ uv／pnpm 繼續由 mise 提供；Python 與專案套件依[現行指南](tools/
 
 ## 提交前檢查
 
-此 repo 的 pre-commit 先執行 [`bin/check-public-commit`](../bin/check-public-commit)。可在根目錄用 `python3 -IB bin/check-public-commit` 唯讀檢查，或用 `python3 -IB tests/public-commit.py` 在暫存 repo 離線測試。
+此 repo 的 pre-commit 先執行 [`bin/check-public-commit`](../bin/check-public-commit)。可在根目錄用 `python3 -IB bin/check-public-commit` 唯讀檢查，或用 `.venv/bin/python -IB -m pytest tests/public-commit.py` 在暫存 repo 離線測試。
 
 - **身分** 檢查從本 repo 的 Git 設定確認姓名與信箱來自[公開身分檔](setup/git-identities.md#dotfiles-公開提交)。作者與提交者都必須符合該檔，信箱限 GitHub noreply 格式。缺檔、權限錯誤或身分不符時停止。離線檢查無法驗證帳號所有權。
 - **私人路徑** 檢查當次 Git 索引的全部路徑，包含強制加入的私人 Git、SSH、工具設定、環境檔、金鑰及私人備份。保留 `.env.example` 與 `git/` 下四個共用設定入口。若被擋下，在本機用 `git diff --cached --name-only` 及 `git ls-files` 核對，僅取消誤加項目的暫存，保留原檔。
@@ -45,11 +45,11 @@ checksum 規則只保護 mise 現有欄位，不驗證下載產物，也不解�
 
 供應鏈規則通過後，標準 local/system hook 以既有 `nix-instantiate --parse` 檢查 `nix/**/*.nix` 與 `homebrew/*.nix`。只解析語法，不求值、建置或啟用設定；前一項規則失敗即停止，不繼續解析未通過白名單的來源。
 
-從 repo 根目錄執行 `prek run` 檢查提交內容。`prek run --all-files` 的語法檢查會涵蓋所有已追蹤的匹配檔案；供應鏈規則、PII 與 Gitleaks 仍讀取暫存內容。回歸測試為 `python3 -B tests/tool-versions.py` 與 `python3 -B tests/commit-policy.py`。
+從 repo 根目錄執行 `prek run` 檢查提交內容。`prek run --all-files` 的語法檢查會涵蓋所有已追蹤的匹配檔案；供應鏈規則、PII 與 Gitleaks 仍讀取暫存內容。回歸測試為 `.venv/bin/python -IB -m pytest tests/tool-versions.py` 與 `.venv/bin/python -IB -m pytest tests/commit-policy.py`。
 
 ## Gitleaks 掃描
 
-首次使用時，獲授權後在 macOS arm64 執行 `mise/gitleaks/install.zsh`。專用 [mise 設定](../mise/gitleaks/mise.toml) 固定版本與壓縮檔 SHA-256，安裝到 `~/.local/share/dotfiles/mise-gitleaks`，不修改共用 PATH 或其他 repo 的 hook。更新時一併核對[掃描器](../bin/dotfiles-secrets)的執行檔 SHA-256。
+首次使用時，獲授權後在 macOS arm64 執行 `mise/gitleaks/install.zsh`。專用 [mise 設定](../mise/gitleaks/mise.toml) 固定版本與壓縮檔 SHA-256，安裝到 `~/.local/share/dotfiles/mise-gitleaks`，不修改共用 PATH 或其他 repo 的 hook。更新時一併核對[執行入口](../bin/checked_process.py)的 `BINARY_SHA256`。
 
 在根目錄執行 `python3 -IB bin/dotfiles secrets <模式>`。掃描離線執行，不自動安裝或改用 PATH 上的 Gitleaks。
 
@@ -62,7 +62,7 @@ checksum 規則只保護 mise 現有欄位，不驗證下載產物，也不解�
 
 結束碼 `0` 表示通過，`1` 表示有待審查的命中，`2` 表示工具或掃描異常。命中只顯示模式、路徑雜湊前 12 碼、行號與規則。用 `printf '%s' '相對路徑' | shasum -a 256` 比對 `path-id`，提交本身則以 `commit:` 加上物件 ID 前 12 碼計算。掃描不驗證憑證有效性，也無法保證找出所有秘密。
 
-僅接受 `generic-api-key` 的兩筆校驗碼誤報，分別是 `tests/openviking-vendor.py` 的 `credentials.mjs` 和 `experiments/agent-queue/go.sum` 的 `go.temporal.io/api v1.63.5`。路徑、規則、完整單行 SHA-256 必須同時符合。改版後先審閱命中，再更新例外並執行 `python3 -IB tests/secrets.py` 離線驗證。
+僅接受 `generic-api-key` 的兩筆校驗碼誤報，分別是 `tests/openviking-vendor.py` 的 `credentials.mjs` 和 `experiments/agent-queue/go.sum` 的 `go.temporal.io/api v1.63.5`。路徑、規則、完整單行 SHA-256 必須同時符合。改版後先審閱命中，再更新例外並執行 `.venv/bin/python -IB -m pytest tests/test_secrets.py` 離線驗證。
 
 ## 後續唯讀盤點
 

@@ -1,19 +1,42 @@
-#!/usr/bin/env python3
+# Copyright (c) 2026 frank30941
 """Selective mise routing with fake shims; no external initialization."""
-from pathlib import Path
-import os
-import subprocess
+
+import runpy
 import tempfile
 import unittest
+from pathlib import Path
+
+run_process = runpy.run_path(
+    str(Path(__file__).resolve().with_name("fixture_process.py")),
+)["run_process"]
 
 ROOT = Path(__file__).resolve().parents[1]
-NAMES = ("node", "npm", "npx", "markdownlint-cli2", "redocly", "openapi",
-         "openwiki", "asyncapi", "pi", "defuddle", "mssql", "adr", "gitnexus",
-         "gws", "yarn", "yarnpkg")
+SHIM_EXIT_CODE = 17
+NAMES = (
+    "node",
+    "npm",
+    "npx",
+    "markdownlint-cli2",
+    "redocly",
+    "openapi",
+    "openwiki",
+    "asyncapi",
+    "pi",
+    "defuddle",
+    "mssql",
+    "adr",
+    "gitnexus",
+    "gws",
+    "yarn",
+    "yarnpkg",
+)
 
 
 class RoutingTests(unittest.TestCase):
-    def test_forwarding_and_failure_without_legacy_fallback(self):
+    """Regression tests for routing."""
+
+    def test_forwarding_and_failure_without_legacy_fallback(self) -> None:
+        """Verify forwarding and failure without legacy fallback."""
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             for custom in (False, True):
@@ -25,20 +48,44 @@ class RoutingTests(unittest.TestCase):
                     env["MISE_DATA_DIR"] = str(data)
                 for name in NAMES:
                     shim = shims / name
-                    shim.write_text('#!/bin/sh\nprintf "%s\\n" "$PWD" "$@"\ncat\nexit 17\n')
+                    shim.write_text(
+                        '#!/bin/sh\nprintf "%s\\n" "$PWD" "$@"\n'
+                        f"cat\nexit {SHIM_EXIT_CODE}\n",
+                    )
                     shim.chmod(0o700)
-                    result = subprocess.run([str(ROOT / "bin/mise-cli" / name), "a b", "", "--version"],
-                                            input="stdin preserved\n", text=True, capture_output=True,
-                                            cwd=tmp, env=env)
-                    self.assertEqual(result.returncode, 17)
-                    self.assertEqual(result.stdout.splitlines(),
-                                     [str(home.resolve()), "a b", "", "--version", "stdin preserved"])
+                    result = run_process(
+                        [str(ROOT / "bin/mise-cli" / name), "a b", "", "--version"],
+                        check=False,
+                        input="stdin preserved\n",
+                        text=True,
+                        capture_output=True,
+                        cwd=tmp,
+                        env=env,
+                    )
+                    if result.returncode != SHIM_EXIT_CODE:
+                        self.fail(f"Unexpected exit status: {result.returncode}")
+                    if result.stdout.splitlines() != [
+                        str(home.resolve()),
+                        "a b",
+                        "",
+                        "--version",
+                        "stdin preserved",
+                    ]:
+                        self.fail(
+                            "The shim changed arguments, working directory or stdin",
+                        )
                     shim.unlink()
-                    result = subprocess.run([str(ROOT / "bin/mise-cli" / name)],
-                                            capture_output=True, env=env)
-                    self.assertNotEqual(result.returncode, 0)
+                    result = run_process(
+                        [str(ROOT / "bin/mise-cli" / name)],
+                        check=False,
+                        capture_output=True,
+                        env=env,
+                    )
+                    if result.returncode == 0:
+                        self.fail(f"Unexpected exit status: {result.returncode}")
 
-    def test_startup_late_and_mise_callback_lookup(self):
+    def test_startup_late_and_mise_callback_lookup(self) -> None:
+        """Verify startup late and mise callback lookup."""
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             selected = home / ".dotfiles/bin/mise-cli"
@@ -52,19 +99,24 @@ class RoutingTests(unittest.TestCase):
             for directory in (selected, local, new, old, shims, caller, ag, system):
                 directory.mkdir(parents=True)
             for directory, names in (
-                (selected, NAMES), (old, NAMES), (new, ("node", "npm", "npx", "corepack")),
+                (selected, NAMES),
+                (old, NAMES),
+                (new, ("node", "npm", "npx", "corepack")),
                 (shims, (*NAMES, "pnpm", "corepack", "yq", "python3")),
-                (caller, ("redocly",)), (local, ("npm",)),
-                (ag, ("node", "pnpm", "yq")), (system, ("python3",)),
+                (caller, ("redocly",)),
+                (local, ("npm",)),
+                (ag, ("node", "pnpm", "yq")),
+                (system, ("python3",)),
             ):
                 for name in names:
                     file = directory / name
                     file.write_text(f"#!/bin/sh\nprintf '%s\\n' '{file}'\n")
                     file.chmod(0o700)
-            script = f'''
+            script = f"""
 PATH='{caller}:/usr/bin:/bin:{system}'
 check() {{
-  for name in node npx markdownlint-cli2 openapi openwiki asyncapi pi defuddle mssql adr gitnexus gws yarn yarnpkg; do
+  for name in node npx markdownlint-cli2 openapi openwiki asyncapi \
+      pi defuddle mssql adr gitnexus gws yarn yarnpkg; do
     [[ $(builtin whence -p $name) == '{selected}/'$name ]] || return 1
   done
   (( ! ${{path[(Ie){old}]}} )) || return 1
@@ -94,10 +146,16 @@ path=("$VIRTUAL_ENV/bin" $path)
 _dotfiles_mise_path
 check || exit 1
 [[ $path[1] == "$VIRTUAL_ENV/bin" ]] || exit 1
-'''
-            result = subprocess.run(["/bin/zsh", "-fic", script], capture_output=True, text=True,
-                                    env={"HOME": tmp, "ZDOTDIR": tmp, "PATH": "/usr/bin:/bin"})
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+"""
+            result = run_process(
+                ["/bin/zsh", "-fic", script],
+                check=False,
+                capture_output=True,
+                text=True,
+                env={"HOME": tmp, "ZDOTDIR": tmp, "PATH": "/usr/bin:/bin"},
+            )
+            if result.returncode != 0:
+                self.fail(result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
