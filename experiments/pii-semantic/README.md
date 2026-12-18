@@ -14,10 +14,10 @@
 從 repo 根目錄執行。無模型時可先驗證語料、錯誤處理、分組統計與既有格式規則。後者使用專案已驗證的 Gitleaks。案例刻意避開固定格式，因此這組結果不能推估格式規則的一般漏報率。
 
 ```sh
-python3 -IB tests/pii-cases.py
-python3 -IB tests/pii-metrics.py
-python3 -IB tests/pii-semantic.py
-python3 -IB tests/pii-challenge.py
+.venv/bin/python -IB -m pytest tests/pii-cases.py
+.venv/bin/python -IB -m pytest tests/pii-metrics.py
+.venv/bin/python -IB -m pytest tests/pii-semantic.py
+.venv/bin/python -IB -m pytest tests/pii-challenge.py
 python3 -IB experiments/pii-semantic/evaluate.py rules
 ```
 
@@ -101,8 +101,8 @@ python3 -IB experiments/pii-semantic/challenge.py "$PYTHON" "$MODEL_DIR"
 從 repo 根目錄使用已審閱的絕對路徑執行。將 `dev` 換成 `holdout`、`replication` 或 `final` 可用目前版本重測各批資料。已看過的情境只能作為回歸測試。
 
 ```sh
-python3 -IB tests/pii-instruction.py
-python3 -IB tests/pii-paired.py
+.venv/bin/python -IB -m pytest tests/pii-instruction.py
+.venv/bin/python -IB -m pytest tests/pii-paired.py
 python3 -IB experiments/pii-semantic/paired.py dev "$PYTHON" "$MODEL_DIR"
 ```
 
@@ -135,8 +135,8 @@ python3 -IB experiments/pii-semantic/paired.py dev "$PYTHON" "$MODEL_DIR"
 - 從 repo 根目錄執行，使用上方重現環境的絕對路徑。兩份語料均核對 SHA-256，報告只輸出彙總統計及版本雜湊。日後若依據保留集調整規則，這批資料只能用於回歸測試。
 
 ```sh
-python3 -IB tests/pii-activity.py
-python3 -IB tests/pii-switch.py
+.venv/bin/python -IB -m pytest tests/pii-activity.py
+.venv/bin/python -IB -m pytest tests/pii-switch.py
 python3 -IB experiments/pii-semantic/switch.py dev "$PYTHON" "$MODEL_DIR"
 python3 -IB experiments/pii-semantic/switch.py holdout "$PYTHON" "$MODEL_DIR"
 ```
