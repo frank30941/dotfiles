@@ -17,7 +17,7 @@
 
 | 任務 | 修改入口 | 套用方式或限制 |
 | --- | --- | --- |
-| Agent 規則與啟動摘要 | `AGENTS.md`、`agent-config/AGENTS.md`、`.codex/hooks.json`、`.pi/extensions/`、`bin/dotfiles` | [共用設定](docs/tools/agent-config.md)與專案信任分開驗證 |
+| Agent 規則與啟動摘要 | `AGENTS.md`、`agent-config/AGENTS.md`、[Skills Manager 部署](docs/tools/agent-config.md#檢查套用與回復)、`.codex/hooks.json`、`.pi/extensions/`、`bin/dotfiles` | [共用設定](docs/tools/agent-config.md)與專案信任分開驗證 |
 | zsh 啟動與 PATH | `shell/` | `~/.zshenv`、`~/.zprofile` 引用來源，下次載入生效。私人設定與 `.zshrc` 留在 repo 外 |
 | 開發工具與 Python | `mise/config.toml`、`mise/development-tools.toml`、`uv/uv.toml` | 保留全域 Node 24.22.3、專案 override 和 uv 的 `only-managed`，不改寫 shell 的 `python3` |
 | Home Manager | `nix/home.nix`、`nix/modules/zsh/` | 維持 standalone，管理既有連結、aliases 與補全 |
@@ -42,13 +42,52 @@
 | 變更 | 檢查命令 |
 | --- | --- |
 | 程式與設定 | `bin/lint` |
-| Shell 與 PATH | `bin/lint --path-test`、`python3 -B tests/late-shell-path.py`、`python3 -B tests/local-modules-pyenv.py` |
-| mise 選版與入口 | `python3 -B tests/mise-selection.py`、`python3 -B tests/mise-only.py`、`python3 -B tests/mise-cli.py` |
-| Agent 初始化 | `python3 -B tests/context.py`、`node tests/session-context.mjs`、`python3 -B tests/agent-config.py` |
-| 診斷與磁碟盤點 | `python3 -B tests/doctor.py`、`python3 -B tests/disk-watch.py` |
+| Python 嚴格檢查 | `bin/lint --ruff` 檢查 `bin/`、`tests/`、`experiments/`，也可在指令後指定檔案 |
+| Shell 與 PATH | `bin/lint --path-test`、`python3 -B tests/late-shell-path.py`、`.venv/bin/python -IB -m pytest tests/local-modules-pyenv.py` |
+| mise 選版與入口 | `.venv/bin/python -IB -m pytest tests/mise-selection.py`、`.venv/bin/python -IB -m pytest tests/mise-only.py`、`python3 -B tests/mise-cli.py` |
+| Agent 初始化 | `.venv/bin/python -IB -m pytest tests/context.py`、`node tests/session-context.mjs`、`.venv/bin/python -IB -m pytest tests/agent-config.py`、[技能漸進式載入測試](docs/tools/agent-config.md#技能漸進式載入測試) |
+| 診斷與磁碟盤點 | `.venv/bin/python -IB -m pytest tests/doctor.py`、`.venv/bin/python -IB -m pytest tests/disk-watch.py` |
 | 文件 | `markdownlint-cli2 README.md`，依實際變更指定檔案 |
 
+### Python 開發環境
+
+從 repo 根目錄使用 mise 管理的 uv。[.python-version](.python-version) 指定 Python 3.11.18，[pyproject.toml](pyproject.toml) 宣告開發相依套件，[uv.lock](uv.lock) 鎖定版本。首次建立或更新專案的 `.venv` 前，先確認 uv 已安裝指定的 Python，並取得安裝相依套件的授權。
+
+```sh
+uv sync --locked --no-python-downloads --no-build
+uv lock --check --offline --no-python-downloads
+uv pip check --offline --python .venv/bin/python
+uv run --no-sync --offline --no-python-downloads python -IB -m pytest -q
+```
+
+pytest 預設執行離線測試，包含既有的 unittest 案例。指定單檔可用 `.venv/bin/python -IB -m pytest tests/doctor.py`。需要本機服務、Agent 或主機設定的測試請依各工具指南另行執行。測試用 PyHamcrest 比對結果，用 `pytest.raises` 驗證例外，以符合 S101、PT009 與 PT027。日常命令不依賴開發環境，Ruff 仍由 mise 管理。
+
+### 外部命令白名單
+
+Python 程式透過 [checked_process.py](bin/checked_process.py) 依各工具的白名單驗證執行檔與完整參數序列。共用入口先檢查執行檔絕對路徑、參數中的 NUL 與啟動選項。通過白名單驗證後，才依固定格式設定工作目錄或將單一路徑改由標準輸入傳送。所有呼叫都經過同一個 `subprocess.run`，固定使用 `shell=False`，禁止覆寫執行檔。操作人員仍須確認執行檔來源可信，尤其是自行指定的語意掃描用 Python。
+
+- [Git 查詢](bin/git_commands.py) 限定子命令、選項與物件 ID 格式。掃描器透過固定的 `git cat-file --batch` 讀取物件，標準輸入每行只接受一個完整的 SHA-1 或 SHA-256 物件 ID。[推送檢查](bin/pii_push.py) 先用 Python 驗證 ref 名稱，再以 `git rev-list --stdin --` 逐一查詢各 ref 的提交範圍。
+- [系統工具](bin/tool_commands.py) 分別限制 Nix、Home Manager、Homebrew、launchctl 與 Skills Manager 的操作和目標。
+- GitNexus 的手動更新與排程共用[更新流程](bin/gitnexus_updater.py)，各自套用[命令白名單](bin/gitnexus_commands.py)。只有排程允許強制重建索引與全文搜尋檢查。調整工具版本時也要核對執行檔路徑。
+- Gitleaks 僅接受指定的標準輸入掃描模式。語意掃描只允許指定的 Python 以 `-IB` 執行專案的 worker。
+- [測試入口](tests/fixture_process.py) 另行允許建立測試用 Git repo 等操作。新增命令時，請在對應的白名單補上允許與拒絕的測試案例。
+
+#### 動態命令的相容性
+
+新增呼叫時，先確認 Python API 能否保留原本的輸出和失敗行為。工具支援標準輸入時，請同時驗證命令與輸入格式。固定 Git 查詢只需在白名單登記一次。[命令比對測試](tests/test_checked_process.py) 會逐一核對執行入口送出的完整參數。
+
+| 呼叫 | 保留動態參數的原因 |
+| --- | --- |
+| Git `cat-file blob`、`ls-tree`、`diff-tree` | 供應鏈檢查保留 Git 原始錯誤訊息。推送掃描需要明確的父提交與目標提交，`diff-tree --stdin` 在目標不存在時可能仍回傳成功。 |
+| GitNexus 更新與索引 | Git 共用停用 hooks 和 LFS 的 `-c` 設定。切換版本須指定已核對的 SHA。索引操作須指定本機工具、別名及隔離目錄。 |
+| Nix、Home Manager、Homebrew | 建置來源與 Brewfile 位於各次執行的暫存目錄。啟用命令使用建置結果的 Nix store 路徑。 |
+| launchctl、Skills Manager | 查詢目標包含目前使用者的 UID。部署命令使用本機工具路徑與選定的技能清單。 |
+| Gitleaks、語意掃描 | 掃描器使用已核對雜湊的安裝路徑。語意掃描須保留操作人員指定的 Python 與模型目錄。 |
+| 整合測試 | 測試需啟動實際 CLI、wrapper 和隔離環境中的腳本。Git 單一路徑操作可用 NUL 分隔的標準輸入，`check-ignore` 則保留原本的輸出格式。 |
+
 ## 提交規範
+
+prek 會依 [Ruff 設定](ruff.toml) 檢查每個暫存的 Python 檔案全文，包含 `bin/` 下未加副檔名的 Python 程式。`ruff check` 和 `ruff format --check` 都通過才能提交。兩項檢查都不會改寫檔案。規則採用 `ALL`，互斥規則保留 D211 和 D212。COM812 仍檢查結尾逗號，新增多行參數時須同時確認格式。
 
 獲授權後逐檔審閱，用 `git add -- <檔案清單>` 明確暫存並檢查 `git diff --cached`。禁止 `git add .`。提交前用 `python3 -IB bin/check-public-commit` 核對公開身分與私人路徑，保留[提交前檢查](docs/supply-chain-security.md#提交前檢查)。
 

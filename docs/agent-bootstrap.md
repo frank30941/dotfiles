@@ -23,7 +23,7 @@ worktree=dotfiles node=mise-wrapper python3=homebrew uv=mise-only pnpm=mise-only
 
 ## 只信任本機的 dotfiles
 
-新機先[核對共用指令入口](tools/agent-config.md#檢查套用與回復)。確認 checkout 為 `~/.dotfiles`，審閱下列入口及其呼叫的 `bin/dotfiles`，確認 `/opt/homebrew/bin/python3` 可用。取得授權後才設定信任，勿複製舊雜湊或整份信任檔。
+新機先[核對共用指令入口](tools/agent-config.md#檢查套用與回復)。確認 checkout 為 `~/.dotfiles`，審閱下列入口、`bin/dotfiles` 與它載入的 [checked_process.py](../bin/checked_process.py) 和 [git_commands.py](../bin/git_commands.py)，確認 `/opt/homebrew/bin/python3` 可用。取得授權後才設定信任，勿複製舊雜湊或整份信任檔。
 
 ### Codex Desktop
 
