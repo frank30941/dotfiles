@@ -13,6 +13,8 @@ dotfiles 保存[共用指令](../../agent-config/AGENTS.md)、[公開技能部�
 
 ## 檢查、套用與回復
 
+修改全域規則時，直接編輯 [agent-config/AGENTS.md](../../agent-config/AGENTS.md)。兩個預設入口若已連到這份檔案，執行 `check` 核對即可，無須重新部署技能。開新工作階段驗證實際載入。專案指令留在各專案，私有技能的使用條件寫在本機技能描述中。
+
 先依[獨立 CLI 安裝指南](skills-manager-cli.md#建置與選擇性啟用)確認 `~/.local/bin/skills-manager-cli` 為 1.43.3。兩個 Agent 的預設目錄都必須存在。從 dotfiles 根目錄操作。
 
 1. 執行 `python3 -IB bin/dotfiles-agent-links check`。此步驟只核對檔案與連結，不初始化資料庫。新機缺少指令或技能入口時會列出缺項。若已有不同來源或實體目錄，先比對內容並將舊入口備份至 repo 與技能搜尋路徑之外。相同目標的連結可由 CLI 接管。
@@ -20,7 +22,7 @@ dotfiles 保存[共用指令](../../agent-config/AGENTS.md)、[公開技能部�
 3. 獲准後執行 `python3 -IB bin/dotfiles-agent-links link`，再執行 `check` 與 `plan`。應看到連結檢查通過且 `changed_pairs` 為零。可用 `skills-manager-cli --skills-root "$HOME/.dotfiles/agent-config/skills" skills status zh-tw-technical-writing` 核對部署紀錄。
 4. 回復時先用相同的 `--skills-root` 和 `skills undeploy <名稱> --agent codex --agent pi --dry-run` 核對目標。取得授權後才取消對應部署並還原備份。移出清單不會自動移除既有入口。保留無關技能和設定。
 
-執行 `.venv/bin/python -IB -m pytest tests/agent-config.py`，在暫存 HOME 和技能庫驗證預演、實際部署、重複套用、衝突及失敗處理。測試使用已安裝的獨立 CLI，不使用正式資料庫。
+執行 `.venv/bin/python -IB -m pytest tests/agent-config.py`，在暫存 HOME 和技能庫驗證預演、實際部署、重複套用、衝突及失敗處理，並確認清單外的合成技能連結與內容保持不變。測試使用已安裝的獨立 CLI，不使用正式資料庫。
 
 ## 技能漸進式載入測試
 

@@ -19,6 +19,8 @@
 
 依[提交規範](../README.md#提交規範)逐檔審閱。檢查檔名、符號連結目標、暫存差異、測試資料與提交訊息，並核對[公開身分與私人路徑](supply-chain-security.md#提交前檢查)。新增忽略規則後，仍須確認私人檔案未被追蹤。
 
+[Git hooks](privacy-design.md#git-hooks-與-doctor) 會套用已設定的本機識別規則。新增公開技能時，一併檢查部署清單、註冊資料、參考文件及測試。技能名稱、內部代號或工作流程若僅供特定團隊使用，應留在 repo 外的[預設本機技能庫](tools/skills-manager-cli.md#預設本機技能庫)。
+
 ## 推送前
 
 核對目標 repo、分支、標籤與所有待推送的提交，包括中途加入又刪除的內容。依 [Gitleaks 掃描指南](supply-chain-security.md#gitleaks-掃描)執行 `python3 -IB bin/dotfiles secrets all`，保留 [pre-push 檢查](privacy-design.md#git-hooks-與-doctor)。發現私人資料或無法確認推送範圍時，停止推送。

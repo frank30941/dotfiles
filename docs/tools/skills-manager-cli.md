@@ -22,6 +22,8 @@ CLI 依本 repo「Nix 為主」的原則管理。`nix/skills-manager-cli.nix` �
 
 ## dotfiles 外部技能庫
 
+加入[公開部署清單](../../agent-config/local-skills.txt)前，逐檔審閱技能正文、參考資料、腳本及註冊資料。確認檔名、範例與連結都能公開。清單同時用於部署和[公開技能檢查](../supply-chain-security.md#提交前檢查)。Git 仍可暫存清單外的檔案，提交前要逐檔確認。提交與推送前依 [PII 管理指南](../pii-management.md#提交前)核對，私有識別字依[本機規則](../privacy-design.md#私人識別字與例外)管理。
+
 [部署流程](agent-config.md#檢查套用與回復)固定指定 `--skills-root "$HOME/.dotfiles/agent-config/skills"`。CLI 依技能庫路徑分開保存 `~/.skills-manager/external/` 下的狀態。日常編輯只改技能來源，不需要反覆匯入。不要對這個目錄執行預設庫搬移、整批更新或 Git 備份命令。
 
 新技能首次註冊時，先在隔離 HOME 的空白外部技能庫執行 `skills install --local <來源目錄>`。核對匯入結果後，保留技能目錄、CLI 產生的 `.skills-manager/schema.json` 和 `.skills-manager/skills/<id>.json`。每個技能保留原有 ID。確認來源類型為 local，沒有私人路徑或憑證，再將名稱加入清單。單獨複製技能目錄不會註冊，使用同一路徑作為來源和目的地也會失敗。不要納入資料庫、快取或本機預設組合。
