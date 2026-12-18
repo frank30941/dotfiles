@@ -11,7 +11,7 @@ repos:
         always_run: true
       - id: pii-staged
         name: Check staged files and paths for PII
-        entry: python3 -IB bin/dotfiles pii staged
+        entry: python3 -IB bin/dotfiles pii staged --private-if-present
         language: system
         pass_filenames: false
         always_run: true
@@ -52,7 +52,7 @@ repos:
         types: [markdown]
       - id: pii-message
         name: Check the commit message for PII
-        entry: python3 -IB bin/dotfiles pii message
+        entry: python3 -IB bin/dotfiles pii message --private-if-present
         language: system
         stages: [commit-msg]
         always_run: true

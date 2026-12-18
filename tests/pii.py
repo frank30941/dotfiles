@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from hamcrest import assert_that, equal_to, is_in, matches_regexp, not_
 
@@ -392,6 +392,19 @@ class PiiTests(unittest.TestCase):
         self.check("staged", "BLOCK", "PII-001")
         self.git("commit", "-qm", "same blob at two paths")
         self.check("history", "BLOCK", "PII-001")
+
+    def test_hook_option_cannot_be_a_semantic_argument(self) -> None:
+        """Do not fall back to public-only scanning for a misplaced hook flag."""
+        main = runpy.run_path(str(ROOT / "bin/dotfiles-pii"))["main"]
+        scan = Mock(return_value=("ALLOW", False))
+        with (
+            patch.dict(main.__globals__, _policy_decision=scan),
+            patch("sys.stderr.write") as error,
+        ):
+            status = main(["staged", "--semantic", "/fixture", "--private-if-present"])
+        assert_that(status, equal_to(CODES["ERROR"]))
+        scan.assert_not_called()
+        error.assert_called_once()
 
     def test_unexpected_failure_returns_error_without_diagnostics(self) -> None:
         """Callers receive a status code and no private traceback."""

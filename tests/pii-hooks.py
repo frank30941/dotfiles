@@ -1,6 +1,7 @@
 # Copyright (c) 2026 frank30941
 """Exercise message and pre-push checks offline, without invoking git push."""
 
+import json
 import runpy
 import shutil
 import sys
@@ -19,6 +20,7 @@ EMAIL = FIXTURE["EMAIL"]
 ADDRESS = FIXTURE["ADDRESS"]
 ZERO = "0" * 40
 BRANCH = "refs/heads/hidden-marker"
+MARKER = "synthetic-private-term"
 
 
 def update(tip: str, base: str = ZERO, ref: str = BRANCH) -> str:
@@ -42,6 +44,7 @@ class HookTests(unittest.TestCase):
         fixture.setUp()
         self.git, self.write = fixture.git, fixture.write
         self.repo, self.env = fixture.repo, fixture.env
+        self.rules = fixture.rules
         self.env["PATH"] = f"{Path(sys.executable).parent}:/usr/bin:/bin"
         for name in ("bin/pii_push.py", "bin/pre-push"):
             shutil.copy(ROOT / name, self.repo / name)
@@ -79,6 +82,7 @@ class HookTests(unittest.TestCase):
         output = result.stdout + result.stderr
         for value in (
             "hidden-marker",
+            MARKER,
             self.env["HOME"],
             ADDRESS,
             FIXTURE["PUBLIC"],
@@ -151,6 +155,29 @@ class HookTests(unittest.TestCase):
             hook=True,
             rule="PII-001",
         )
+
+    def test_push_checks_local_rules_across_outgoing_commits(self) -> None:
+        """Scan names, messages and deleted content without exposing local terms."""
+        self.rules.parent.mkdir(mode=0o700, parents=True)
+        self.rules.write_text(
+            json.dumps({"version": 1, "identifiers": {"accounts": [MARKER]}}),
+        )
+        self.rules.chmod(0o600)
+        base = self.commit()
+        self.check("ALLOW", update(base), hook=True)
+        for refs in (
+            update(base, ref="refs/heads/" + MARKER),
+            update(self.commit(MARKER), base),
+        ):
+            self.check("BLOCK", refs, hook=True, rule="PII-003")
+        clean = self.commit()
+        self.write("plain", MARKER, stage=True)
+        self.commit()
+        self.git("rm", "-q", "--", "plain")
+        tip = self.commit()
+        self.check("BLOCK", update(tip, clean), hook=True, rule="PII-003")
+        self.rules.write_text(MARKER)
+        self.check("ERROR", update(base), hook=True)
 
     def test_existing_push_checks_still_run(self) -> None:
         """Verify existing push checks still run."""

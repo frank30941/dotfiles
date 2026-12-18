@@ -630,45 +630,92 @@ def _check_binary(root: Path, home: Path, report: Callable) -> None:
     report("PASS", "PII Gitleaks", "pinned binary hash and executable mode match")
 
 
+def _validate_local_hook(lines: list[str], command: str, stage: str) -> None:
+    # Only the reviewed single-line fields may control these local hooks.
+    fields = {}
+    for line in lines:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        match = re.fullmatch(r"        ([a-z_]+): (.+)", line)
+        if not match or match[1] in fields:
+            raise ValueError
+        fields[match[1]] = match[2]
+    fields.pop("name", None)
+    fields.setdefault("stages", "[pre-commit]")
+    fields.setdefault("pass_filenames", "true")
+    if fields != {
+        "entry": command,
+        "language": "system",
+        "always_run": "true",
+        "stages": f"[{stage}]",
+        "pass_filenames": "false" if stage == "pre-commit" else "true",
+    }:
+        raise ValueError
+
+
+def _validate_push(push: Path) -> None:
+    # Verify the executable prefix, not an isolated line after a possible early exit.
+    lines = push.read_text().splitlines()
+    prefix = 'print -rn -- "$updates" | python3 -IB bin/dotfiles'
+    expected = [
+        "set -eu",
+        "setopt pipefail extendedglob",
+        "updates=''",
+        "if IFS= read -r -d '' updates; then",
+        "exit 2",
+        "fi",
+        f"{prefix} pii push --private-if-present",
+    ]
+    active = [
+        line.partition(" #")[0].strip()
+        for line in lines[1:]
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    if (
+        not os.access(push, os.X_OK)
+        or lines[:1] != ["#!/bin/zsh -f"]
+        or active[: len(expected)] != expected
+    ):
+        raise ValueError
+
+
 def _validate_hooks(root: Path) -> None:
     for name in (
         "dotfiles",
         "dotfiles-pii",
         "dotfiles-secrets",
         "check-public-commit",
+        "check-supply-chain",
         "pii_push.py",
     ):
         _regular(root / "bin" / name)
     # Match the repo's local hook layout, without loading a YAML implementation.
     source = _regular(root / ".pre-commit-config.yaml").read_text()
     blocks = re.split(r"^      - id: ", source, flags=re.MULTILINE)
-    for mode, stage in [("staged", "pre-commit"), ("message", "commit-msg")]:
-        matches = [
-            b.splitlines()[1:] for b in blocks[1:] if b.startswith(f"pii-{mode}\n")
-        ]
+    defaults = re.findall(r"^default_stages:.*$", source, re.MULTILINE)
+    if (
+        defaults != ["default_stages: [pre-commit]"]
+        or "repos:\n  - repo: local\n    hooks:\n" not in blocks[0]
+    ):
+        raise ValueError
+    for hook, command, stage in (
+        (
+            "pii-staged",
+            "python3 -IB bin/dotfiles pii staged --private-if-present",
+            "pre-commit",
+        ),
+        (
+            "pii-message",
+            "python3 -IB bin/dotfiles pii message --private-if-present",
+            "commit-msg",
+        ),
+        ("supply-chain-policy", "python3 -B bin/check-supply-chain", "pre-commit"),
+    ):
+        matches = [b.splitlines()[1:] for b in blocks[1:] if b.startswith(f"{hook}\n")]
         if len(matches) != 1:
             raise ValueError
-        lines = matches[0]
-        stages = [line for line in lines if line.startswith("        stages:")]
-        if (
-            not stages
-            and mode == "staged"
-            and "default_stages: [pre-commit]" in blocks[0].splitlines()
-        ):
-            stages = ["        stages: [pre-commit]"]
-        if (
-            stages != [f"        stages: [{stage}]"]
-            or f"        entry: python3 -IB bin/dotfiles pii {mode}" not in lines
-            or "        language: system" not in lines
-            or "        always_run: true" not in lines
-            or (mode == "staged" and "        pass_filenames: false" not in lines)
-            or (mode == "message" and "        pass_filenames: false" in lines)
-        ):
-            raise ValueError
-    push = _regular(root / "bin/pre-push")
-    command = 'print -rn -- "$updates" | python3 -IB bin/dotfiles pii push'
-    if not os.access(push, os.X_OK) or command not in push.read_text().splitlines():
-        raise ValueError
+        _validate_local_hook(matches[0], command, stage)
+    _validate_push(_regular(root / "bin/pre-push"))
 
 
 def check_pii(root: Path, home: Path, report: Callable) -> None:

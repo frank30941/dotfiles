@@ -336,8 +336,8 @@ def _policy_decision(
     message: str | None,
     documents: dict | None,
     *,
-    private: bool,
-) -> str:
+    private: bool | None,
+) -> tuple[str, bool]:
     try:
         detector = runpy.run_path(str(ROOT / "bin/pii_detect.py"))
         readers = detector["readers"]
@@ -373,16 +373,32 @@ def _policy_decision(
         )
     except Exception as exc:
         raise ScanError from exc
-    return result
+    return result, policy.private_enabled
+
+
+def _privacy_mode(modes: list[str]) -> bool | None:
+    """Recognize optional local rules only in the three Git hook invocations."""
+    match modes:
+        case ["staged" | "push", "--private-if-present"] | [
+            "message",
+            "--private-if-present",
+            _,
+        ]:
+            modes.pop(1)
+            return None
+    if "--private" in modes:
+        modes.remove("--private")
+        return True
+    return False
 
 
 def main(args: list[str]) -> int:
     """Run the command with the supplied arguments."""
-    private = "--private" in args
-    flag = "private=on" if private else "private=off"
     modes = list(args)
-    if private:
-        modes.remove("--private")
+    private = _privacy_mode(modes)
+    if "--private-if-present" in modes:
+        sys.stderr.write("ERROR invalid hook arguments\n")
+        return CODES["ERROR"]
     message = None
     semantic = None
     page = 1
@@ -418,9 +434,10 @@ def main(args: list[str]) -> int:
         return CODES["ERROR"]
     documents = {} if semantic else None
     try:
-        result = _policy_decision(modes, message, documents, private=private)
+        result, enabled = _policy_decision(modes, message, documents, private=private)
     except ScanError:
         # Even exception strings and tracebacks can disclose private input.
+        flag = {True: "private=on", False: "private=off", None: "private=auto"}[private]
         sys.stderr.write(f"ERROR {flag} incomplete scan\n")
         return CODES["ERROR"]
     try:
@@ -429,5 +446,6 @@ def main(args: list[str]) -> int:
         sys.stdout.write("semantic=unavailable reason=timeout\n")
     except AdviceError:
         sys.stdout.write("semantic=unavailable reason=worker\n")
+    flag = "private=on" if enabled else "private=off"
     sys.stdout.write(f"{result} {flag}\n")
     return CODES[result]

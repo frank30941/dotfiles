@@ -69,6 +69,65 @@ class PolicyTest(unittest.TestCase):
         with pytest.raises(ValueError, match=r"^Invalid or unavailable PII policy$"):
             self.load()
 
+    def test_optional_identifiers_require_a_safe_file(self) -> None:
+        """Allow missing rules but reject redirected, unreadable or malformed ones."""
+        self.file.parent.chmod(0o755)
+        public = load_policy(self.root, self.home, private=None)
+        assert_that(public.private_enabled, equal_to(obj=False))
+        self.write()
+        with pytest.raises(ValueError, match="Invalid or unavailable"):
+            load_policy(self.root, self.home, private=None)
+        self.file.parent.chmod(0o700)
+        policy = load_policy(self.root, self.home, private=None)
+        assert_that(policy.private_enabled, equal_to(obj=True))
+        assert_that(policy.private_hits(b"DEMO-account"), equal_to({("PII-003", 1)}))
+        self.file.chmod(0o644)
+        with pytest.raises(ValueError, match="Invalid or unavailable"):
+            load_policy(self.root, self.home, private=None)
+        self.write("not json")
+        with pytest.raises(ValueError, match="Invalid or unavailable"):
+            load_policy(self.root, self.home, private=None)
+        self.file.unlink()
+        self.file.symlink_to(self.home / "missing")
+        with pytest.raises(ValueError, match="Invalid or unavailable"):
+            load_policy(self.root, self.home, private=None)
+
+    def test_disappearing_rules_do_not_disable_private_checks(self) -> None:
+        """Fail closed if the private file disappears between stat and open."""
+        self.write()
+        original = os.open
+
+        def disappear(name: str | Path, *args: object, **kwargs: object) -> int:
+            if name == self.file.name:
+                self.file.unlink()
+            return original(name, *args, **kwargs)
+
+        with (
+            patch("os.open", side_effect=disappear),
+            pytest.raises(ValueError, match="Invalid or unavailable"),
+        ):
+            load_policy(self.root, self.home, private=None)
+
+    def test_replaced_rules_during_read_fail_closed(self) -> None:
+        """An open descriptor must not hide a newer rules file at the same path."""
+        self.write()
+        original = os.read
+        replacement = self.file.with_suffix(".new")
+        replacement.write_text(EXAMPLE.replace("demo-account", "test-account"))
+        replacement.chmod(0o600)
+
+        def replace(fd: int, size: int) -> bytes:
+            data = original(fd, size)
+            if os.path.samestat(os.fstat(fd), self.file.stat()):
+                replacement.replace(self.file)
+            return data
+
+        with (
+            patch("os.read", side_effect=replace),
+            pytest.raises(ValueError, match="Invalid or unavailable"),
+        ):
+            load_policy(self.root, self.home, private=None)
+
     def test_example(self) -> None:
         """Verify example."""
         self.write()

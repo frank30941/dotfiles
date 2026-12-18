@@ -72,6 +72,7 @@ class DoctorTests(unittest.TestCase):
             "dotfiles-pii",
             "dotfiles-secrets",
             "check-public-commit",
+            "check-supply-chain",
             "pii_push.py",
         ):
             shutil.copyfile(ROOT / "bin" / name, self.root / "bin" / name)
@@ -184,13 +185,14 @@ class DoctorTests(unittest.TestCase):
         (self.root / "config/privacy/gitleaks-pii.toml").write_text("corrupt")
         (self.root / ".git").write_text("gitdir: private-value")
         for name, token in [
-            (".pre-commit-config.yaml", "pii staged"),
-            (".pre-commit-config.yaml", "pii message"),
-            ("bin/pre-push", "pii push"),
+            (".pre-commit-config.yaml", "pii staged --private-if-present"),
+            (".pre-commit-config.yaml", "pii message --private-if-present"),
+            (".pre-commit-config.yaml", "bin/check-supply-chain"),
+            ("bin/pre-push", "pii push --private-if-present"),
         ]:
             path = self.root / name
             source = path.read_text()
-            path.write_text(source.replace(token, "other"))
+            path.write_text(source.replace(token, token.rpartition(" ")[0]))
             status, text = self.run_doctor()
             assert_that(status, equal_to(1))
             assert_that("FAIL PII policy:", is_in(text))
@@ -199,6 +201,35 @@ class DoctorTests(unittest.TestCase):
             assert_that("UNKNOWN PII hooks:", is_in(text))
             assert_that("private-value", not_(is_in(text)))
             path.write_text(source)
+
+    def test_hook_overrides_cannot_mask_a_disabled_check(self) -> None:
+        """A matching command must be the active declaration, not a decoy."""
+        config = self.root / ".pre-commit-config.yaml"
+        source = config.read_text()
+        for hook, extra in (
+            ("pii-staged", "entry: private-value"),
+            ("pii-message", "pass_filenames: no"),
+            ("supply-chain-policy", "always_run: false"),
+            ("pii-message", "args: [private-value]"),
+        ):
+            with self.subTest(hook=hook, extra=extra):
+                marker = f"- id: {hook}\n"
+                config.write_text(source.replace(marker, marker + f"        {extra}\n"))
+                status, text = self.run_doctor()
+                assert_that(status, equal_to(1))
+                assert_that("FAIL PII hook declarations:", is_in(text))
+                assert_that("private-value", not_(is_in(text)))
+
+    def test_push_must_propagate_scan_failure(self) -> None:
+        """Reject unreachable checks and swallowed failures without executing hooks."""
+        push = self.root / "bin/pre-push"
+        source = push.read_text()
+        for flags in ("set -u", "exit 0", "set -eu\nif false; then"):
+            with self.subTest(flags=flags):
+                push.write_text(source.replace("set -eu", flags))
+                status, text = self.run_doctor()
+                assert_that(status, equal_to(1))
+                assert_that("FAIL PII hook declarations:", is_in(text))
 
     def test_missing_collector_fails_repo_declaration_check(self) -> None:
         """Verify missing collector fails repo declaration check."""

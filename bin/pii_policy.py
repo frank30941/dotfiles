@@ -50,27 +50,45 @@ def _read(
             )
             stack.callback(os.close, parent)
         if private:
+            # A missing file is optional for hooks. Reject unsafe entries before open.
+            entry = os.stat(filename, dir_fd=parent, follow_symlinks=False)
             info = os.fstat(parent)
             _require(
-                info.st_uid == os.getuid()
+                stat.S_ISREG(entry.st_mode)
+                and info.st_uid == os.getuid()
                 and stat.S_IMODE(info.st_mode) == PRIVATE_DIRECTORY_MODE,
             )
-        fd = os.open(
-            filename,
-            os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
-            dir_fd=parent,
-        )
+        try:
+            fd = os.open(
+                filename,
+                os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                dir_fd=parent,
+            )
+        except FileNotFoundError as error:
+            # A file observed above cannot disappear and silently disable checks.
+            raise ValueError from error
         stack.callback(os.close, fd)
         info = os.fstat(fd)
         _require(stat.S_ISREG(info.st_mode) and 0 < info.st_size <= LIMIT)
         if private:
             _require(
-                info.st_uid == os.getuid()
+                os.path.samestat(entry, info)
+                and info.st_uid == os.getuid()
                 and stat.S_IMODE(info.st_mode) == PRIVATE_FILE_MODE
                 and info.st_nlink == 1,
             )
         data = os.read(fd, LIMIT + 1)
         _require(len(data) == info.st_size)
+        if private:
+            try:
+                current = os.stat(filename, dir_fd=parent, follow_symlinks=False)
+            except FileNotFoundError as error:
+                raise ValueError from error
+            _require(
+                os.path.samestat(entry, current)
+                and entry.st_ctime_ns == current.st_ctime_ns
+                and entry.st_mtime_ns == current.st_mtime_ns,
+            )
         return data.decode("utf-8")
 
 
@@ -89,8 +107,13 @@ def _text(value: object) -> bool:
     )
 
 
-def _identifiers(home: Path) -> set:
-    source = _read(home, (".config", "dotfiles"), "pii-rules.json", private=True)
+def _identifiers(home: Path, *, optional: bool) -> set:
+    try:
+        source = _read(home, (".config", "dotfiles"), "pii-rules.json", private=True)
+    except FileNotFoundError as error:
+        if optional and error.filename in (".config", "dotfiles", "pii-rules.json"):
+            return set()
+        raise
     config = json.loads(source, object_pairs_hook=_unique)
     _require(isinstance(config, dict) and config.keys() == {"version", "identifiers"})
     _require(type(config["version"]) is int and config["version"] == 1)
@@ -132,6 +155,7 @@ class Policy:
         self._rules = rules
         self._exceptions = exceptions
         self._identifiers = identifiers
+        self.private_enabled = bool(identifiers)
 
     def decision(self, rule: str) -> str:
         """Look up the configured action for a rule."""
@@ -154,8 +178,8 @@ class Policy:
         return hits
 
 
-def load_policy(root: Path, home: Path, *, private: bool) -> Policy:
-    """Validate the public rules and optional private identifiers."""
+def load_policy(root: Path, home: Path, *, private: bool | None) -> Policy:
+    """Load public rules. None enables private rules only when present."""
     try:
         source = _read(root, ("config", "privacy"), "policy.toml", private=False)
         config = tomllib.loads(source)
@@ -166,7 +190,10 @@ def load_policy(root: Path, home: Path, *, private: bool) -> Policy:
         for rule, action in rules.items():
             _require(action == "BLOCK" or (rule == "PII-007" and action == "REVIEW"))
         exceptions = _exceptions(config.get("exceptions", []))
-        return Policy(rules, exceptions, _identifiers(home) if private else set())
+        identifiers = (
+            set() if private is False else _identifiers(home, optional=private is None)
+        )
+        return Policy(rules, exceptions, identifiers)
     except (OSError, ValueError, RecursionError):
         # Parser diagnostics and filesystem errors can contain private values.
         msg = "Invalid or unavailable PII policy"

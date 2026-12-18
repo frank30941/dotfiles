@@ -2,6 +2,7 @@
 """Run the real local prek hooks only in a disposable Git checkout."""
 
 import ast
+import json
 import runpy
 import shutil
 import sys
@@ -18,6 +19,7 @@ check_output = process_api["check_output"]
 
 ROOT = Path(__file__).resolve().parents[1]
 fixtures = runpy.run_path(str(ROOT / "tests/pii.py"))
+MARKER = "synthetic-private-term"
 
 
 class PrekTests(unittest.TestCase):
@@ -34,6 +36,7 @@ class PrekTests(unittest.TestCase):
         self.addCleanup(case.doCleanups)
         case.setUp()
         self.repo, self.git = case.repo, case.git
+        self.rules = case.rules
         self.env = case.env
         self.env.update(
             PATH=str(Path(sys.executable).parent) + ":/usr/bin:/bin",
@@ -112,7 +115,13 @@ class PrekTests(unittest.TestCase):
             timeout=45,
         )
         output = (result.stdout + result.stderr).decode()
-        for value in (fixtures["EMAIL"], fixtures["ADDRESS"], fixtures["PUBLIC"]):
+        for value in (
+            fixtures["EMAIL"],
+            fixtures["ADDRESS"],
+            fixtures["PUBLIC"],
+            MARKER,
+            str(self.rules),
+        ):
             assert_that(value, not_(is_in(output)))
         assert_that(result.returncode == 0, equal_to(expected is None), str(output))
         assert_that(
@@ -129,6 +138,24 @@ class PrekTests(unittest.TestCase):
         self.attempt("clean", subject + "\n\n" + fixtures["EMAIL"], "BLOCK message")
         self.attempt("clean", subject + " " + fixtures["ADDRESS"], "REVIEW message")
         self.attempt("clean", "missing emoji", "Gitmoji")
+        self.attempt("clean", subject)
+
+    def test_local_rules_cover_index_and_message(self) -> None:
+        """Check private terms in staged content, paths and message bodies."""
+        subject = "✨ Add synthetic fixture"
+        self.rules.write_text(
+            json.dumps({"version": 1, "identifiers": {"accounts": [MARKER]}}),
+        )
+        self.rules.chmod(0o600)
+        self.attempt(MARKER, subject, "BLOCK staged")
+        self.attempt("clean", subject + "\n\n" + MARKER, "BLOCK message")
+        (self.repo / MARKER).write_text("clean")
+        self.git("add", "--", MARKER)
+        self.attempt("clean", subject, "BLOCK staged")
+        self.git("update-index", "--force-remove", "--", MARKER)
+        self.rules.write_text(MARKER)
+        self.attempt("clean", subject, "incomplete scan")
+        self.rules.unlink()
         self.attempt("clean", subject)
 
 
