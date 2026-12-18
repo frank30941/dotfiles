@@ -27,6 +27,7 @@
 │   ├── 獨立流程與整合
 │   │   ├── Skills Manager CLI：獨立 Nix 封裝與操作指南
 │   │   ├── Yaak：建置／資料管理指南，產物與資料在外部
+│   │   ├── Pi GPUI Bridge：通用通訊與部署工具，任務設定留在 repo 外
 │   │   └── MCP／Pi 擴充：非機密索引、已審閱入口與維護指南
 │   └── 共用檢查
 │       ├── doctor：宣告、Darwin generation、LaunchAgent、載入入口、已知安裝 metadata 與 PATH

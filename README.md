@@ -18,6 +18,7 @@
 | 任務 | 修改入口 | 套用方式或限制 |
 | --- | --- | --- |
 | Agent 規則與啟動摘要 | `AGENTS.md`、`agent-config/AGENTS.md`、[Skills Manager 部署](docs/tools/agent-config.md#檢查套用與回復)、`.codex/hooks.json`、`.pi/extensions/`、`bin/dotfiles` | [共用設定](docs/tools/agent-config.md)與專案信任分開驗證 |
+| Pi GPUI Bridge | [通用程式與部署工具](bin/pi_gpui_bridge/) | [先預演再套用](docs/tools/pi-gpui-bridge.md)，專案設定與任務留在本機 |
 | zsh 啟動與 PATH | `shell/` | `~/.zshenv`、`~/.zprofile` 引用來源，下次載入生效。私人設定與 `.zshrc` 留在 repo 外 |
 | 開發工具與 Python | `mise/config.toml`、`mise/development-tools.toml`、`uv/uv.toml` | 保留全域 Node 24.22.3、專案 override 和 uv 的 `only-managed`，不改寫 shell 的 `python3` |
 | Home Manager | `nix/home.nix`、`nix/modules/zsh/` | 維持 standalone，管理既有連結、aliases 與補全 |
