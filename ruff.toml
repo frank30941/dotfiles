@@ -1,0 +1,10 @@
+target-version = "py311"
+# These independent script directories resolve local imports from their own roots.
+src = ["bin", "tests", "experiments/pii-semantic"]
+extend-include = ["bin/check-*", "bin/dotfiles", "bin/dotfiles-*"]
+extend-exclude = ["bin/openviking-mcp-readonly/vendor"]
+
+[lint]
+select = ["ALL"]
+# Prefer D211 and D212 over their mutually exclusive alternatives.
+ignore = ["D203", "D213"]

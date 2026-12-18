@@ -39,6 +39,12 @@ repos:
         entry: sh -c 'for file do /bin/zsh -fn "$file" || exit 1; done' --
         files: '^shell/(.*\.zsh|zshenv|zprofile|zshrc)$'
         types: [file]
+      - id: ruff
+        name: Check Python lint and formatting
+        entry: bin/lint --ruff
+        language: system
+        types: [file]
+        files: '(\.py[iw]?$|^bin/(check-[^/]+|dotfiles(-[^/]+)?)$)'
       - id: markdownlint
         name: Check Markdown
         entry: markdownlint-cli2

@@ -2,8 +2,22 @@
 set -eu
 
 root=${0:A:h:h}
+if [[ ${1-} == --ruff ]]; then
+  shift
+  if (( ! $# )); then
+    cd "$root"
+    set -- bin tests experiments
+  fi
+  export MISE_AUTO_INSTALL=0 MISE_NO_ENV=1 MISE_NO_HOOKS=1 MISE_OFFLINE=1
+  options_ruff=(--config "$root/ruff.toml" --no-cache --output-format concise)
+  result=0
+  ruff check --no-fix "$options_ruff[@]" -- "$@" || result=$?
+  ruff format --check --quiet "$options_ruff[@]" -- "$@" || result=$?
+  exit "$result"
+fi
+
 if (( $# > 1 )) || { (( $# == 1 )) && [[ $1 != --path-test ]]; }; then
-  print -u2 'Usage: lint [--path-test]'
+  print -u2 'Usage: lint [--path-test | --ruff [FILE ...]]'
   exit 2
 fi
 
