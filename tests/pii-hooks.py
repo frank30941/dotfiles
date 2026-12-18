@@ -46,7 +46,7 @@ class HookTests(unittest.TestCase):
         self.repo, self.env = fixture.repo, fixture.env
         self.rules = fixture.rules
         self.env["PATH"] = f"{Path(sys.executable).parent}:/usr/bin:/bin"
-        for name in ("bin/pii_push.py", "bin/pre-push"):
+        for name in ("bin/pii_push.py", "bin/pre-push", "bin/public_skills.py"):
             shutil.copy(ROOT / name, self.repo / name)
 
     def commit(self, message: str = "fixture", **extra: str | Path) -> str:
@@ -155,6 +155,48 @@ class HookTests(unittest.TestCase):
             hook=True,
             rule="PII-001",
         )
+
+    def test_push_rejects_a_transient_unlisted_skill(self) -> None:
+        """Validate each incoming skill tree even when the tip removed the skill."""
+        schema = "agent-config/skills/.skills-manager/schema.json"
+        (self.repo / schema).parent.mkdir(parents=True)
+        self.write(schema, (ROOT / schema).read_text(), stage=True)
+        self.write("agent-config/local-skills.txt", "", stage=True)
+        base = self.commit()
+        name = "agent-config/skills/hidden-marker/SKILL.md"
+        (self.repo / name).parent.mkdir(parents=True)
+        self.write(name, "synthetic", stage=True)
+        self.check("ALLOW", update(base), hook=True)
+        self.commit()
+        self.git("rm", "-q", "--", name)
+        tip = self.commit()
+        self.check("ERROR", update(tip, base), hook=True)
+
+    def test_deleted_skill_manifest_cannot_bypass_push_review(self) -> None:
+        """A deletion-only commit must not orphan a previously listed skill."""
+        fixture = runpy.run_path(str(ROOT / "tests/agent_fixture.py"))
+        _, files = fixture["sample_library"]()
+        for name, content in files.items():
+            (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
+            self.write(name, content, stage=True)
+        base = self.commit()
+        self.git("rm", "-q", "--", "agent-config/local-skills.txt")
+        tip = self.commit()
+        self.check("ALLOW", update(base), hook=True)
+        self.check("ERROR", update(tip, base), hook=True)
+
+    def test_legacy_manifest_needs_no_library_but_must_be_regular(self) -> None:
+        """Keep old local-only manifests readable without accepting redirects."""
+        manifest = "agent-config/local-skills.txt"
+        (self.repo / "agent-config").mkdir()
+        self.write(manifest, "fixture-skill\n", stage=True)
+        base = self.commit()
+        self.check("ALLOW", update(base), hook=True)
+        entry = self.repo / manifest
+        entry.unlink()
+        entry.symlink_to("hidden-marker")
+        self.git("add", "--", manifest)
+        self.check("ERROR", update(self.commit(), base), hook=True)
 
     def test_push_checks_local_rules_across_outgoing_commits(self) -> None:
         """Scan names, messages and deleted content without exposing local terms."""

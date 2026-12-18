@@ -28,6 +28,7 @@ def test_tag_to_commit(algorithm: bytes, size: int) -> None:
             b"commit\n",
             tip + b"\n",
             b"",
+            b"",
         ],
     )
     annotation = b"object " + tip + b"\n"

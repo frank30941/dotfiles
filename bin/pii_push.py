@@ -3,8 +3,10 @@
 
 import os
 import re
+import runpy
 import subprocess
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
 
 def _valid_ref(name: bytes) -> bool:
@@ -63,17 +65,13 @@ def _updates(
 def _changed_files(
     readers: dict,
     skip: Callable,
-    commit: tuple[bytes, bytes],
+    commit: tuple[bytes, bytes | None],
     oid: re.Pattern[bytes],
     *,
     files: set,
 ) -> Iterator[tuple[str, bytes | None, bool]]:
     git = readers["git"]
-    rev, data = commit
-    parent = data.split(b"\n", 2)[1]
-    before = parent[7:] if parent.startswith(b"parent ") else None
-    if before is not None and not oid.fullmatch(before):
-        raise ValueError
+    rev, before = commit
     rows = git(
         "diff-tree",
         "--raw",
@@ -91,7 +89,7 @@ def _changed_files(
     ).split(b"\0")
     if rows.pop() or len(rows) % 2:
         raise ValueError
-    for meta, raw in zip(rows[::2], rows[1::2], strict=False):
+    for meta, raw in zip(rows[::2], rows[1::2], strict=True):
         _, mode, _, blob, _ = meta.split()
         if mode not in (b"100644", b"100755", b"120000") or not oid.fullmatch(blob):
             raise ValueError
@@ -136,6 +134,10 @@ def _records(
             git("rev-list", "--stdin", "--", data=revision + b"\n").splitlines(),
         )
 
+    helper = Path(__file__).with_name("public_skills.py")
+    if not helper.is_file() or helper.is_symlink():
+        raise ValueError
+    check_skills = runpy.run_path(str(helper))["revision_checker"](git)
     for rev in sorted(commits):
         if not oid.fullmatch(rev):
             raise ValueError
@@ -143,7 +145,18 @@ def _records(
         yield "commit:" + rev[:12].decode(), data, True
         # Every incoming parent is visited independently. A first-parent diff
         # covers merge resolutions without re-reading unrelated pre-existing files.
-        yield from _changed_files(readers, skip, (rev, data), oid, files=files)
+        before = _first_parent(data, oid)
+        check_skills(rev, before)
+        yield from _changed_files(readers, skip, (rev, before), oid, files=files)
+
+
+def _first_parent(data: bytes, oid: re.Pattern[bytes]) -> bytes | None:
+    parent = data.split(b"\n", 2)[1]
+    if not parent.startswith(b"parent "):
+        return None
+    if not oid.fullmatch(parent[7:]):
+        raise ValueError
+    return parent[7:]
 
 
 def push_records(

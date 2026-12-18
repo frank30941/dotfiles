@@ -687,6 +687,7 @@ def _validate_hooks(root: Path) -> None:
         "check-public-commit",
         "check-supply-chain",
         "pii_push.py",
+        "public_skills.py",
     ):
         _regular(root / "bin" / name)
     # Match the repo's local hook layout, without loading a YAML implementation.

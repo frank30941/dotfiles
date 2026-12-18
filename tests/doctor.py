@@ -74,6 +74,7 @@ class DoctorTests(unittest.TestCase):
             "check-public-commit",
             "check-supply-chain",
             "pii_push.py",
+            "public_skills.py",
         ):
             shutil.copyfile(ROOT / "bin" / name, self.root / "bin" / name)
         self.config = self.root / "mise/config.toml"

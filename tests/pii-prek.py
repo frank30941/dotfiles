@@ -54,6 +54,7 @@ class PrekTests(unittest.TestCase):
             ".pre-commit-config.yaml",
             "bin/check-commit-message",
             "bin/check-supply-chain",
+            "bin/public_skills.py",
             "bin/check-tool-versions",
         ):
             shutil.copyfile(ROOT / name, self.repo / name)

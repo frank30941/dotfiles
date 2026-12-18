@@ -38,16 +38,20 @@
 
 ## Git hooks 與 doctor
 
-已啟用的 hooks 使用公開規則（`private=off`）。只有 `ALLOW` 放行，`REVIEW` 也會停止。先在本機核對命中項目，移除識別資訊或依上方規則處理誤報，再重試。私人盤點仍須另行授權並手動執行。
+三個 Git 入口都加上 `--private-if-present`。沒有本機規則時沿用公開規則（`private=off`），有規則時一併比對（`private=on`）。規則檔格式、權限或連結不符，或讀取期間遭替換時，掃描回報 `ERROR` 並停止。只有 `ALLOW` 放行，`REVIEW` 也會停止。先在本機核對命中項目，移除識別資訊或依上方規則處理誤報，再重試。
+
+手動執行預設仍只用公開規則。若需確認本機規則確實存在，請在獲授權後使用 `--private`。識別字比對無法判斷業務流程是否可公開，仍須逐檔審閱。
 
 | 入口 | 行為 |
 | --- | --- |
-| prek `pre-commit` | 公開身分與私人路徑通過後執行 `pii staged`，再執行 Secrets 與原有政策 |
-| prek `commit-msg` | `pii message FILE` 檢查訊息檔全文（含註解），再驗證 Gitmoji |
-| [pre-push](../bin/pre-push) | `pii push` 從標準輸入讀 Git 的 ref 更新清單，通過後沿用 Shell 相關測試 |
+| prek `pre-commit` | 公開身分與私人路徑通過後執行 `pii staged --private-if-present`，再執行 Secrets 與原有政策 |
+| prek `commit-msg` | `pii message --private-if-present FILE` 檢查訊息檔全文（含註解），再驗證 Gitmoji |
+| [pre-push](../bin/pre-push) | `pii push --private-if-present` 從標準輸入讀 Git 的 ref 更新清單，通過後沿用 Shell 相關測試 |
 | [doctor](../bin/dotfiles-doctor) | 靜態核對政策、規則、指定 Gitleaks、hook 宣告與預設位置。不執行 hook、不讀私人清單。可執行檔存在仍無法證明實際生效，請查核 `UNKNOWN` |
 
 [推送檢查](../bin/pii_push.py)逐筆計算遠端舊提交至本機新提交的差集，檢查目的 ref 名稱、附註標籤與 tagger、各提交身分與訊息，以及相對第一個父提交新增或變更的路徑與完整內容。中途加入後刪除的檔案也會檢查。刪除 ref 略過。新增分支、標籤或本機缺少遠端舊物件時，掃描該目標的全部可達提交，可能因舊紀錄而停止，無須連線。
+
+推送檢查會比較各提交與第一個父提交的公開技能庫及部署清單。只要有異動（含刪除），就依該筆提交的[公開技能清單與註冊資料](supply-chain-security.md#提交前檢查)核對，不使用目前工作樹的清單。尚未納入技能庫的舊版提交可沿用原本的本機清單。
 
 來源支援完整 ref、`HEAD` 或完整物件 ID。淺層歷史、不支援的來源或目標無法解析為提交時停止。訊息、ref 與標籤不套用檔案例外。`all` 仍只涵蓋本機三種掃描，不模擬推送。這些檢查依賴受信任的本機 checkout，無法取代[完整稽核](pii-management.md#完整稽核)。
 

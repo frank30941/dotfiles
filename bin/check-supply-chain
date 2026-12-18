@@ -2,6 +2,7 @@
 """Check the Git index against HEAD; never evaluate Nix or inspect untracked files."""
 
 import ast
+import os
 import runpy
 import subprocess
 import sys
@@ -20,8 +21,11 @@ check_version = runpy.run_path(str(Path(__file__).with_name("check-tool-versions
 
 
 def git(*args: str | Path) -> bytes:
-    """Run Git and return its captured output."""
-    return check_output(["/usr/bin/git", *args])
+    """Inspect the original Git objects while retaining the active index."""
+    return check_output(
+        ["/usr/bin/git", *args],
+        env=os.environ | {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"},
+    )
 
 
 def read_tools(files: dict) -> dict:
@@ -114,6 +118,13 @@ def _check_entry(value: object, *, protected: bool) -> None:
             raise ValueError(msg)
 
 
+def _check_skills(index: dict) -> None:
+    helper = Path(__file__).with_name("public_skills.py")
+    if not helper.is_file() or helper.is_symlink():
+        raise ValueError
+    runpy.run_path(str(helper))["check_skills"](index, git)
+
+
 def main() -> None:
     """Run the command with the supplied arguments."""
     index = {}
@@ -127,6 +138,19 @@ def main() -> None:
             index[path] = (mode, oid)
 
     _check_nix(index)
+    try:
+        _check_skills(index)
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        RecursionError,
+        OSError,
+        SyntaxError,
+        ImportError,
+    ):
+        msg = "review the staged public skill allowlist, sources and metadata"
+        raise ValueError(msg) from None
     previous = _previous_tools()
     old = read_tools(previous)
     for name, entries in read_tools(index).items():

@@ -157,6 +157,86 @@ class CommitPolicyTests(unittest.TestCase):
         self.git("rm", "--", "nix/home.nix")
         self.policy(ok=False, message="allowlist")
 
+    def stage_skill(self) -> str:
+        """Stage one complete, synthetic local skill and return its record path."""
+        fixture = runpy.run_path(str(ROOT / "tests/agent_fixture.py"))
+        record, files = fixture["sample_library"]()
+        for name, content in files.items():
+            self.write(name, content, stage=True)
+        return record
+
+    def test_skill_policy_ignores_replace_refs(self) -> None:
+        """Read the staged registration even when Git would substitute a valid blob."""
+        record = self.stage_skill()
+
+        def staged_oid() -> str:
+            rows = self.git("ls-files", "--stage", "-z").split(b"\0")
+            return next(
+                row.split()[1].decode("ascii")
+                for row in rows
+                if row.endswith(b"\t" + record.encode())
+            )
+
+        valid = staged_oid()
+        self.write(record, "invalid", stage=True)
+        replacement = self.repo / ".git/refs/replace" / staged_oid()
+        replacement.parent.mkdir(parents=True, exist_ok=True)
+        replacement.write_text(valid + "\n")
+        self.policy(ok=False, message="public skill")
+
+    def test_skill_allowlist_uses_index_and_allows_removal(self) -> None:
+        """Require matching staged sources and records regardless of worktree edits."""
+        record = self.stage_skill()
+        manifest = "agent-config/local-skills.txt"
+        self.write(manifest, "")
+        self.policy()
+        self.git("add", "--", manifest)
+        self.write(manifest, "sample\n")
+        self.policy(ok=False, message="public skill")
+        self.git(
+            "update-index",
+            "--force-remove",
+            "--",
+            "agent-config/skills/sample/SKILL.md",
+        )
+        self.policy(ok=False, message="public skill")
+        self.git("update-index", "--force-remove", "--", record)
+        self.policy()
+
+    def test_unlisted_skill_data_is_rejected(self) -> None:
+        """Refuse undeclared directories, runtime metadata and symlinks."""
+        self.stage_skill()
+        for relative in (
+            "other/references/guide.md",
+            ".skills-manager/skills-manager.db",
+            "sample/cache.sqlite",
+        ):
+            name = f"agent-config/skills/{relative}"
+            self.write(name, "sample", stage=True)
+            self.policy(ok=False, message="public skill")
+            self.git("update-index", "--force-remove", "--", name)
+        link = "agent-config/skills/sample/linked.md"
+        (self.repo / link).symlink_to("SKILL.md")
+        self.git("add", "--", link)
+        self.policy(ok=False, message="public skill")
+
+    def test_private_or_mismatched_skill_metadata_is_rejected(self) -> None:
+        """Reject redirected sources and records inconsistent with their IDs."""
+        record = self.stage_skill()
+        original = (self.repo / record).read_text()
+        for changed in (
+            original.replace('"ref": null', '"ref": "local-only"'),
+            original.replace('"ref": null', '"ref": "local-only", "ref": null'),
+            original.replace('"path": "sample"', '"path": "other"'),
+            original.replace("000000000001", "000000000002"),
+            original.replace('"schema_version": 1', '"schema_version": true'),
+            original.replace('"enabled": true', '"enabled": 1'),
+            "invalid",
+        ):
+            self.write(record, changed, stage=True)
+            self.write(record, original)
+            self.policy(ok=False, message="public skill")
+
     def test_initial_commit_has_no_baseline(self) -> None:
         """Verify initial commit has no baseline."""
         self.git("update-ref", "-d", "HEAD")

@@ -51,6 +51,35 @@ def prepare(home: Path) -> Path:
     return source
 
 
+def registration(name: str) -> tuple[str, str]:
+    """Build local metadata without reading the user's skill registry."""
+    identifier = "00000000-0000-4000-8000-000000000001"
+    record = {
+        "schema_version": 1,
+        "skill_id": identifier,
+        "path": name,
+        "path_key": name,
+        "enabled": True,
+        "tags": [],
+        "source": {"type": "local", "ref": None, "branch": None, "subpath": None},
+    }
+    return f"{identifier}.json", json.dumps(record)
+
+
+def sample_library() -> tuple[str, dict[str, str]]:
+    """Provide a synthetic Git snapshot shared by commit and push tests."""
+    root = "agent-config/skills"
+    registry = f"{root}/.skills-manager"
+    filename, data = registration("sample")
+    record = f"{registry}/skills/{filename}"
+    return record, {
+        "agent-config/local-skills.txt": "sample # public\n",
+        f"{root}/sample/SKILL.md": "---\nname: sample\n---\n",
+        f"{registry}/schema.json": (ROOT / registry / "schema.json").read_text(),
+        record: data,
+    }
+
+
 def add_sample(source: Path) -> None:
     """Register a second skill only in the disposable checkout."""
     skill = source / "skills" / SAMPLE
@@ -63,11 +92,8 @@ def add_sample(source: Path) -> None:
         body += f"\n- [{key}](references/{key}.md)"
     (skill / "SKILL.md").write_text(body + "\n")
     registry = source / "skills/.skills-manager/skills"
-    (template,) = registry.glob("*.json")
-    record = json.loads(template.read_text())
-    identifier = "00000000-0000-4000-8000-000000000001"
-    record.update(skill_id=identifier, path=SAMPLE, path_key=SAMPLE)
-    (registry / f"{identifier}.json").write_text(json.dumps(record))
+    filename, data = registration(SAMPLE)
+    (registry / filename).write_text(data)
     with (source / "local-skills.txt").open("a") as manifest:
         manifest.write(f"\n{SAMPLE}\n")
     with (source / "AGENTS.md").open("a") as rules:
