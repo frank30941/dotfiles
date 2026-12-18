@@ -134,7 +134,7 @@ Shell 模組可逐檔比對 Git 差異。外部啟動檔與私人環境不受 Gi
 
 磁碟盤點保留最近兩筆彙總，內容只有時間、容量、目錄類別及讀取狀態。排程時間、報告位置、成功查詢與停用方式見 [本機排程查驗與停用](reference/local-schedules.md)。
 
-1. **建置。** 從已提交的乾淨 checkout 執行 `python3 -B tests/disk-watch.py`。依 [Darwin 求值與建置](tool-management-guide.md#darwin-求值與建置)依序預檢、預覽、離線測試及建置，保留回傳的 store 路徑。
+1. **建置。** 從已提交的乾淨 checkout 執行 `.venv/bin/python -IB -m pytest tests/disk-watch.py`。依 [Darwin 求值與建置](tool-management-guide.md#darwin-求值與建置)依序預檢、預覽、離線測試及建置，保留回傳的 store 路徑。
 2. **比對。** 核對 `system.primaryUser` 指定的帳號。已有 Darwin 時，記錄 `/run/current-system` 的目標與 `darwin-rebuild --list-generations` 的結果。比較新舊產物的 `activate`、`etc`、生成的 Brewfile，以及 `user/Library/LaunchAgents/org.nixos.dotfiles-disk-watch.plist`。首次啟用時，依下節審閱產物和備份會被管理的系統檔。若 HOME 下已有同名 plist，先備份它並記錄 GUI domain 的註冊狀態，因為 activation 可能更新這個檔案。
 3. **啟用。** 確認比對與回復準備後，另獲授權再啟用已審閱的產物。已啟用過 Darwin 的 Mac 可沿用指南中的既有產物啟用方式，由 `nix-env` 設定 system profile，再執行該產物的 `darwin-rebuild activate`。登入主使用者後執行 `bin/dotfiles doctor`，分別核對 generation、生成及部署的 plist、GUI 註冊來源與 HOME 載入器。等排程自然執行後再以報告的時間確認盤點成功。[既有產物啟用方式](tool-management-guide.md#備份實際套用與驗收)
 4. **回復。** 若有可用的上一代，先確認其編號與 store 路徑，再以管理員權限執行 `darwin-rebuild --switch-generation "$previous_generation"`，其中 `previous_generation` 為已核對的 generation 編號。回到沒有盤點宣告的 generation 時，Darwin 會移除它管理的 user plist。如果啟用前已有手動安裝的同名服務，需依第 2 步的備份另行還原已審閱的 plist 與原本的註冊狀態。首次啟用沒有上一代，依下節的外部備份復原。Darwin generation 回復只處理其管理的系統設定，Homebrew 套件版本、App 資料及盤點報告的回復需另外處理。

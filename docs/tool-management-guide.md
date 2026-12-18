@@ -16,7 +16,7 @@ PATH 盤點只反映執行 `doctor` 的程序所繼承的環境。每個絕對�
 
 診斷可在工作樹有變更時執行。Darwin 來源檢查只讀取預期的檔案與引用，完整求值依下方建置流程。doctor 比對目前啟用的 generation、生成與部署的盤點 plist，並以 `launchctl print` 查詢設定的主使用者是否在 GUI domain 註冊該服務。這項查詢只確認註冊狀態及來源，不執行盤點。
 
-doctor 以安裝指南的單行載入器核對 `~/.zshenv` 與 `~/.zprofile`。若檔案另有初始化、是連結，或 `ZDOTDIR` 指向其他目錄，可能回報 `UNKNOWN`，需由使用者核對。診斷不執行 shell 啟動檔或被檢查的工具，且不寫入狀態。受控測試為 `python3 -B tests/doctor.py`。
+doctor 以安裝指南的單行載入器核對 `~/.zshenv` 與 `~/.zprofile`。若檔案另有初始化、是連結，或 `ZDOTDIR` 指向其他目錄，可能回報 `UNKNOWN`，需由使用者核對。診斷不執行 shell 啟動檔或被檢查的工具，且不寫入狀態。受控測試為 `.venv/bin/python -IB -m pytest tests/doctor.py`。
 
 依報告及各工具指南判斷是否需要調整來源；安裝、建置、activation 與回復仍使用下方既有流程，不因 doctor 通過就自動執行。
 
@@ -89,8 +89,8 @@ PYTHON
 
 ```sh
 ~/.dotfiles/bin/lint --path-test
-python3 -B ~/.dotfiles/tests/homebrew.py
-python3 -B ~/.dotfiles/tests/supply-chain.py
+~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/homebrew.py
+~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/supply-chain.py
 python3 -B ~/.dotfiles/tests/git-identities.py
 python3 -B ~/.dotfiles/tests/mise-tools.py
 python3 -B ~/.dotfiles/tests/mise-shells.py

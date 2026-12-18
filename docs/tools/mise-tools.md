@@ -79,8 +79,8 @@ Pi 的一般 `--help` 路徑會先建立 runtime 並取得擴充資訊，不能�
 
 ```sh
 python3 ~/.dotfiles/tests/mise-tools.py
-python3 -B ~/.dotfiles/tests/tool-versions.py
-python3 -B ~/.dotfiles/tests/commit-policy.py
+~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/tool-versions.py
+~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/commit-policy.py
 python3 ~/.dotfiles/tests/mise-shells.py
 ~/.dotfiles/bin/lint --path-test
 ```
