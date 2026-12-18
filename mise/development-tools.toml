@@ -13,7 +13,7 @@ actionlint = "1.7.12"
 antigravity-cli = "1.1.7"
 bazel = "9.3.3"
 bazelisk = "1.30.0"
-"github:Tinder/bazel-diff" = { version = "76.0.0", asset_pattern = "bazel-diff-rust-macos-arm64", bin = "bazel-diff", checksum = "sha256:d77a3a959f780407fee667fd3e39f973e42970063078df8cc25b7609bd68d4e8" }
+"github:Tinder/bazel-diff" = { version = "85.0.0", asset_pattern = "bazel-diff-rust-macos-arm64", bin = "bazel-diff", checksum = "sha256:3b6af9db478c951f4e2527c897283e71b294e701be830ee20514709c83c7b385" }
 "github:google/osv-scanner" = "2.7.1"
 go = "1.27.4"
 # Only expose Lean commands. Keep the bundled clang and ld off the shell PATH.
