@@ -34,7 +34,7 @@
 
 - 只在獲授權時，依[合成範例](../config/privacy/pii-rules.example.json)於 repo 外準備 `~/.config/dotfiles/pii-rules.json`。目錄與檔案須由本人持有，權限分別為 `0700`、`0600`，不可使用連結。檔案上限 64 KiB。
 - `identifiers` 至少保留一類，每類填入非空字串陣列。掃描以 Unicode casefold 逐行比對子字串，過短的識別字容易誤報。未列入的姓名與內部代號可能漏報。
-- [政策](../config/privacy/policy.toml)只允許對 PII-001、002、005、007 設定單行例外。每筆 `[[exceptions]]` 須有 `rule`、完整相對路徑 `path`、去除行尾 LF 或 CRLF 後的 `sha256` 和公開可讀的 `reason`。例外不適用於路徑或提交物件。調整 [Gitleaks 規則](../config/privacy/gitleaks-pii.toml)後，須審閱差異並同步更新[偵測器](../bin/pii_detect.py)的 `CONFIG_SHA256`。
+- [政策](../config/privacy/policy.toml)只允許對 PII-001、002、005、007 設定單行例外。每筆 `[[exceptions]]` 須有 `rule`、完整相對路徑 `path`、去除行尾 LF 或 CRLF 後的 `sha256` 和公開可讀的 `reason`。例外不適用於路徑或提交物件。調整 [Gitleaks 規則](../config/privacy/gitleaks-pii.toml)後，須審閱差異並同步更新[執行入口](../bin/checked_process.py)的 `CONFIG_SHA256`。
 
 ## Git hooks 與 doctor
 
@@ -54,15 +54,15 @@
 ## 驗收與限制
 
 ```sh
-python3 -IB tests/privacy-policy.py
-python3 -IB tests/pii.py
-python3 -IB tests/secrets.py
-python3 -IB tests/pii-hooks.py
-python3 -IB tests/pii-prek.py
-python3 -IB tests/doctor.py
+.venv/bin/python -IB -m pytest tests/privacy-policy.py
+.venv/bin/python -IB -m pytest tests/pii.py
+.venv/bin/python -IB -m pytest tests/test_secrets.py
+.venv/bin/python -IB -m pytest tests/pii-hooks.py
+.venv/bin/python -IB -m pytest tests/pii-prek.py
+.venv/bin/python -IB -m pytest tests/doctor.py
 ```
 
-`tests/pii-prek.py` 需要 PATH 上已有受信任的 prek，只在暫存 repo 啟用 hooks。推送測試直接提供合成 stdin，不執行 `git push`。
+`tests/pii-prek.py` 先透過 mise 離線取得已安裝的 prek 路徑，只在暫存 repo 啟用 hooks。推送測試直接提供合成 stdin，不執行 `git push`。
 
 僅在隔離的 HOME 與暫存 Git repo 使用合成資料驗證。正常範例須通過，已知高風險案例須攔截，例外不得放過其他行或路徑。測試要涵蓋部分暫存、歷史刪檔、權限異常、符號連結、工具失敗與輸出遮蔽。通用規則以常見文字格式為主，無法保證辨識混淆、封存或非 ASCII 格式。未抓取的遠端資料與不可達物件不在掃描範圍。`history` 與 `all` 不檢查 ref 名稱和附註標籤本身，`push` 會檢查本次更新的目的 ref 與附註標籤。
 
@@ -97,9 +97,9 @@ python3 -IB bin/dotfiles pii staged --semantic "$PYTHON" "$MODEL_DIR"
 離線驗證使用合成資料，無須下載模型。
 
 ```sh
-python3 -IB tests/pii-chunks.py
-python3 -IB tests/pii-activity.py
-python3 -IB tests/pii-advisory.py
+.venv/bin/python -IB -m pytest tests/pii-chunks.py
+.venv/bin/python -IB -m pytest tests/pii-activity.py
+.venv/bin/python -IB -m pytest tests/pii-advisory.py
 ```
 
 ## 後續階段

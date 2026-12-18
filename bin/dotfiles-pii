@@ -1,129 +1,266 @@
+# Copyright (c) 2026 frank30941
 """Offline PII checks. Never echo Git data, private identifiers or diagnostics."""
-from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
-from hashlib import sha256
+
+from __future__ import annotations
+
 import json
 import os
-from pathlib import Path
 import re
 import runpy
 import stat
 import subprocess
 import sys
 import tempfile
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+from pathlib import Path
+from typing import TYPE_CHECKING, NamedTuple
+
+run_worker = runpy.run_path(
+    str(Path(__file__).resolve().parents[1] / "bin/checked_process.py"),
+)["run_worker"]
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+
+    from pii_policy import Policy
+
+PAGED_ARGUMENTS = 6
+SEMANTIC_ARGUMENTS = 4
+MESSAGE_ARGUMENTS = 2
 
 ROOT = Path(__file__).resolve().parents[1]
-CODES = {'ALLOW': 0, 'REVIEW': 3, 'BLOCK': 1, 'ERROR': 2}
+CODES = {"ALLOW": 0, "REVIEW": 3, "BLOCK": 1, "ERROR": 2}
 
 
-def identity_hits(data, noreply, tag=False):
-    expected = {b'tagger'} if tag else {b'author', b'committer'}
+def identity_hits(
+    data: bytes,
+    noreply: re.Pattern[bytes],
+    *,
+    tag: bool = False,
+) -> Iterator[tuple[str, int]]:
+    """Yield unapproved Git identity locations without exposing their values."""
+    expected = {b"tagger"} if tag else {b"author", b"committer"}
     roles = expected.copy()
-    for number, line in enumerate(data.partition(b'\n\n')[0].split(b'\n'), 1):
-        role = line.partition(b' ')[0]
+    for number, line in enumerate(data.partition(b"\n\n")[0].split(b"\n"), 1):
+        role = line.partition(b" ")[0]
         if role in expected:
-            match = re.fullmatch(rb'\w+ ([^<>]+) <([^<>]*)> -?\d+ [+-]\d{4}', line)
-            if role not in roles or not match or not match[1].strip() or not noreply.fullmatch(match[2]):
-                yield 'PII-009', number
+            match = re.fullmatch(rb"\w+ ([^<>]+) <([^<>]*)> -?\d+ [+-]\d{4}", line)
+            if (
+                role not in roles
+                or not match
+                or not match[1].strip()
+                or not noreply.fullmatch(match[2])
+            ):
+                yield "PII-009", number
             roles.discard(role)
     if roles:
-        yield 'PII-009', 1
+        yield "PII-009", 1
 
 
-def message_bytes(path):
+def message_bytes(path: str | Path) -> bytes:
+    """Read a commit message from a regular file."""
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, 'rb') as stream:
+    with os.fdopen(fd, "rb") as stream:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             raise ValueError
         return stream.read()
 
 
-def records(mode, readers, guard, message):
-    def skip(path):
-        name = Path(path.casefold())
-        ssh_key = ('.ssh' in name.parts and name.name.startswith('id_')
-                   and not name.name.endswith('.pub'))
-        return guard['private_path'](path) or name.name == 'pii-rules.json' or ssh_key
+def records(
+    mode: str,
+    readers: dict,
+    guard: dict,
+    message: str | None,
+) -> Iterator[tuple[str, bytes | None, bool]]:
+    """Yield scan inputs with their metadata flag."""
 
-    if mode == 'message':
+    def skip(path: str) -> bool:
+        name = Path(path.casefold())
+        ssh_key = (
+            ".ssh" in name.parts
+            and name.name.startswith("id_")
+            and not name.name.endswith(".pub")
+        )
+        return guard["private_path"](path) or name.name == "pii-rules.json" or ssh_key
+
+    if mode == "message":
         # No filename or file-level exceptions for Git metadata.
-        yield 'message', message_bytes(message), True
-    elif mode == 'push':
-        push = runpy.run_path(str(ROOT / 'bin/pii_push.py'))['push_records']
+        yield "message", message_bytes(message), True
+    elif mode == "push":
+        push = runpy.run_path(str(ROOT / "bin/pii_push.py"))["push_records"]
         yield from push(readers, skip, sys.stdin.buffer.read())
-    elif mode == 'history':
-        yield from readers['history_records'](skip)
+    elif mode == "history":
+        yield from readers["history_records"](skip)
     else:
         for path, data in readers[mode](skip):
             yield path, data, False
 
 
-def path_id(path):
+def path_id(path: str) -> str:
+    """Return an opaque identifier for diagnostic output."""
     return sha256(os.fsencode(path)).hexdigest()[:12]
 
 
-def scan(mode, readers, guard, policy, detect, message, documents=None):
+def _collect(
+    entries: Iterator[tuple[str, bytes | None, bool]],
+    documents: dict | None,
+    report: Callable,
+) -> tuple[dict, set[str]]:
     inputs = defaultdict(set)
     names = set()
-    counts = Counter()
-
-    def report(path, rule, line):
-        action = 'BLOCK' if rule == 'private-path' else policy.decision(rule)
-        counts[action] += 1
-        label = path_id(path)
-        print(f'{action} {mode} path-id={label} line={line} rule={rule}')
-
-    for path, data, metadata in records(mode, readers, guard, message):
+    for path, data, metadata in entries:
         if not metadata and path not in names:
             names.add(path)
             if data is None:
-                report(path, 'private-path', 0)
+                report(path, "private-path", 0)
         if data is not None:
             inputs[data].add((path, metadata))
-            if documents is not None and not metadata and path.lower().endswith('.md'):
+            if documents is not None and not metadata and path.lower().endswith(".md"):
                 documents[path] = data
+    return inputs, names
 
+
+class ScanInputs(NamedTuple):
+    """Selected records and the identity policy for one scan mode."""
+
+    mode: str
+    entries: Iterator[tuple[str, bytes | None, bool]]
+    noreply: re.Pattern[bytes]
+
+
+def scan(
+    source: ScanInputs,
+    policy: Policy,
+    detect: Callable,
+    *,
+    documents: dict | None = None,
+) -> Counter:
+    """Inspect the selected inputs and return the findings."""
+    mode, entries, noreply = source
+    counts = Counter()
+
+    def report(path: str, rule: str, line: int) -> None:
+        action = "BLOCK" if rule == "private-path" else policy.decision(rule)
+        counts[action] += 1
+        label = path_id(path)
+        sys.stdout.write(
+            f"{action} {mode} path-id={label} line={line} rule={rule}" + "\n",
+        )
+
+    inputs, names = _collect(entries, documents, report)
     # Map even filenames containing LF back to one opaque path ID.
-    owners = [path for path in sorted(names) for _ in path.split('\n')]
-    paths = b'\n'.join(map(os.fsencode, sorted(names)))
-    for rule, path in sorted({(rule, owners[n-1]) for rule, n in detect(paths)}):
+    ordered = sorted(names)
+    owners = [path for path in ordered for _ in path.split("\n")]
+    paths = b"\n".join(map(os.fsencode, ordered))
+    for rule, path in sorted({(rule, owners[n - 1]) for rule, n in detect(paths)}):
         report(path, rule, 0)
 
     with ThreadPoolExecutor(max_workers=3) as pool:
-        for data, hits in zip(inputs, pool.map(detect, inputs)):
-            lines = data.split(b'\n') if hits else []
+        for data, hits in zip(inputs, pool.map(detect, inputs), strict=False):
+            lines = data.split(b"\n") if hits else []
+            findings = sorted(hits)
             for path, metadata in sorted(inputs[data]):
-                if metadata and path.startswith(('commit:', 'tag:')):
-                    for rule, number in identity_hits(data, guard['NOREPLY'], path.startswith('tag:')):
+                if metadata and path.startswith(("commit:", "tag:")):
+                    for rule, number in identity_hits(
+                        data,
+                        noreply,
+                        tag=path.startswith("tag:"),
+                    ):
                         report(path, rule, number)
-                for rule, number in sorted(hits):
-                    if not metadata and policy.excepted(rule, path, lines[number-1].removesuffix(b'\r')):
-                        counts['excluded'] += 1
+                for rule, number in findings:
+                    if not metadata and policy.excepted(
+                        rule,
+                        path,
+                        lines[number - 1].removesuffix(b"\r"),
+                    ):
+                        counts["excluded"] += 1
                     else:
                         report(path, rule, number)
-    print(f"{mode}: blocked={counts['BLOCK']} review={counts['REVIEW']} excluded={counts['excluded']}")
+    sys.stdout.write(
+        f"{mode}: blocked={counts['BLOCK']} "
+        f"review={counts['REVIEW']} excluded={counts['excluded']}"
+        "\n",
+    )
     return counts
 
 
-def predict_page(texts, python, directory):
+def predict_page(texts: list[str], python: Path, directory: Path) -> list[str]:
+    """Classify a bounded group of texts using the local worker."""
     if not Path(python).is_absolute() or not Path(directory).is_absolute():
         raise ValueError
-    with tempfile.TemporaryDirectory(prefix='pii-review-') as tmp:
-        worker = ROOT / 'bin/pii_semantic_worker.py'
-        result = subprocess.run(
-            [python, '-IB', worker, directory], cwd=tmp, timeout=180, check=True,
-            env=dict(HOME=tmp, TMPDIR=tmp, HF_HOME=tmp, PATH='/usr/bin:/bin'),
-            input=json.dumps(texts).encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    with tempfile.TemporaryDirectory(prefix="pii-review-") as tmp:
+        result = run_worker(
+            Path(python),
+            Path(directory),
+            cwd=tmp,
+            timeout=180,
+            check=True,
+            env={"HOME": tmp, "TMPDIR": tmp, "HF_HOME": tmp, "PATH": "/usr/bin:/bin"},
+            input=json.dumps(texts).encode(),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
     labels = json.loads(result.stdout)
-    if (not isinstance(labels, list) or len(labels) != len(texts)
-            or any(label not in ('ALLOW', 'REVIEW') for label in labels)):
+    if (
+        not isinstance(labels, list)
+        or len(labels) != len(texts)
+        or any(label not in ("ALLOW", "REVIEW") for label in labels)
+    ):
         raise ValueError
     return labels
 
 
-def advise(documents, python, directory, page):
+class ActivityError(Exception):
+    """Supplemental activity matching failed, but model output remains valid."""
+
+
+class AdviceError(Exception):
+    """An optional model check failed after the policy decision."""
+
+
+class ScanError(Exception):
+    """The mandatory scan could not establish a policy decision."""
+
+
+def _activity_hits(
+    locations: list[tuple[str, int]],
+    prepared: list[str],
+    suggestions: set,
+) -> set:
+    # A supplemental check must never suppress a valid model suggestion.
+    try:
+        activity = runpy.run_path(str(ROOT / "bin/pii_activity.py"))["activity"]
+        extra = {
+            loc
+            for loc, text in zip(locations, prepared, strict=False)
+            if loc not in suggestions and activity(text)
+        }
+    except Exception as exc:
+        raise ActivityError from exc
+    return extra
+
+
+def _report_suggestions(
+    locations: list[tuple[str, int]],
+    prepared: list[str],
+    suggestions: set,
+) -> None:
+    try:
+        extra = _activity_hits(locations, prepared, suggestions)
+    except ActivityError:
+        extra = set()
+        sys.stdout.write("activity=unavailable\n")
+    suggestions.update(extra)
+    for label, number in sorted(suggestions):
+        source = " source=activity" if (label, number) in extra else ""
+        sys.stdout.write(f"SUGGEST path-id={label} line={number}{source}" + "\n")
+
+
+def advise(documents: dict, python: Path, directory: Path, page: int) -> None:
     """Page over the exact blobs scanned. Never reread the index or working tree."""
-    chunks = runpy.run_path(str(ROOT / 'bin/pii_chunks.py'))['chunks']
+    chunks = runpy.run_path(str(ROOT / "bin/pii_chunks.py"))["chunks"]
     size = 32
     offset = (page - 1) * size
     total = unreadable = 0
@@ -139,92 +276,158 @@ def advise(documents, python, directory, page):
                 total += 1
         except ValueError:
             unreadable += 1
-            print(f'UNREADABLE path-id={label}')
+            sys.stdout.write(f"UNREADABLE path-id={label}" + "\n")
 
     pages = (total + size - 1) // size
     if not total and unreadable:
-        print('semantic=unavailable reason=input')
+        sys.stdout.write("semantic=unavailable reason=input" + "\n")
     elif page > max(1, pages):
-        print(f'semantic=unavailable reason=page pages={pages}')
+        sys.stdout.write(f"semantic=unavailable reason=page pages={pages}" + "\n")
     elif not texts:
-        print('semantic=empty checked=0')
+        sys.stdout.write("semantic=empty checked=0" + "\n")
     else:
         # Only transform the advisory copy. Policy checks above use the original blobs.
-        prepare = runpy.run_path(str(ROOT / 'bin/pii_instruction.py'))['prepare']
+        prepare = runpy.run_path(str(ROOT / "bin/pii_instruction.py"))["prepare"]
         prepared = [prepare(text) for text in texts]
-        changed = {loc for loc, raw, clean in zip(locations, texts, prepared) if raw != clean}
+        changed = {
+            loc
+            for loc, raw, clean in zip(locations, texts, prepared, strict=False)
+            if raw != clean
+        }
         for label, number in sorted(changed):
-            print(f'PREPARED path-id={label} line={number}')
+            sys.stdout.write(f"PREPARED path-id={label} line={number}" + "\n")
         labels = predict_page(prepared, python, directory)
-        suggestions = {loc for loc, label in zip(locations, labels) if label == 'REVIEW'}
-        # A supplemental check must never suppress a valid model suggestion.
-        try:
-            activity = runpy.run_path(str(ROOT / 'bin/pii_activity.py'))['activity']
-            extra = {loc for loc, text in zip(locations, prepared)
-                     if loc not in suggestions and activity(text)}
-        except Exception:
-            extra = set()
-            print('activity=unavailable')
-        suggestions.update(extra)
-        for label, number in sorted(suggestions):
-            source = ' source=activity' if (label, number) in extra else ''
-            print(f'SUGGEST path-id={label} line={number}{source}')
-        status = 'partial' if unreadable or pages > 1 else 'complete'
-        more = f' next={page + 1}' if page < pages else ''
-        print(f'semantic={status} checked={len(texts)} suggested={len(suggestions)} '
-              f'page={page} pages={pages} total={total} unreadable={unreadable}{more}')
+        suggestions = {
+            loc
+            for loc, label in zip(locations, labels, strict=False)
+            if label == "REVIEW"
+        }
+        _report_suggestions(locations, prepared, suggestions)
+        status = "partial" if unreadable or pages > 1 else "complete"
+        more = f" next={page + 1}" if page < pages else ""
+        sys.stdout.write(
+            f"semantic={status} checked={len(texts)} suggested={len(suggestions)} "
+            f"page={page} pages={pages} total={total} unreadable={unreadable}{more}"
+            "\n",
+        )
 
 
-def main(args):
-    private = '--private' in args
-    flag = 'private=on' if private else 'private=off'
+def _run_advice(
+    semantic: tuple[Path, Path] | None,
+    result: str,
+    documents: dict | None,
+    page: int,
+) -> None:
+    if not semantic or documents is None:
+        return
+    if result == "BLOCK":
+        sys.stdout.write("semantic=skipped\n")
+        return
+    try:
+        advise(documents, *semantic, page)
+    except subprocess.TimeoutExpired:
+        raise
+    except Exception as exc:
+        raise AdviceError from exc
+
+
+def _policy_decision(
+    modes: list[str],
+    message: str | None,
+    documents: dict | None,
+    *,
+    private: bool,
+) -> str:
+    try:
+        detector = runpy.run_path(str(ROOT / "bin/pii_detect.py"))
+        readers = detector["readers"]
+        guard = runpy.run_path(str(ROOT / "bin/check-public-commit"))
+        policy = runpy.run_path(str(ROOT / "bin/pii_policy.py"))["load_policy"](
+            ROOT,
+            Path.home(),
+            private=private,
+        )
+        public = detector["detect"]
+        tool = readers["scanner"]()
+        counts = Counter()
+        with tempfile.TemporaryDirectory(prefix="dotfiles-pii-") as tmp:
+
+            def detect(data: bytes) -> set[tuple[str, int]]:
+                return public(tool, tmp, data) | policy.private_hits(data)
+
+            for mode in readers["MODES"] if modes == ["all"] else modes:
+                counts.update(
+                    scan(
+                        ScanInputs(
+                            mode,
+                            records(mode, readers, guard, message),
+                            guard["NOREPLY"],
+                        ),
+                        policy,
+                        detect,
+                        documents=documents,
+                    ),
+                )
+        result = (
+            "BLOCK" if counts["BLOCK"] else "REVIEW" if counts["REVIEW"] else "ALLOW"
+        )
+    except Exception as exc:
+        raise ScanError from exc
+    return result
+
+
+def main(args: list[str]) -> int:
+    """Run the command with the supplied arguments."""
+    private = "--private" in args
+    flag = "private=on" if private else "private=off"
     modes = list(args)
     if private:
-        modes.remove('--private')
+        modes.remove("--private")
     message = None
     semantic = None
     page = 1
-    if (len(modes) == 6 and modes[:2] == ['staged', '--semantic']
-            and modes[4] == '--page' and re.fullmatch(r'[1-9][0-9]{0,8}', modes[5])):
+    if (
+        len(modes) == PAGED_ARGUMENTS
+        and modes[:2] == ["staged", "--semantic"]
+        and modes[4] == "--page"
+        and re.fullmatch(r"[1-9][0-9]{0,8}", modes[5])
+    ):
         page = int(modes[5])
         modes = modes[:4]
-    if len(modes) == 4 and modes[:2] == ['staged', '--semantic']:
-        semantic = modes[2:]
-        modes = ['staged']
-    if len(modes) == 2 and modes[0] == 'message' and modes[1] != '--private':
+    if len(modes) == SEMANTIC_ARGUMENTS and modes[:2] == ["staged", "--semantic"]:
+        semantic = (Path(modes[2]), Path(modes[3]))
+        modes = ["staged"]
+    if (
+        len(modes) == MESSAGE_ARGUMENTS
+        and modes[0] == "message"
+        and modes[1] != "--private"
+    ):
         message = modes.pop()
-    elif len(modes) != 1 or modes[0] not in ('staged', 'current', 'history', 'all', 'push'):
-        print('ERROR Usage: dotfiles pii {staged [--semantic PYTHON MODEL_DIR [--page N]]|current|history|all|message FILE|push} [--private]',
-              file=sys.stderr)
-        return CODES['ERROR']
+    elif len(modes) != 1 or modes[0] not in (
+        "staged",
+        "current",
+        "history",
+        "all",
+        "push",
+    ):
+        sys.stderr.write(
+            "ERROR Usage: dotfiles pii {staged [--semantic PYTHON MODEL_DIR "
+            "[--page N]]|current|history|all|message FILE|push} [--private]"
+            "\n",
+        )
+        return CODES["ERROR"]
+    documents = {} if semantic else None
     try:
-        readers = runpy.run_path(str(ROOT / 'bin/dotfiles-secrets'))
-        guard = runpy.run_path(str(ROOT / 'bin/check-public-commit'))
-        policy = runpy.run_path(str(ROOT / 'bin/pii_policy.py'))['load_policy'](ROOT, Path.home(), private)
-        public = runpy.run_path(str(ROOT / 'bin/pii_detect.py'))['detect']
-        tool = readers['scanner']()
-        counts = Counter()
-        documents = {} if semantic else None
-        with tempfile.TemporaryDirectory(prefix='dotfiles-pii-') as tmp:
-            def detect(data):
-                return public(tool, tmp, data) | policy.private_hits(data)
-
-            for mode in readers['MODES'] if modes == ['all'] else modes:
-                counts.update(scan(mode, readers, guard, policy, detect, message, documents))
-        result = 'BLOCK' if counts['BLOCK'] else 'REVIEW' if counts['REVIEW'] else 'ALLOW'
-        if semantic:
-            if result == 'BLOCK':
-                print('semantic=skipped')
-            else:
-                try:
-                    advise(documents, *semantic, page)
-                except subprocess.TimeoutExpired:
-                    print('semantic=unavailable reason=timeout')
-                except Exception:
-                    print('semantic=unavailable reason=worker')
-        print(result, flag)
-        return CODES[result]
-    except Exception:
+        result = _policy_decision(modes, message, documents, private=private)
+    except ScanError:
         # Even exception strings and tracebacks can disclose private input.
-        print('ERROR', flag, 'incomplete scan', file=sys.stderr)
-        return CODES['ERROR']
+        sys.stderr.write(f"ERROR {flag} incomplete scan\n")
+        return CODES["ERROR"]
+    try:
+        _run_advice(semantic, result, documents, page)
+    except subprocess.TimeoutExpired:
+        sys.stdout.write("semantic=unavailable reason=timeout\n")
+    except AdviceError:
+        sys.stdout.write("semantic=unavailable reason=worker\n")
+    sys.stdout.write(f"{result} {flag}\n")
+    return CODES[result]
