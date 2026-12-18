@@ -191,7 +191,7 @@ GitNexus 繼續使用 `~/.config/dotfiles-local-tools/gitnexus.json` 限定主�
 {"storage":"sample-index","timezone":"UTC","start_hour":7,"end_hour":13}
 ```
 
-`storage` 是單一目錄名。工作副本在 `~/.local/share/<storage>/<alias>`，鎖與失敗紀錄在 `~/.local/state/<storage>`。沿用既有部署時先核對兩者，勿以新目錄避開鎖。平日依指定時區判斷，包含開始小時，不含結束小時。此設定不建立排程。用 `python3 -IB tests/local-settings.py` 離線驗證合成設定。
+`storage` 是單一目錄名。工作副本在 `~/.local/share/<storage>/<alias>`，鎖與失敗紀錄在 `~/.local/state/<storage>`。沿用既有部署時先核對兩者，勿以新目錄避開鎖。平日依指定時區判斷，包含開始小時，不含結束小時。此設定不建立排程。用 `.venv/bin/python -IB -m pytest tests/local-settings.py` 離線驗證合成設定。
 
 ### 本機路徑：`.env.example` → `local.env`
 
