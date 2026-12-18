@@ -2,7 +2,7 @@
 
 開始或恢復工作時，只需依[初始化指南](docs/agent-bootstrap.md#確認啟動摘要)判讀或補查五欄摘要。無法確認時保留 `unknown`。入口異常時先做唯讀診斷，勿自行安裝或修復。
 
-修改前讀 [README](README.md)，確認工作樹並保留既有變更。依[設定來源](README.md#設定來源)選讀相關指南。工具分工以[設計文件](docs/tool-management-design.md)為準。
+修改前讀 [README](README.md)，確認工作樹並保留既有變更。依[設定來源](README.md#設定來源)選讀相關指南。跨模組修改、調整目錄或新增元件時，先查[架構概覽](ARCHITECTURE.md)。工具分工以[設計文件](docs/tool-management-design.md)為準。
 
 ## 修改範圍
 

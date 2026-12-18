@@ -26,7 +26,7 @@
 | 終端外觀與 Git 身分 | `starship/starship.toml`、`ghostty/config.ghostty`、`git/` | 修改來源，保留各 repo 的 Git 身分 |
 | 本機工具設定驗證 | [GitNexus](bin/gitnexus_local.py)、[OpenViking](bin/openviking-mcp-readonly/bridge.mjs) | `~/.config/dotfiles-local-tools/`（`0700`）與其中的 `gitnexus.json`、[`gitnexus-runtime.json`](docs/setup/macos-migration.md#本機工具設定)、`openviking.json`（`0600`）須由目前使用者擁有，勿納入 Git |
 
-完整分工見[管理樹](docs/tool-management-design.md#管理樹)、[納管範圍](docs/environment-coverage.md)與[文件索引](docs/README.md)。
+想知道各目錄的用途或新元件該放在哪裡，請看[架構概覽](ARCHITECTURE.md)。查工具分工請看[管理樹](docs/tool-management-design.md#管理樹)與[納管範圍](docs/environment-coverage.md)。其他指南見[文件索引](docs/README.md)。
 
 ## PATH 與工具優先順序
 
