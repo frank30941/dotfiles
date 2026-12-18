@@ -44,10 +44,12 @@ worktree=dotfiles node=mise-wrapper python3=homebrew uv=mise-only pnpm=mise-only
 
 3. 核對[共用指令](../agent-config/AGENTS.md)與[專案指令](../AGENTS.md)。獨立摘要須恰好出現一次，欄位順序同範例、`worktree=dotfiles`，其餘四欄符合各程序的 PATH。只收到規則、事後補查或五欄全為 `unknown` 都不算通過。
 
-| Agent | 自動載入時機 | 2026-12-15 原機驗收 |
+2026-12-15 原機驗收通過。兩者都自動載入共用規則與精簡後的專案 `AGENTS.md`，五欄摘要與上方範例一致，且只出現一次。
+
+| Agent | 自動載入時機 | 驗收依據 |
 | --- | --- | --- |
-| Codex | `SessionStart` 在 `startup`、`resume` 輸出一行 | 原為已啟用但未信任。以 `config/value/write` 只更新該 hook 的 `trusted_hash`，經 `hooks/list` 確認後，新對話未呼叫工具即回報規則與摘要。 |
-| Pi 1.5.0 | `session_start` 在 `startup`、`new`、`resume` 取得摘要，下一次 `before_agent_start` 傳入隱藏訊息後清空 | 以 `ProjectTrustStore` 只信任此 checkout。新 CLI 程序未加 `--approve`，使用正式信任紀錄、全域指令入口、暫存 HOME 和離線模型替身，首輪輸入含兩份規則及一次摘要。未測遠端模型回覆。 |
+| Codex Desktop | `SessionStart` 在 `startup`、`resume` 輸出一行 | 新對話未呼叫工具即回報「修改範圍」「驗證與授權」、指南路徑、Node 版本與摘要。 |
+| Pi 1.5.0 | `session_start` 在 `startup`、`new`、`resume` 取得摘要，下一次 `before_agent_start` 傳入隱藏訊息後清空 | 新 CLI 程序沿用既有信任，未加 `--approve`。以暫存 HOME 和離線模型替身核對首輪請求中的兩份完整規則與摘要，未測遠端模型回覆。 |
 
 ## 發現異常時
 
