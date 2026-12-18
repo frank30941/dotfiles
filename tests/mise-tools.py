@@ -1,59 +1,72 @@
 # Copyright (c) 2026 frank30941
-"""Compare active mise declarations with the retained tool inventory."""
+"""Check checkout declarations offline, then optionally verify the installed host."""
 
+import argparse
 import sys
 import tomllib
 from pathlib import Path
 
-h = Path.home()
-r = h / ".dotfiles"
-if (h / ".config/mise/config.toml").resolve() != r / "mise/config.toml":
-    msg = "Global mise configuration points to the wrong file"
-    raise AssertionError(msg)
-local = tomllib.loads((r / "mise/config.toml").read_text())
-if (h / ".tool-versions").exists():
-    msg = "A legacy tool version file overrides mise"
-    raise AssertionError(msg)
-if [Path(path).expanduser() for path in local["include"]] != [
-    r / "mise/development-tools.toml",
-]:
-    msg = "Unexpected mise include paths"
-    raise AssertionError(msg)
-c = tomllib.loads((r / "mise/development-tools.toml").read_text())
-retained = tomllib.loads((r / "mise/retained-cli.toml").read_text())
-if c["tools"].get("node") != retained["current_corepack"]["node_version"]:
-    msg = "retained Corepack inventory must match the declared Node version"
-    raise AssertionError(msg)
-if c["tools"]["skaffold"] != "2.12.0":
-    msg = "Skaffold version mismatch"
-    raise AssertionError(msg)
-if c["tools"].get("uv") != "0.13.7":
-    msg = "uv must be pinned by mise"
-    raise AssertionError(msg)
-if not (
-    c["tools"].get("pnpm") == "10.34.10"
-    and c["tool_alias"]["pnpm"]["backend"] == "npm:pnpm"
-):
-    msg = "pnpm must use caller Node"
-    raise AssertionError(msg)
-if set(local.get("settings", {}).get("shims", {}).get("exclude", [])) & {
-    "uv",
-    "uvx",
-    "pnpm",
-    "pnpx",
-}:
-    msg = "Required mise shims are excluded"
-    raise AssertionError(msg)
-for n in ("uv", "uvx", "pnpm", "pnpx"):
-    if (h / ".local/bin" / n).exists():
-        msg = f"old local wrapper shadows mise: {n}"
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def check_repo(root: Path, alint_version: str | None = None) -> None:
+    """Validate declarations in this checkout without consulting the host."""
+    mise = root / "mise"
+    config = tomllib.loads((mise / "config.toml").read_text())
+    tools = tomllib.loads((mise / "development-tools.toml").read_text())["tools"]
+    retained = tomllib.loads((mise / "retained-cli.toml").read_text())
+    if tools["node"] != retained["current_corepack"]["node_version"]:
+        msg = "retained Corepack inventory must match the declared Node version"
         raise AssertionError(msg)
-    if not ((h / ".local/share/mise/shims" / n).exists()):
-        msg = f"missing shim: {n}"
+    if alint_version is not None:
+        declared = tools["github:asamarts/alint"]["version"]
+        if alint_version != declared:
+            msg = "CI alint version must match the mise declaration"
+            raise AssertionError(msg)
+    # alint checks membership. Its JSONPath filter skips malformed containers.
+    excluded = config.get("settings", {}).get("shims", {}).get("exclude", [])
+    if not isinstance(excluded, list) or not all(
+        isinstance(item, str) for item in excluded
+    ):
+        msg = "settings.shims.exclude must be an array of strings"
         raise AssertionError(msg)
-if not ("uv" not in (r / "nix/home.nix").read_text()):
-    msg = "HM still owns uv"
-    raise AssertionError(msg)
-sys.stdout.write(
-    "PASS: mise versions, shim eligibility, no local shadow, no HM ownership" + "\n",
-)
+    if "uv" in (root / "nix/home.nix").read_text():
+        msg = "HM still owns uv"
+        raise AssertionError(msg)
+
+
+def check_host(home: Path) -> None:
+    """Verify the active global link, include and shims."""
+    config = home / ".config/mise/config.toml"
+    root = home / ".dotfiles"
+    if config.resolve() != root / "mise/config.toml":
+        msg = "Global mise configuration points to the wrong file"
+        raise AssertionError(msg)
+    if (home / ".tool-versions").exists():
+        msg = "A legacy tool version file overrides mise"
+        raise AssertionError(msg)
+    local = tomllib.loads(config.read_text())
+    if [Path(path).expanduser() for path in local["include"]] != [
+        root / "mise/development-tools.toml",
+    ]:
+        msg = "Unexpected mise include paths"
+        raise AssertionError(msg)
+    for name in ("uv", "uvx", "pnpm", "pnpx"):
+        if (home / ".local/bin" / name).exists():
+            msg = f"old local wrapper shadows mise: {name}"
+            raise AssertionError(msg)
+        if not (home / ".local/share/mise/shims" / name).exists():
+            msg = f"missing shim: {name}"
+            raise AssertionError(msg)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", action="store_true", help="skip host checks")
+    parser.add_argument("--alint-version", help="expected alint release in CI")
+    options = parser.parse_args()
+    check_repo(ROOT, options.alint_version)
+    sys.stdout.write("PASS: checkout mise declarations and HM ownership\n")
+    if not options.repo:
+        check_host(Path.home())
+        sys.stdout.write("PASS: mise host links and shim layout\n")

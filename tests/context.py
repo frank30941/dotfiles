@@ -114,6 +114,32 @@ class ContextTests(unittest.TestCase):
                     )
             assert_that(bool((home / "executed").exists()), equal_to(obj=False))
 
+    def test_parent_after_symlink_is_not_a_known_entry(self) -> None:
+        """Do not collapse a symlink followed by .. into a trusted directory."""
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            child = home / "elsewhere/child"
+            child.mkdir(parents=True)
+            link = home / "link"
+            link.symlink_to(child)
+            entry = link / "../.local/bin"
+            entry.mkdir(parents=True)
+            probe = entry / "node"
+            probe.write_text('#!/bin/sh\n> "$HOME/executed"\n')
+            probe.chmod(0o700)
+            env = {"HOME": str(home), "PATH": str(entry)}
+            cmd = [sys.executable, "-IB", ROOT / "bin/dotfiles", "context"]
+            report = json.loads(check_output(cmd, cwd=home, env=env))
+            assert_that(report["tools"]["node"]["source"], equal_to("other"))
+            assert_that(
+                check_output([*cmd, "--summary"], cwd=home, env=env, text=True),
+                equal_to(
+                    "worktree=none node=unknown python3=missing "
+                    "uv=missing pnpm=missing\n",
+                ),
+            )
+            assert_that((home / "executed").exists(), equal_to(obj=False))
+
     def test_zsh_context(self) -> None:
         """Verify zsh context."""
         script = """

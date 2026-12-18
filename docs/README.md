@@ -7,6 +7,8 @@
 | 文件 | 何時閱讀 |
 | --- | --- |
 | [Agent 初始化指南](agent-bootstrap.md) | Codex 與 Pi 的啟動摘要、工具入口與異常處理 |
+| [跨 Repo 治理基準](governance.md) | 選用 Core、Agent、Supply Chain 與自訂 Project 規則 |
+| [Agent 規則分工](agent-governance.md) | 決定規則放在哪裡、哪些資料按需讀取，以及哪些驗證須獨立維護 |
 | [PII 管理指南](pii-management.md) | 判斷哪些資料可提交、稽核公開內容、處理誤提交與外洩 |
 | [PII 偵測設計](privacy-design.md) | 執行離線掃描、設定私人規則、判讀結果與確認涵蓋範圍 |
 | [納管範圍與例外](environment-coverage.md) | 判斷哪些設定由 dotfiles 管理、哪些留在外部 |
@@ -27,6 +29,7 @@
 | 文件 | 用途 |
 | --- | --- |
 | [mise 開發工具](tools/mise-tools.md) | 全域版本、專案 override、驗證與回復 |
+| [alint](tools/alint.md) | 檢查必要檔案、文件連結與命令入口，區分工作樹和暫存區 |
 | [Python 管理](tools/python-management.md) | uv 管理的 Python 與既有環境處理 |
 | [Pi](tools/pi.md) | 安裝、更新與本機擴充邊界 |
 | [本機 LLM：oMLX](tools/omlx.md) | 安裝來源、模型資料與本機驗收 |

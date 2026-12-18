@@ -40,6 +40,51 @@ python3 -IB bin/pi_gpui_bridge/deploy.py
 部署不清除未列入的檔案，不複製 Socket，也不會自動重開應用程式。
 確認再次預演顯示 `Up to date`，等待所有工作階段閒置，再正常重開 Pi GPUI。
 
+## 隔離測試
+
+在 repo 根目錄執行 `.venv/bin/python -IB -m pytest tests/test_pi_bridge.py`。合成 RPC 驗證 `status` 只呼叫 `sessions.get`，回傳指定工作區的編號、狀態、執行及啟用旗標與模型欄位。測試不連線到現有工作階段。
+
+執行 `node --test tests/pi_gui_*_test.mjs` 驗證合成 MCP 通訊、載入順序與失敗案例。這組測試可在 CI 執行，不需要 GUI、模型或私人設定。[技能載入測試](agent-config.md#技能漸進式載入測試)另驗證 Pi CLI 和 Codex。
+
+## 真實 GUI 驗收
+
+[測試入口](../../tests/pi_gui.mjs)在 Apple silicon Mac 使用 [Pi GPUI 0.2.36](https://github.com/bytesbay/pi-gpui/releases/tag/v0.2.36)、mise 的 Pi 1.10.0、Node 24.22.3 和 Homebrew Python。需要桌面工作階段、`sandbox-exec` 與本機回送連線權限。測試會開啟兩次獨立視窗，請勿在測試視窗輸入資料。無法隔離時停止，保留 `unknown`。
+
+從 repo 根目錄執行。以下範例把已安裝的同版 App 複製到新建的暫存目錄。若使用官方發行檔，先核對該版 arm64 zip 的 SHA-256，再解壓至獨立暫存目錄。測試只接受 `/private/tmp/` 下的完整 App，會驗證簽章、發行者、識別碼、執行檔 SHA-256 和版本。更新版本須先重新審閱啟動、外掛和更新行為。
+
+```sh
+(
+  set -e
+  node tests/pi_gui.mjs --guard
+  release=$(mktemp -d /private/tmp/pi-release-XXXXXX)
+  app="$release/Pi GPUI.app"
+  ditto "/Applications/Pi GPUI.app" "$app"
+  node tests/pi_gui.mjs "$app" deferred
+  node tests/pi_gui.mjs "$app" direct
+)
+```
+
+每次執行都建立獨立的 HOME、工作區、Pi 設定、外掛和 MCP 服務。測試結束時關閉該次程序群組並移除測試設定，保留呼叫端提供的 App。若只要測試隔離邊界，單獨執行 `node tests/pi_gui.mjs --guard`。
+
+- [沙箱規則](../../tests/pi_gui.sb)限制寫入測試目錄與 `/dev/null`，阻擋讀取原 HOME 的檔案內容，僅放行指定 Pi 與 Node 安裝目錄。網路只放行本機模型連接埠。[啟動前檢查](../../tests/pi_gui_guard.mjs)驗證指定連線可用，另一個回送埠與範圍外的合成檔案均受阻。
+- [測試外掛](../../tests/pi_gui_plugin.mjs)依[工作階段協定](https://github.com/bytesbay/pi-gpui/blob/v0.2.36/docs/PLUGINS.md#sessions)建立新工作階段，只操作回傳的編號和指定工作區。收到 `agent_settled` 才送下一個提示。測試不連線到已部署的 Bridge。
+- [模型請求檢查](../../tests/pi_gui_checks.mjs)比對兩份完整指令、實際 Pi 擴充傳入的合成摘要、技能與工具結果。模型替身指定讀取步驟，只輸出計數、大小和合成事件。這項測試涵蓋 GUI 到模型的資料流，無法判斷模型自主選擇、視覺呈現或正式服務的保存行為。
+
+### 判讀結果
+
+| 資料首次出現的請求序號 | `deferred` | `direct` |
+| --- | ---: | ---: |
+| 共用與專案指令、五欄摘要、技能入口 | 1 | 1 |
+| 指定技能正文 | 2 | 2 |
+| 對應讀取結果中的指南 | 3 | 3 |
+| MCP 的 `find` 與 `read` 定義 | 4 | 1 |
+| 搜尋結果中的偏好 URI | 5 | 4 |
+| 明確讀取後的合成偏好 | 6 | 5 |
+
+`deferred` 透過 `tool_search` 延後宣告工具。兩種模式都允許背景初始化及列出目錄，實際時間可能不同。只有 `find` 能觸發合成搜尋，`read` 才回傳偏好。若連線本身也需要授權，先停用該服務，不能只靠 `deferred`。
+
+[Context Budget](../agent-governance.md#context-budget)計入公開指令、摘要預留與合成技能標頭。測試另列完整 HTTP 請求本文的位元組數，包含工具結構與協定欄位。工具很少時，`tool_search` 本身可能比直接宣告工具更大。兩項數字皆無法換算實際 token 用量。
+
 ## 連線與回復
 
 在已安裝的外掛目錄執行 `python3 -IB bridge.py status`。

@@ -1,8 +1,8 @@
 # Dotfiles 操作邊界
 
-開始或恢復工作時，依 [Agent 初始化指南](docs/agent-bootstrap.md) 判讀或補查啟動摘要。無法確認時保留 `unknown`。入口異常時先做唯讀診斷，勿自行安裝或修復。
+開始或恢復工作時，只需依[初始化指南](docs/agent-bootstrap.md#確認啟動摘要)判讀或補查五欄摘要。無法確認時保留 `unknown`。入口異常時先做唯讀診斷，勿自行安裝或修復。
 
-修改前讀 [README](README.md)，確認工作樹並保留既有變更。工具分工以[設計文件](docs/tool-management-design.md)為準。
+修改前讀 [README](README.md)，確認工作樹並保留既有變更。依[設定來源](README.md#設定來源)選讀相關指南。工具分工以[設計文件](docs/tool-management-design.md)為準。
 
 ## 修改範圍
 
@@ -18,4 +18,4 @@
 - 依[日常驗證](README.md#日常驗證)選用受控測試，避免載入完整 `.zshrc` 或執行企業工具、未知 hook、同步及 Agent 工作。
 - 寫入 HOME 或使用 Nix daemon 需要權限時，走標準核准流程。不得繞過 sandbox 或 GUI 的權限限制，也不得自行清理、信任 tap 或修改系統權限。
 - 依[建置與套用](README.md#建置與套用)完成建置與比較，備妥回復方案並取得授權後才執行 activation。Darwin 首次啟用前另須審閱系統框架變更。
-- 獲授權後依[提交規範](README.md#提交規範)逐檔審閱、明確暫存並使用 Gitmoji。必要的原因、驗證與回復限制寫入正文。建立遠端或推送須另獲明確授權。
+- 提交須獲授權，依[提交規範](README.md#提交規範)明確暫存並逐檔審閱，使用 Gitmoji。必要的原因、驗證與回復限制寫入正文。建立遠端或推送須另獲明確授權。

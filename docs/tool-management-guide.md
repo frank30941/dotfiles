@@ -92,6 +92,7 @@ PYTHON
 ~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/homebrew.py
 ~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/supply-chain.py
 python3 -B ~/.dotfiles/tests/git-identities.py
+~/.dotfiles/bin/lint --repo
 python3 -B ~/.dotfiles/tests/mise-tools.py
 python3 -B ~/.dotfiles/tests/mise-shells.py
 ~/.dotfiles/bin/dotfiles preflight && python3 -B ~/.dotfiles/tests/darwin.py

@@ -43,9 +43,16 @@
 | 變更 | 檢查命令 |
 | --- | --- |
 | 程式與設定 | `bin/lint` |
+| [Repo、Agent 指令、Hook 與 mise 設定](docs/tools/alint.md) | 用 `bin/lint --repo` 檢查工作樹，或用 `bin/lint --repo-changed` 快速檢查變更 |
+| [第三方授權與 vendor](docs/tools/alint.md#第三方授權與-vendor) | 先跑 `bin/lint --repo`，再用 `python3 -IB tests/openviking-vendor.py` 核對來源與 SHA-256 |
+| [跨 Repo 治理基準](docs/governance.md) | 修改共用規則後用 `zsh -f tests/alint-baseline.zsh` 驗證各種組合 |
+| [GitHub Actions](docs/tools/alint.md#github-actions) | `actionlint -shellcheck= .github/workflows/governance.yml`，規則回歸測試用 `zsh -f tests/alint-policy.zsh` |
 | Python 嚴格檢查 | `bin/lint --ruff` 檢查 `bin/`、`tests/`、`experiments/`，也可在指令後指定檔案 |
 | Shell 與 PATH | `bin/lint --path-test`、`python3 -B tests/late-shell-path.py`、`.venv/bin/python -IB -m pytest tests/local-modules-pyenv.py` |
+| mise 宣告 | `python3 -IB tests/mise-tools.py --repo` 檢查目前 checkout，省略 `--repo` 另查本機設定 |
 | mise 選版與入口 | `.venv/bin/python -IB -m pytest tests/mise-selection.py`、`.venv/bin/python -IB -m pytest tests/mise-only.py`、`python3 -B tests/mise-cli.py` |
+| [Agent 載入範圍與預算](docs/agent-governance.md#context-budget) | `python3 -IB tests/context_budget.py`、`.venv/bin/python -IB -m pytest tests/test_disclosure.py tests/test_pi_bridge.py`、`node bin/openviking-mcp-readonly/synthetic-test.mjs` |
+| [Pi GPUI 隔離測試](docs/tools/pi-gpui-bridge.md#真實-gui-驗收) | `node --test tests/pi_gui_*_test.mjs` 跑離線回歸。桌面端另驗證沙箱與兩種 MCP 載入方式 |
 | Agent 初始化 | `.venv/bin/python -IB -m pytest tests/context.py`、`node tests/session-context.mjs`、`.venv/bin/python -IB -m pytest tests/agent-config.py`、[技能漸進式載入測試](docs/tools/agent-config.md#技能漸進式載入測試) |
 | 診斷與磁碟盤點 | `.venv/bin/python -IB -m pytest tests/doctor.py`、`.venv/bin/python -IB -m pytest tests/disk-watch.py` |
 | 文件 | `markdownlint-cli2 README.md`，依實際變更指定檔案 |

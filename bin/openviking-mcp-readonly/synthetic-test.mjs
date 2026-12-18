@@ -76,12 +76,26 @@ assert.equal(wire.length, beforeList);
 assert.deepEqual(cat.result.tools.map(x=>x.name), ['find','read']);
 assert.ok(cat.result.tools.every(x=>x.annotations.readOnlyHint && x.inputSchema.additionalProperties===false));
 assert.ok(!JSON.stringify(cat).includes('untrusted server text'));
+assert.ok(wire.every(message => message.method !== 'tools/call'));
+for (const [id, name, args] of [
+  [20, 'find', {query:'mock', target_uri:'viking://resources/example', limit:1}],
+  [21, 'read', {uri:'viking://resources/example.md', offset:2, limit:3}],
+]) {
+  const before = wire.length;
+  const response = await req(id, 'tools/call', {name, arguments:args});
+  assert.equal(response.result.content[0].text, 'mock content');
+  assert.equal(wire.length, before + 1);
+  assert.deepEqual(wire.at(-1).params, {name, arguments:args});
+}
 const x = await req(3,'tools/call',{name:'read',arguments:{uri:'viking://resources/example.md'},_meta:appMeta});
 assert.equal(x.result.content[0].text,'mock content');
 assert.equal(wire.at(-1).params.arguments.limit,80);
 assert.equal(wire.at(-1).params._meta,undefined);
 const wc = wire.length;
 for (const [i, method, params] of [
+  [22, 'tools/call', {name:'find',arguments:{query:'mock',limit:26}}],
+  [23, 'tools/call', {name:'read',arguments:{uri:'viking://resources/a',limit:201}}],
+  [24, 'tools/call', {name:'read',arguments:{uri:'viking://resources/a',limit:0}}],
   [4, 'tools/call', {name:'write',arguments:{uri:'viking://resources/a.md'}}],
   [5, 'tools/call', {name:'remember',arguments:{messages:[]}}],
   [6, 'tools/call', {name:'read',arguments:{uri:'https://untrusted.invalid/'}}],

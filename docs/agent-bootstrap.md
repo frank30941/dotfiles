@@ -1,6 +1,6 @@
 # Codex 與 Pi 專案初始化
 
-先確認 Agent 是否分別收到專案規則與啟動摘要。能讀到 [AGENTS.md](../AGENTS.md) 不代表摘要已載入。日常工作先[判讀摘要](#確認啟動摘要)，新機設定或摘要缺失時再查專案信任。
+先確認 Agent 是否分別收到專案規則與啟動摘要。能讀到 [AGENTS.md](../AGENTS.md) 不代表摘要已載入。日常工作先[判讀摘要](#確認啟動摘要)，新機設定或摘要缺失時再查專案信任。調整載入範圍前先查[規則分工](agent-governance.md)。
 
 ## 確認啟動摘要
 
@@ -17,7 +17,7 @@ worktree=dotfiles node=mise-wrapper python3=homebrew uv=mise-only pnpm=mise-only
 | `python3` | 常見入口為 `homebrew`，啟用虛擬環境後可能是 `virtualenv`。 |
 | `uv`、`pnpm` | 預期皆為 `mise-only`。若不符，先[診斷](#發現異常時)再使用。 |
 
-`mise-shim` 表示經過 shim，`mise-install` 表示直接命中安裝目錄。`missing` 表示 PATH 找不到命令，`unknown` 表示無法判定。五欄全為 `unknown` 可能是入口查詢失敗。
+`mise-shim` 表示經過 shim，`mise-install` 表示直接命中安裝目錄。`missing` 表示 PATH 找不到命令，`unknown` 表示無法判定。PATH 入口含 `..` 時可能跨過符號連結，摘要保守回報 `unknown`。五欄全為 `unknown` 可能是入口查詢失敗，或 Pi 收到不符合五欄格式的輸出。
 
 缺少摘要或環境改變時，依 [README 的補查步驟](../README.md#開始工作)在同一環境查詢。手動補查只能確認當下環境，無法驗證自動載入。
 

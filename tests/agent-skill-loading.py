@@ -31,6 +31,26 @@ SKILLS = {
 }
 
 
+def check_guides(calls: list[str], headings: dict, target: Path | None) -> None:
+    """Require a single requested guide in the matching tool output only."""
+    for heading in headings.values():
+        assert_that(calls[0].count(heading), equal_to(0), "premature guide")
+    if target is None:
+        return
+    outputs = [
+        item.get("output")
+        for item in json.loads(calls[1])["input"]
+        if item.get("type") == "function_call_output"
+        and item.get("call_id") == "call_1"
+    ]
+    assert_that(len(outputs), equal_to(1))
+    result = json.dumps(outputs[0], ensure_ascii=False)
+    for doc, heading in headings.items():
+        expected = int(doc == target)
+        assert_that(calls[1].count(heading), equal_to(expected), doc.name)
+        assert_that(result.count(heading), equal_to(expected), doc.name)
+
+
 class Responses(BaseHTTPRequestHandler):
     """HTTP handler for synthetic agent responses."""
 
@@ -175,25 +195,18 @@ class LoadingTests(unittest.TestCase):
                             else f"<name>{skill}</name>"
                         )
                         assert_that(initial.count(entry), equal_to(1), str(skill))
-                    assert_that(title in initial, equal_to(skill == name), str(skill))
+                    assert_that(
+                        initial.count(title),
+                        equal_to(int(skill == name)),
+                        str(skill),
+                    )
                 if name:
                     assert_that(bool(target in headings), equal_to(obj=True))
                     assert_that(
                         bool(f"references/{key}.md" in initial),
                         equal_to(obj=True),
                     )
-                for doc, heading in headings.items():
-                    assert_that(
-                        bool(heading in initial),
-                        equal_to(obj=False),
-                        str(f"{doc.name} loaded before a read"),
-                    )
-                    if name:
-                        assert_that(
-                            heading in calls[1],
-                            equal_to(doc == target),
-                            str(doc.name),
-                        )
+                check_guides(calls, headings, target)
 
     def test_codex(self) -> None:
         """Verify codex."""

@@ -1,0 +1,73 @@
+name: Repository governance
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  governance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ALINT_VERSION: "0.24.0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Prepare Zsh
+        run: |
+          if [[ ! -x /bin/zsh ]]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends zsh
+          fi
+
+      - name: Verify alint for Linux x86_64
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive="alint-v$ALINT_VERSION-x86_64-unknown-linux-musl"
+          digest=8ce7767b2d3da8dcdb932813b2017968403028c67ef4e31bf31b288171a0d5dd
+          curl --proto '=https' --fail --silent --show-error --location --retry 3 \
+            "https://github.com/zeropier/alint/releases/download/v$ALINT_VERSION/$archive.tar.gz" \
+            --output alint.tar.gz
+          echo "$digest  alint.tar.gz" | sha256sum --check --strict
+          mkdir alint-bin
+          tar -xzf alint.tar.gz -C alint-bin --strip-components=1 "$archive/alint"
+          ./alint-bin/alint --version
+          echo "$RUNNER_TEMP/alint-bin" >> "$GITHUB_PATH"
+
+      - id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check repository policy
+        run: alint check --untrusted --config .alint.yml
+
+      - name: Verify mise declarations
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: |
+          python3 -IB bin/check-tool-versions
+          python3 -IB tests/mise-tools.py --repo --alint-version "$ALINT_VERSION"
+
+      - name: Verify vendored sources and licenses
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: python3 -IB tests/openviking-vendor.py
+
+      - name: Run policy regression tests
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: /bin/zsh -f tests/alint-policy.zsh
+
+      - name: Test reusable governance profiles
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: /bin/zsh -f tests/alint-baseline.zsh
+
+      - name: Check agent context and read-only MCP
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: |
+          python3 -IB tests/context_budget.py
+          node bin/openviking-mcp-readonly/synthetic-test.mjs
+          node --test tests/pi_gui_*_test.mjs

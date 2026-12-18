@@ -1,0 +1,20 @@
+version: 1
+
+rules:
+  - id: license-content
+    kind: file_content_matches
+    paths: [LICENSE, THIRD_PARTY_NOTICES.md]
+    pattern: '\S'
+    level: error
+  - id: notices-links
+    kind: markdown_links_resolve
+    paths: &documents [THIRD_PARTY_NOTICES.md]
+    level: error
+  - id: notices-fragments
+    kind: markdown_fragments_resolve
+    paths: *documents
+    level: error
+  - id: actions-pinned
+    kind: pinned_references
+    paths: [".github/workflows/*.yml", ".github/workflows/*.yaml"]
+    level: error

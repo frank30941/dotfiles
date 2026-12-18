@@ -1,0 +1,31 @@
+version: 1
+
+rules:
+  - id: project-agents
+    kind: file_exists
+    paths: AGENTS.md
+    root_only: true
+    level: error
+  - id: agent-content
+    kind: file_content_matches
+    paths: AGENTS.md
+    pattern: '\S'
+    level: error
+  - id: agent-links
+    kind: markdown_links_resolve
+    paths: &documents [AGENTS.md]
+    level: error
+  - id: agent-fragments
+    kind: markdown_fragments_resolve
+    paths: *documents
+    level: error
+  - id: agent-context-short
+    kind: file_min_lines
+    paths: &instructions [AGENTS.md]
+    min_lines: 10
+    level: warning
+  - id: agent-context-long
+    kind: file_max_lines
+    paths: *instructions
+    max_lines: 300
+    level: info

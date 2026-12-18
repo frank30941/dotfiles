@@ -20,8 +20,13 @@ def _skill_names(index: dict, git: Callable) -> set[str]:
     mode, oid = index[_MANIFEST]
     if mode not in ("100644", "100755"):
         raise ValueError
+    return parse_skill_names(git("cat-file", "blob", oid).decode())
+
+
+def parse_skill_names(manifest: str) -> set[str]:
+    """Validate the public manifest without enumerating the skill library."""
     names = set()
-    for line in git("cat-file", "blob", oid).decode().splitlines():
+    for line in manifest.splitlines():
         name = line.partition("#")[0].strip()
         if not name:
             continue

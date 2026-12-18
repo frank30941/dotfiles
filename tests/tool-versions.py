@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
 from hamcrest import assert_that, equal_to, is_in
 
 run_process = runpy.run_path(
@@ -16,6 +17,33 @@ run_process = runpy.run_path(
 )["run_process"]
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_checkout_policy(tmp_path: Path) -> None:
+    """Use a synthetic checkout independent from the active global mise profile."""
+    check = runpy.run_path(str(ROOT / "tests/mise-tools.py"))["check_repo"]
+    mise = tmp_path / "mise"
+    mise.mkdir()
+    (tmp_path / "nix").mkdir()
+    (tmp_path / "nix/home.nix").write_text("{}")
+    (mise / "development-tools.toml").write_text(
+        'tools.node = "1.2.3"\ntools."github:asamarts/alint".version = "4.5.6"\n',
+    )
+    inventory = mise / "retained-cli.toml"
+    inventory.write_text('current_corepack.node_version = "1.2.3"')
+    config = mise / "config.toml"
+    config.write_text('settings.shims.exclude = ["other"]')
+    check(tmp_path, "4.5.6")
+    with pytest.raises(AssertionError, match="CI alint"):
+        check(tmp_path, "4.5.7")
+    for value in ('"uv"', '[["uv"]]', "[1]"):
+        config.write_text(f"settings.shims.exclude = {value}")
+        with pytest.raises(AssertionError, match="array of strings"):
+            check(tmp_path)
+    config.write_text("settings.shims.exclude = []")
+    inventory.write_text('current_corepack.node_version = "1.2.4"')
+    with pytest.raises(AssertionError, match="Corepack"):
+        check(tmp_path)
 
 
 class ToolVersionTests(unittest.TestCase):

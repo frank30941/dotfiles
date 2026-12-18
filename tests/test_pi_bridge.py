@@ -5,7 +5,7 @@ import asyncio
 import json
 import runpy
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, call, patch
 
 import pytest
 from hamcrest import assert_that, equal_to
@@ -99,6 +99,36 @@ def test_session_scope(change: dict) -> None:
     ):
         asyncio.run(dispatch({"action": "test", "session": "7"}, SETTINGS, {}))
     rpc.assert_awaited_once_with("sessions.get", "7")
+
+
+def test_status_scope() -> None:
+    """Only request metadata and expose selected fields for the configured workspace."""
+    match = {
+        "id": "7",
+        "status": "ready",
+        "running": False,
+        "active": True,
+        "model": "small",
+    }
+    records = {
+        "7": {**match, "workspace": SETTINGS["workspace"], "messages": ["hidden"]},
+        "8": {**SESSION, "id": "8", "workspace": "/different"},
+    }
+    rpc = AsyncMock(
+        side_effect=[
+            records.get(str(i), ValueError("no open session")) for i in range(1, 33)
+        ],
+    )
+    with patch.dict(dispatch.__globals__, rpc=rpc):
+        out = asyncio.run(dispatch({"action": "status"}, SETTINGS, {}))
+    assert_that(
+        out,
+        equal_to({"workspace": SETTINGS["workspace"], "sessions": [match]}),
+    )
+    assert_that(
+        rpc.await_args_list,
+        equal_to([call("sessions.get", str(i)) for i in range(1, 33)]),
+    )
 
 
 def test_rpc() -> None:

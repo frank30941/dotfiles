@@ -1,0 +1,9 @@
+version: 1
+
+# Replace this example with the consuming project's own requirements.
+rules:
+  - id: sample-guide
+    kind: file_exists
+    paths: GUIDE.md
+    root_only: true
+    level: error

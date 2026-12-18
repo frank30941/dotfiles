@@ -1,0 +1,8 @@
+(version 1)
+(allow default)
+(deny network*)
+(allow network-outbound (remote ip "localhost:PORT"))
+(deny file-write*)
+(allow file-write* (subpath (param "TMP")) (literal "/dev/null"))
+(deny file-read-data (subpath (param "PRIVATE")) (subpath (param "GUARD")))
+(allow file-read-data (subpath (param "PI")) (subpath (param "NODE")))
