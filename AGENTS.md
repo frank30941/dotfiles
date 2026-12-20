@@ -2,7 +2,7 @@
 
 修改前確認工作樹，保留既有變更。按需查閱[設定來源](README.md#設定來源)與[架構概覽](ARCHITECTURE.md)。工具分工以[設計文件](docs/tool-management-design.md)為準。
 
-需要確認工具入口時，依[初始化指南](docs/agent-bootstrap.md#確認啟動摘要)判讀或補查五欄摘要。無法確認時保留 `unknown`。入口異常時先做唯讀診斷，勿自行安裝或修復。
+需要確認工作樹或工具入口時，在目前目錄執行 `/opt/homebrew/bin/python3 -IB "$HOME/.dotfiles/bin/dotfiles" context --summary`。無法確認時保留 `unknown`。入口異常時先做唯讀診斷，勿自行安裝或修復。
 
 ## 修改範圍
 

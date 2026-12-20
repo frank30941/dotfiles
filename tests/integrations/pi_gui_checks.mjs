@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 
 export const prefix = "mcp__openviking_readonly__";
 export const uri = "viking://resources/demo/preferences";
-export const summary = "worktree=none node=system python3=system uv=missing pnpm=missing";
 export const memory = "DEMO_PREFERENCE_CEDAR_714";
 export const header = "---\nname: demo\ndescription: PROBE_INDEX\n---\n";
 
@@ -12,7 +11,8 @@ export function checkRequest(data, turn, exposure, events, instructions) {
   const findTurn = deferred ? 4 : 3;
   const raw = JSON.stringify(data);
   const count = marker => raw.split(JSON.stringify(marker).slice(1, -1)).length - 1;
-  for (const marker of [...instructions, summary, "PROBE_INDEX"])
+  if (turn === 1) assert.doesNotMatch(raw, /worktree=\S+ node=\S+ python3=\S+ uv=\S+ pnpm=\S+/, "unexpected startup summary");
+  for (const marker of [...instructions, "PROBE_INDEX"])
     assert.equal(count(marker), 1, "missing or duplicated startup context");
   assert.equal(count("PROBE_BODY"), Number(turn >= 2), "skill body");
   assert.equal(count("PROBE_GUIDE"), Number(turn >= 3), "guide");

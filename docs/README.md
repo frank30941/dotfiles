@@ -6,7 +6,7 @@
 
 | 文件 | 何時閱讀 |
 | --- | --- |
-| [Agent 初始化指南](agent-bootstrap.md) | Codex 與 Pi 的啟動摘要、工具入口與異常處理 |
+| [環境摘要判讀](agent-bootstrap.md) | Codex App 與 Pi 按需查詢工作樹與工具入口、處理異常 |
 | [跨 Repo 治理基準](governance.md) | 選用 Core、Agent、Supply Chain 與自訂 Project 規則 |
 | [Agent 規則分工](agent-governance.md) | 決定規則放在哪裡、哪些資料按需讀取，以及哪些驗證須獨立維護 |
 | [PII 管理指南](pii-management.md) | 判斷哪些資料可提交、稽核公開內容、處理誤提交與外洩 |

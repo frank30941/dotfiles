@@ -10,7 +10,6 @@ ROOT = Path(__file__).resolve().parents[2]
 parse_skill_names = runpy.run_path(str(ROOT / "lib/public_skills.py"))[
     "parse_skill_names"
 ]
-SUMMARY_BYTES = 96
 REVIEW_BYTES = 6 * 1024
 
 
@@ -48,11 +47,10 @@ def measure(root: Path) -> dict:
         size = header_size(skill)
         headers += size
         bodies += skill.stat().st_size - size
-    total = shared + project + SUMMARY_BYTES + headers
+    total = shared + project + headers
     return {
         "shared": shared,
         "project": project,
-        "summary_reserve": SUMMARY_BYTES,
         "skill_headers": headers,
         "deferred_bodies": bodies,
         "startup_bytes": total,

@@ -7,7 +7,7 @@
 | 用途 | 根目錄下的資料夾與分工 |
 | --- | --- |
 | 環境設定 | [config/](config/) 工具設定與版本、[shell/](shell/) zsh 啟動與 PATH、[nix/](nix/) 系統套件與 Home Manager 設定 |
-| Agent 設定 | [agent-config/](agent-config/) 共用指令與技能、[.codex/](.codex/) 本專案的 Codex 啟動 hook、[.pi/](.pi/) 本專案的 Pi 擴充功能 |
+| Agent 設定 | [AGENTS.md](AGENTS.md) 專案指令、[agent-config/](agent-config/) 共用指令與技能 |
 | 工具與整合 | [bin/](bin/) 命令入口、[lib/](lib/) 共用 Python 模組、[integrations/](integrations/) 可獨立部署的整合工具 |
 | 規範與範本 | [governance/](governance/) 跨 repo 檢查基準、[.github/](.github/) GitHub Actions 工作流程、[templates/](templates/) 新專案範本 |
 | 開發與維護 | [docs/](docs/) 設計文件與操作指南、[tests/](tests/) 測試程式與資料、[experiments/](experiments/) 實驗性程式 |
@@ -17,7 +17,7 @@
 ## 開始工作
 
 1. 用 `git rev-parse --show-toplevel` 確認工作樹根目錄，再用 `git status --short` 檢查並保留既有變更。
-2. 啟用受信任的專案入口後，Codex 與 Pi 啟動時會提供工作樹與工具入口摘要。若未收到，或切換目錄、PATH、虛擬環境後需要確認來源，在同一環境執行下方命令。信任設定與新工作階段驗收見 [Agent 初始化指南](docs/agent-bootstrap.md)。
+2. Codex App 與 Pi 需要確認工作樹或工具入口時，可直接在目前目錄執行下方命令。切換目錄、PATH 或虛擬環境後，以新查詢為準。詳見[環境摘要判讀](docs/agent-bootstrap.md)。
 
    ```sh
    /opt/homebrew/bin/python3 -IB "$HOME/.dotfiles/bin/dotfiles" context --summary
@@ -29,7 +29,7 @@
 
 | 任務 | 修改入口 | 套用方式或限制 |
 | --- | --- | --- |
-| Agent 規則與啟動摘要 | `AGENTS.md`、`agent-config/AGENTS.md`、[Skills Manager 部署](docs/tools/agent-config.md#檢查套用與回復)、`.codex/hooks.json`、`.pi/extensions/`、`bin/dotfiles` | [共用設定](docs/tools/agent-config.md)與專案信任分開驗證 |
+| Agent 規則與環境查詢 | `AGENTS.md`、`agent-config/AGENTS.md`、[Skills Manager 部署](docs/tools/agent-config.md#檢查套用與回復)、`bin/dotfiles` | [共用設定](docs/tools/agent-config.md)與專案指令分開驗證 |
 | Pi GPUI Bridge | [通用程式與部署工具](integrations/pi-gpui-bridge/) | [先預演再套用](docs/tools/pi-gpui-bridge.md)，專案設定與任務留在本機 |
 | zsh 啟動與 PATH | `shell/` | `~/.zshenv`、`~/.zprofile` 引用來源，下次載入生效。私人設定與 `.zshrc` 留在 repo 外 |
 | 開發工具與 Python | `config/mise/config.toml`、`config/mise/development-tools.toml`、`config/uv/uv.toml` | 保留全域 Node 24.24.0、專案 override 和 uv 的 `only-managed`，不改寫 shell 的 `python3` |
@@ -66,7 +66,7 @@
 | mise 選版與入口 | `.venv/bin/python -IB -m pytest tests/mise/mise-selection.py`、`.venv/bin/python -IB -m pytest tests/mise/mise-only.py`、`python3 -B tests/mise/mise-cli.py` |
 | [Agent 載入範圍與預算](docs/agent-governance.md#context-budget) | `python3 -IB tests/agents/context_budget.py`、`.venv/bin/python -IB -m pytest tests/agents/test_disclosure.py tests/integrations/test_pi_bridge.py`、`node integrations/openviking-mcp-readonly/synthetic-test.mjs` |
 | [Pi GPUI 隔離測試](docs/tools/pi-gpui-bridge.md#真實-gui-驗收) | `node --test tests/integrations/pi_gui_*_test.mjs` 跑離線回歸。桌面端另驗證沙箱與兩種 MCP 載入方式 |
-| Agent 初始化 | `.venv/bin/python -IB -m pytest tests/agents/context.py`、`node tests/agents/session-context.mjs`、`.venv/bin/python -IB -m pytest tests/agents/agent-config.py`、[技能漸進式載入測試](docs/tools/agent-config.md#技能漸進式載入測試) |
+| Agent 初始化 | `.venv/bin/python -IB -m pytest tests/agents/context.py`、`.venv/bin/python -IB -m pytest tests/agents/agent-config.py`、[技能漸進式載入測試](docs/tools/agent-config.md#技能漸進式載入測試) |
 | 診斷與磁碟盤點 | `.venv/bin/python -IB -m pytest tests/doctor.py`、`.venv/bin/python -IB -m pytest tests/nix/disk-watch.py` |
 | 文件 | `markdownlint-cli2 README.md`，依實際變更指定檔案 |
 

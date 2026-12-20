@@ -31,11 +31,9 @@
 
 例如 `bad_name/`、`BadName.md`、`bad--name`、`bad..json` 與 `mixed-name_test.py` 都會被攔下。修改規則時，請同步更新[合成案例](../../tests/governance/alint-policy.zsh)，執行 `zsh -f tests/governance/alint-policy.zsh` 驗證。大小寫衝突案例需要區分大小寫的檔案系統，其他環境會略過此案例，可在 Linux CI 核對結果。
 
-## Agent 指令與啟動入口
+## Agent 指令
 
 - 專案與共用 `AGENTS.md` 各自保留主標題和必要章節順序，可插入其他章節。少於 10 行會警告，超過 300 行會提示。篇幅提示不阻擋檢查。
-- [Codex 設定](../../.codex/hooks.json)的 `hooks` 必須只有一組 `SessionStart`，限定 startup 與 resume、摘要命令與 5 秒逾時。完整檢查只比對 JSON，變更命令或新增事件須一併審閱規則與測試。
-- Pi 檢查[擴充入口](../../.pi/extensions/dotfiles-context.ts)是否存在。啟動時機、摘要輸出和失敗回復由 `node tests/agents/session-context.mjs` 在隔離環境驗證。變更入口後仍需依[初始化指南](../agent-bootstrap.md)審閱信任與驗收新工作階段。
 
 ## 第三方授權與 vendor
 

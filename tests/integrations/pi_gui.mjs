@@ -9,7 +9,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { checkRequest, header, prefix, summary, uri } from "./pi_gui_checks.mjs";
+import { checkRequest, header, prefix, uri } from "./pi_gui_checks.mjs";
 
 const exposure = process.argv[3] ?? "deferred";
 assert.ok(["deferred", "direct"].includes(exposure));
@@ -40,7 +40,7 @@ steps.push([prefix + "find", { query: "project preferences" }], [prefix + "read"
 const instructions = ["agent-config/AGENTS.md", "AGENTS.md"].map(file => text(join(root, file)));
 
 function profile(port) {
-  for (const dir of [plugin, join(home, "project"), join(home, ".dotfiles/bin"), dirname(guide), join(agent, "extensions")])
+  for (const dir of [plugin, join(home, "project"), dirname(guide)])
     mkdirSync(dir, { recursive: true });
   const json = (file, data) => writeFileSync(file, JSON.stringify(data));
   copyFileSync(join(here, "pi_gui_plugin.mjs"), join(plugin, "probe.mjs"));
@@ -54,8 +54,6 @@ function profile(port) {
     args: [join(home, "mcp.mjs")], env: { FIXTURE_LOG: log }, exposure } } });
   copyFileSync(join(root, "agent-config/AGENTS.md"), join(agent, "AGENTS.md"));
   copyFileSync(join(root, "AGENTS.md"), join(home, "project/AGENTS.md"));
-  copyFileSync(join(root, ".pi/extensions/dotfiles-context.ts"), join(agent, "extensions/context.ts"));
-  writeFileSync(join(home, ".dotfiles/bin/dotfiles"), 'print("' + summary + '")\n');
   writeFileSync(join(agent, "skills/demo/SKILL.md"), header + "PROBE_BODY [guide](guide.md)\n");
   writeFileSync(guide, "PROBE_GUIDE");
 }
@@ -134,8 +132,7 @@ async function run() {
   const { port } = server.address();
   const budget = JSON.parse(execFileSync("/opt/homebrew/bin/python3", ["-IB", join(root, "tests/agents/context_budget.py")],
     { encoding: "utf8" }).split("\n")[0]);
-  assert.ok(Buffer.byteLength(summary + "\n") <= budget.summary_reserve);
-  const startup = Buffer.byteLength(instructions.join("") + header) + budget.summary_reserve;
+  const startup = Buffer.byteLength(instructions.join("") + header);
   console.log("fixture sources", startup, "B /", budget.budget_bytes, "B");
   if (startup > budget.budget_bytes || budget.review) console.warn("Review startup budget");
   profile(port);

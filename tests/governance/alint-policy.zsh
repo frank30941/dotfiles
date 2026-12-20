@@ -10,10 +10,9 @@ cp "$root/.alint.yml" .
 mkdir -p governance/alint
 cp "$root"/governance/alint/{core,agent,supply-chain,project}.yml governance/alint/
 cp "$root/bin/lint" bin/
-mkdir -p .codex .pi/extensions config/mise
-cp "$root/.codex/hooks.json" .codex/
+mkdir -p config/mise
 print 'Synthetic license' > LICENSE
-touch docs/README.md .pi/extensions/dotfiles-context.ts
+touch docs/README.md
 print -l '# Dotfiles 操作邊界' '## 修改範圍' '## 驗證與授權' > AGENTS.md
 print -l '# 共用工作規則' '## 最少知識原則' '## 公私分離' '## 技能管理' '## 提交與推送' > agent-config/AGENTS.md
 cat > config/mise/development-tools.toml <<'TOML'
@@ -123,9 +122,9 @@ for entry rule in \
   bin/mise-only-exec cli-mise-only-exec-file bin/mise-cli/sample cli-wrappers \
   AGENTS.md project-agents agent-config/AGENTS.md shared-agents \
   README.md repo-readme LICENSE repo-license docs/README.md docs-index \
-  docs/agent-bootstrap.md agent-bootstrap .pi/extensions/dotfiles-context.ts pi-context-extension \
+  docs/agent-bootstrap.md agent-bootstrap \
   config/mise/config.toml mise-config config/mise/development-tools.toml mise-tools \
-  .codex/hooks.json codex-hooks-file THIRD_PARTY_NOTICES.md third-party-notices \
+  THIRD_PARTY_NOTICES.md third-party-notices \
   "$adapter/UPSTREAM.txt" vendor-upstream "$adapter/vendor/LICENSE" vendor-license; do
   mv "$entry" "$fixture/removed"
   check_policy "$rule"
@@ -156,40 +155,6 @@ for entry rule in AGENTS.md project-agent-sections agent-config/AGENTS.md shared
   fi
   mv "$fixture/original" "$entry"
 done
-check_policy
-
-mv .codex/hooks.json "$fixture/hooks.json"
-for change in matcher timeout command type duplicate extra-event missing; do
-  "$python_bin" -IB - "$fixture/hooks.json" "$change" > .codex/hooks.json <<'PY'
-import json
-import sys
-
-with open(sys.argv[1], encoding="utf-8") as source:
-    config = json.load(source)
-group = config["hooks"]["SessionStart"][0]
-commands = group["hooks"]
-change = sys.argv[2]
-if change == "matcher":
-    group["matcher"] = ".*"
-elif change == "timeout":
-    commands[0]["timeout"] = 6
-elif change == "command":
-    commands[0]["command"] = "sample"
-elif change == "type":
-    commands[0]["type"] = "sample"
-elif change == "missing":
-    del config["hooks"]
-elif change == "duplicate":
-    commands.append(commands[0])
-elif change == "extra-event":
-    config["hooks"]["Stop"] = []
-else:
-    raise ValueError(change)
-json.dump(config, sys.stdout)
-PY
-  check_policy codex-session-start
-done
-mv "$fixture/hooks.json" .codex/hooks.json
 check_policy
 
 mv config/mise/development-tools.toml "$fixture/valid-tools"
@@ -258,4 +223,4 @@ mv "$fixture/complete" "$writing/references/third-party-notices.md"
 check_policy
 print -r -- '[Missing](absent.md)' >> agent-config/AGENTS.md
 check_policy shared-agent-links
-print 'PASS: alint repo, naming, Agent context, hooks, CLI, mise and third-party notices'
+print 'PASS: alint repo, naming, Agent context, CLI, mise and third-party notices'

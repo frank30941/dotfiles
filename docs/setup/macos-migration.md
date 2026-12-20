@@ -236,18 +236,15 @@ done
 
 只有私人 `.zshrc` 與 hooks 也已審閱後，才在新 Terminal 分別測 `zsh -ic`、`zsh -lic`，例如各執行 `whence -p node go git`，並確認首次 prompt 與補全。在新機另行確認 aliases 是否生效。
 
-### Codex Desktop 與 Pi 的專案信任和驗收
+### Codex App 與 Pi 驗收
 
-無論採 A 或 B，使用 Codex Desktop 或 Pi 時，請在新機為使用的工具個別設定信任。Git checkout 會帶入專案規則、hook 與擴充程式，信任決定留在原機。不要從原機複製 `~/.codex/config.toml`、`~/.pi/agent/trust.json` 或舊的 hook 雜湊。
+保留新機的本機設定，不複製舊機的信任決定，也不要信任整個 HOME。
 
 1. 進入 `~/.dotfiles`，執行 `/opt/homebrew/bin/python3 -IB bin/dotfiles-agent-links check`。依[共用設定指南](../tools/agent-config.md#檢查套用與回復)核對或經授權建立全域規則連結，保留新機原有設定。
-2. 依[專案信任步驟](../agent-bootstrap.md#只信任本機的-dotfiles)審閱來源並取得授權。Codex Desktop 只信任這個 checkout 的 `SessionStart` 定義。Pi 在專案根目錄用 `/trust` 保存目前目錄的決定，不信任整個 HOME。
-3. 執行 `/opt/homebrew/bin/python3 -IB bin/dotfiles context --summary`，確認能產生五欄摘要。再依[新工作階段驗收](../agent-bootstrap.md#驗收新工作階段)開啟全新 Desktop 對話和不帶 `--approve` 的 Pi 程序。兩者都要能在首次輸入時取得全域規則、專案規則與獨立摘要。若只收到規則，先查 Codex 的 hook 個別信任及 Pi 的專案決定。
-4. 分別記錄兩個工具的驗收結果及未驗證項目，不保存完整對話或環境傾印。技能與規則覆寫另依 [Agent 換機驗收](../tools/agent-config.md#agent-換機驗收) 檢查。
+2. 依 [Agent 換機驗收](../tools/agent-config.md#agent-換機驗收)檢查共用與專案指令及技能。
+3. 從 `~/.dotfiles/docs` 依[開始工作](../../README.md#開始工作)查詢，確認 `worktree=dotfiles`，並核對各工具入口。只記錄結果與未驗證項目。
 
 ### 回復
-
-若要停止自動載入摘要，在 Codex Desktop 停用該專案的指定 hook，或在 Pi 的 `/trust` 將該目錄改為不信任。Pi 也會略過其他受信任機制管理的專案資源。保留其他專案設定。Git 或 Home Manager 回復不會還原這兩項本機決定。
 
 - **A：** 用仍開著的 Terminal，將備份的 `.zshenv`／`.zprofile` 還原；原本不存在的檔案只移除此次建立的載入器。若 shell 無法正常啟動，先使用 `/bin/zsh -f`。還原前核對備份時間與目前檔案，不覆蓋後來新增的修改。
 - **B，經 wrapper 套用且已有成功紀錄：** `~/.dotfiles/bin/dotfiles rollback`；僅在目前 generation 仍吻合紀錄時可用，不會回復 shell-only 載入器或 Git 原始碼。

@@ -119,28 +119,6 @@ rules:
     headings: ["# 共用工作規則", "*", "## 最少知識原則", "*", "## 公私分離", "*", "## 技能管理", "*", "## 提交與推送", "*"]
     level: error
 
-  - id: codex-hooks-file
-    kind: file_exists
-    paths: .codex/hooks.json
-    level: error
-  - id: codex-session-start
-    kind: json_path_equals
-    paths: .codex/hooks.json
-    path: $.hooks
-    equals:
-      SessionStart:
-        - matcher: ^(startup|resume)$
-          hooks:
-            - type: command
-              command: >-
-                /opt/homebrew/bin/python3 -IB "$HOME/.dotfiles/bin/dotfiles" context --summary 2>/dev/null || printf '%s\n' 'worktree=unknown node=unknown python3=unknown uv=unknown pnpm=unknown'
-              timeout: 5
-    level: error
-  - id: pi-context-extension
-    kind: file_exists
-    paths: .pi/extensions/dotfiles-context.ts
-    level: error
-
   - id: mise-tools
     kind: file_exists
     paths: config/mise/development-tools.toml

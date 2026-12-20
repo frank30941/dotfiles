@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkRequest, memory, prefix, summary, uri } from "./pi_gui_checks.mjs";
+import { checkRequest, memory, prefix, uri } from "./pi_gui_checks.mjs";
 
 const rules = ["shared", "project"];
 const catalogue = ["initialize", "tools/list"];
 const tools = ["find", "read"].map(name => ({ name: prefix + name }));
 const first = {
-  instructions: [...rules, summary, "PROBE_INDEX"].join("\n"),
+  instructions: [...rules, "PROBE_INDEX"].join("\n"),
   tools: [{ name: "tool_search" }],
   input: [{ content: "hello" }],
 };
@@ -20,8 +20,15 @@ test("deferred discovery allows connection but no initial tool declarations or d
   checkRequest({ ...first, tools }, 1, "direct", catalogue, rules);
   assert.throws(() => verify({ ...first, tools: first.tools.concat(tools) }), /MCP declaration/);
   assert.throws(() => verify(first, 1, [...catalogue, "find"]), assert.AssertionError);
-  for (const extra of [summary, "PROBE_INDEX", "PROBE_BODY", "PROBE_GUIDE", memory, uri, prefix + "read"])
+  for (const extra of ["PROBE_INDEX", "PROBE_BODY", "PROBE_GUIDE", memory, uri, prefix + "read"])
     assert.throws(() => verify({ ...first, extra }), assert.AssertionError);
+});
+
+test("rejects a startup summary in either exposure mode", () => {
+  const extra = "worktree=none node=system python3=system uv=missing pnpm=missing";
+  assert.throws(() => verify({ ...first, extra }), /unexpected startup summary/);
+  assert.throws(() => checkRequest({ ...first, tools, extra }, 1, "direct", catalogue, rules),
+    /unexpected startup summary/);
 });
 
 test("one body, then one guide in the matching read result", () => {

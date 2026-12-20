@@ -32,7 +32,7 @@ def test_budget(checkout: Path) -> None:
     """Count bytes, excluding deferred material, and review only above the limit."""
     report = measure(checkout)
     assert_that(report["deferred_bodies"], equal_to(6))
-    assert_that(report["startup_bytes"], equal_to(6 + 1 + 96 + 22))
+    assert_that(report["startup_bytes"], equal_to(6 + 1 + 22))
     project = checkout / "AGENTS.md"
     project.write_bytes(b"x" * (report["budget_bytes"] - report["startup_bytes"] + 1))
     assert_that(measure(checkout)["review"], equal_to(obj=False))

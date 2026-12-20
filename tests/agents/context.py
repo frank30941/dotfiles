@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from hamcrest import assert_that, equal_to
+from hamcrest import assert_that, contains_string, equal_to
 
 process_api = runpy.run_path(
     str(Path(__file__).resolve().parents[1] / "fixture_process.py"),
@@ -21,6 +21,17 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class ContextTests(unittest.TestCase):
     """Regression tests for context."""
+
+    def test_on_demand_command(self) -> None:
+        """Keep the reviewed command usable below the checkout root."""
+        command = (
+            '/opt/homebrew/bin/python3 -IB "$HOME/.dotfiles/bin/dotfiles" '
+            "context --summary"
+        )
+        assert_that(
+            (ROOT / "AGENTS.md").read_text(encoding="utf-8"),
+            contains_string(command),
+        )
 
     def test_process_context(self) -> None:
         """Verify process context."""
@@ -88,7 +99,7 @@ class ContextTests(unittest.TestCase):
                 cmd = [sys.executable, "-IB", ROOT / "bin/dotfiles", "context"]
                 output = check_output(
                     [*cmd, "--summary"],
-                    cwd=ROOT,
+                    cwd=ROOT / "docs" / "tools",
                     env=env,
                     text=True,
                 )

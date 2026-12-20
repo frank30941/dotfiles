@@ -18,8 +18,6 @@
 │   └── privacy/   隱私掃描政策與規則範例
 ├── shell/         zsh 啟動模組與 PATH 順序
 ├── agent-config/  Agent 共用指令、技能與設定範例
-├── .codex/        Codex 專案啟動 hook
-├── .pi/           Pi 專案擴充功能
 ├── bin/           命令入口與 worker
 ├── integrations/  可獨立部署的整合工具
 ├── lib/           命令共用的 Python 模組
@@ -53,7 +51,7 @@ Home Manager 獨立管理使用者設定的連結、aliases 與補全。家目�
 
 ### 共用規則與專案規則
 
-`agent-config/AGENTS.md` 保存跨專案共用指令，根目錄的 `AGENTS.md` 定義本 repo 的操作邊界。`.codex/` 和 `.pi/` 的啟動入口都透過 `bin/dotfiles` 取得環境摘要。
+`agent-config/AGENTS.md` 保存跨專案共用指令，根目錄的 `AGENTS.md` 定義本 repo 的操作邊界。Codex App 與 Pi 依專案指令按需執行 `bin/dotfiles context --summary`。
 
 ## 延伸閱讀
 
