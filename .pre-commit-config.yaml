@@ -1,0 +1,68 @@
+fail_fast: true
+default_stages: [pre-commit]
+repos:
+  - repo: local
+    hooks:
+      - id: public-commit
+        name: Check public Git identity and private paths
+        entry: python3 -IB bin/check-public-commit
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: pii-staged
+        name: Check staged files and paths for PII
+        entry: python3 -IB bin/dotfiles pii staged --private-if-present
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: gitleaks-staged
+        name: Scan staged blobs with pinned Gitleaks
+        entry: python3 -IB bin/dotfiles secrets staged
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: supply-chain-policy
+        name: Check staged supply chain policy
+        entry: python3 -B bin/check-supply-chain
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: editorconfig
+        name: Check staged files against EditorConfig
+        entry: bin/lint --editorconfig
+        language: system
+        types: [file]
+      - id: nix-syntax
+        name: Check Nix syntax
+        entry: nix-instantiate --parse
+        language: system
+        files: ^(nix/.*|homebrew/[^/]+)\.nix$
+        types: [file]
+      - id: zsh-syntax
+        name: Check zsh syntax
+        language: system
+        entry: sh -c 'for file do /bin/zsh -fn "$file" || exit 1; done' --
+        files: '^shell/(.*\.zsh|zshenv|zprofile|zshrc)$'
+        types: [file]
+      - id: ruff
+        name: Check Python lint and formatting
+        entry: bin/lint --ruff
+        language: system
+        types: [file]
+        files: '(\.py[iw]?$|^bin/(check-[^/]+|dotfiles(-[^/]+)?)$)'
+      - id: markdownlint
+        name: Check Markdown
+        entry: markdownlint-cli2
+        language: system
+        types: [markdown]
+      - id: pii-message
+        name: Check the commit message for PII
+        entry: python3 -IB bin/dotfiles pii message --private-if-present
+        language: system
+        stages: [commit-msg]
+        always_run: true
+      - id: commit-message
+        name: Check Gitmoji commit message
+        entry: python3 -B bin/check-commit-message
+        language: system
+        stages: [commit-msg]

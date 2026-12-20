@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "openviking_readonly": {
+      "command": "~/.dotfiles/bin/mise-cli/node",
+      "args": [
+        "--use-env-proxy",
+        "~/.dotfiles/integrations/openviking-mcp-readonly/bridge.mjs"
+      ],
+      "exposure": "deferred",
+      "description": "Search and read OpenViking knowledge. Read-only."
+    }
+  }
+}

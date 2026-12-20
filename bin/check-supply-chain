@@ -1,0 +1,183 @@
+# Copyright (c) 2026 frank30941
+"""Check the Git index against HEAD; never evaluate Nix or inspect untracked files."""
+
+import ast
+import os
+import runpy
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+process_api = runpy.run_path(
+    str(Path(__file__).resolve().parents[1] / "lib/checked_process.py"),
+)
+run_process = process_api["run_process"]
+check_output = process_api["check_output"]
+
+check_version = runpy.run_path(str(Path(__file__).with_name("check-tool-versions")))[
+    "check_version"
+]
+
+
+def git(*args: str | Path) -> bytes:
+    """Inspect the original Git objects while retaining the active index."""
+    return check_output(
+        ["/usr/bin/git", *args],
+        env=os.environ | {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"},
+    )
+
+
+def read_tools(files: dict) -> dict:
+    """Collect pinned tools from the staged mise declarations."""
+    tools = {}
+    for path, (mode, oid) in files.items():
+        if not (path.startswith(("mise/", "config/mise/")) and path.endswith(".toml")):
+            continue
+        if mode not in ("100644", "100755"):
+            msg = f"{path}: tool config must be a regular file"
+            raise ValueError(msg)
+        config = tomllib.loads(git("cat-file", "blob", oid).decode())
+        declarations = config.get("tools", {})
+        if not isinstance(declarations, dict):
+            msg = f"{path}: [tools] must be a table"
+            raise TypeError(msg)
+        for name, value in declarations.items():
+            for entry in value if isinstance(value, list) and value else [value]:
+                tools.setdefault(name, []).append((path, entry))
+    return tools
+
+
+def _check_nix(index: dict) -> None:
+    # Reuse the staged literal allowlist, without executing bin/dotfiles.
+    mode, oid = index["bin/dotfiles"]
+    if mode not in ("100644", "100755"):
+        msg = "bin/dotfiles must be a regular file"
+        raise ValueError(msg)
+    tree = ast.parse(git("cat-file", "blob", oid))
+    assignments = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "FILES" for t in node.targets)
+    ]
+    if len(assignments) != 1:
+        msg = "expected one literal Nix FILES allowlist in bin/dotfiles"
+        raise ValueError(msg)
+    allowed = ast.literal_eval(assignments[0].value)
+    if not isinstance(allowed, set) or not all(isinstance(p, str) for p in allowed):
+        msg = "Nix FILES allowlist must be a literal set of paths"
+        raise ValueError(msg)
+    actual = {p for p in index if p == "nix" or p.startswith("nix/")}
+    if actual != {"nix/" + p for p in allowed}:
+        msg = (
+            "Nix source differs from staged FILES "
+            "allowlist; review files and allowlist together"
+        )
+        raise ValueError(msg)
+    if any(index[p][0] not in ("100644", "100755") for p in actual):
+        msg = (
+            "every Nix source must be a regular file; "
+            "symlinks and submodules are forbidden"
+        )
+        raise ValueError(msg)
+
+
+def _previous_tools() -> dict:
+    previous = {}
+    head = run_process(
+        ["/usr/bin/git", "rev-parse", "--verify", "-q", "HEAD"],
+        check=False,
+        capture_output=True,
+    )
+    if head.returncode == 0:
+        for record in git(
+            "ls-tree",
+            "-r",
+            "-z",
+            head.stdout.decode().strip(),
+            "--",
+            "mise/",
+            "config/mise/",
+        ).split(b"\0"):
+            if record:
+                metadata, path = record.decode().split("\t", 1)
+                mode, _, oid = metadata.split()
+                previous[path] = (mode, oid)
+    elif head.returncode != 1:
+        msg = "cannot read HEAD for checksum comparison"
+        raise ValueError(msg)
+    return previous
+
+
+def _check_entry(value: object, *, protected: bool) -> None:
+    check_version(value)
+    if protected or (isinstance(value, dict) and "checksum" in value):
+        checksum = value.get("checksum") if isinstance(value, dict) else None
+        if not isinstance(checksum, str) or not checksum.strip():
+            msg = "existing checksum must not be removed or emptied"
+            raise ValueError(msg)
+
+
+def _check_skills(index: dict) -> None:
+    helper = Path(__file__).resolve().parents[1] / "lib/public_skills.py"
+    if not helper.is_file() or helper.is_symlink():
+        raise ValueError
+    runpy.run_path(str(helper))["check_skills"](index, git)
+
+
+def main() -> None:
+    """Run the command with the supplied arguments."""
+    index = {}
+    for record in git("ls-files", "--stage", "-z").split(b"\0"):
+        if record:
+            metadata, path = record.decode().split("\t", 1)
+            mode, oid, stage = metadata.split()
+            if stage != "0":
+                msg = "resolve index conflicts before committing"
+                raise ValueError(msg)
+            index[path] = (mode, oid)
+
+    _check_nix(index)
+    try:
+        _check_skills(index)
+    except (
+        KeyError,
+        TypeError,
+        ValueError,
+        RecursionError,
+        OSError,
+        SyntaxError,
+        ImportError,
+    ):
+        msg = "review the staged public skill allowlist, sources and metadata"
+        raise ValueError(msg) from None
+    previous = _previous_tools()
+    old = read_tools(previous)
+    for name, entries in read_tools(index).items():
+        protected = any(
+            isinstance(v, dict) and "checksum" in v for _, v in old.get(name, [])
+        )
+        for path, value in entries:
+            try:
+                _check_entry(value, protected=protected)
+            except ValueError as error:
+                msg = f"{path}: tools.{name}: {error}"
+                raise ValueError(msg) from error
+    sys.stdout.write(
+        "PASS: staged versions, existing mise checksums, and Nix source allowlist\n",
+    )
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (
+        TypeError,
+        ValueError,
+        KeyError,
+        SyntaxError,
+        subprocess.CalledProcessError,
+    ) as error:
+        sys.stderr.write(f"FAIL: {error}" + "\n")
+        raise SystemExit(1) from None

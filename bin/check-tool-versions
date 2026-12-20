@@ -1,0 +1,78 @@
+# Copyright (c) 2026 frank30941
+"""Require explicit release versions in repo-owned mise TOML without running mise."""
+
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+
+def check_version(value: object) -> None:
+    """Reject floating or incomplete tool versions."""
+    if isinstance(value, str) and value.strip():
+        if any(part.strip().casefold() == "latest" for part in value.split(":")):
+            msg = "latest is forbidden; use a reviewed explicit version"
+            raise ValueError(msg)
+        if not re.fullmatch(
+            r"v?\d+(?:\.\d+){2,}(?:[a-zA-Z][\w.-]*|[-+][\w.+-]+)?|ref:[0-9a-fA-F]{40}|ref:[0-9a-fA-F]{64}",
+            value,
+        ):
+            msg = (
+                "use a full release version or ref:<full "
+                "commit>; floating requests are forbidden"
+            )
+            raise ValueError(msg)
+    elif isinstance(value, dict) and "version" in value:
+        check_version(value["version"])
+    elif isinstance(value, list) and value:
+        for entry in value:
+            check_version(entry)
+    else:
+        msg = "an explicit version is required; implicit latest is forbidden"
+        raise ValueError(msg)
+
+
+def _load_tools(path: Path) -> dict:
+    with path.open("rb") as file:
+        config = tomllib.load(file)
+    tools = config.get("tools", {})
+    if not isinstance(tools, dict):
+        msg = "[tools] must be a table"
+        raise TypeError(msg)
+    return tools
+
+
+def main() -> int:
+    """Run the command with the supplied arguments."""
+    root = Path(__file__).resolve().parents[1]
+    paths = (
+        [Path(arg) for arg in sys.argv[1:]]
+        if len(sys.argv) > 1
+        else sorted((root / "config/mise").rglob("*.toml"))
+    )
+    if not paths:
+        sys.stderr.write("FAIL: no mise TOML files found" + "\n")
+        return 1
+    failed = False
+    for path in paths:
+        try:
+            tools = _load_tools(path)
+        except (OSError, ValueError, TypeError) as error:
+            sys.stderr.write(f"FAIL: {path}: {error}" + "\n")
+            failed = True
+            continue
+        for name, value in tools.items():
+            try:
+                check_version(value)
+            except ValueError as error:
+                sys.stderr.write(f"FAIL: {path}: tools.{name}: {error}" + "\n")
+                failed = True
+    if not failed:
+        sys.stdout.write(
+            "PASS: mise tool declarations use explicit release versions" + "\n",
+        )
+    return int(failed)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,31 @@
+#!/bin/zsh
+set -eu
+server_dir=${CORTEX_MCP_SERVER_DIR:-}
+if [[ -z $server_dir ]]; then
+  config="$HOME/.config/dotfiles/cortex-mcp-server.path"
+  typeset -A info
+  if [[ ! -d $config:h || -L $config:h || ! -O $config:h ||
+        ! -f $config || -L $config || ! -O $config ]] ||
+      ! zmodload -F zsh/stat b:zstat ||
+      ! zstat -H info -- "$config:h" || (( (info[mode] & 8#777) != 8#700 )) ||
+      ! zstat -H info -- "$config" || (( (info[mode] & 8#777) != 8#600 )); then
+    print -u2 'Set CORTEX_MCP_SERVER_DIR or check the local Cortex path file (0600) and directory (0700).'
+    exit 1
+  fi
+  server_dir=$(<"$config")
+fi
+if [[ $server_dir != /* || $server_dir == *$'\n'* ]]; then
+  print -u2 'Cortex MCP requires one absolute server path.'
+  exit 1
+fi
+if [[ ! -x "$server_dir/.venv/bin/python" || ! -r "$server_dir/src/main.py" || ! -r "$server_dir/.env" ]]; then
+  print -u2 'Cortex MCP server, Python environment, or local credentials file is unavailable.'
+  exit 1
+fi
+cd "$server_dir"
+export MCP_TRANSPORT=stdio MCP_WRITE_TOOLS_ENABLED=false MCP_ISOLATE_ENDPOINT_TOOL_ENABLED=false
+export PYTHONDONTWRITEBYTECODE=1 LOG_LEVEL=ERROR
+if [[ -z "${SSL_CERT_FILE:-}" && -r /opt/homebrew/etc/openssl@4/cert.pem ]]; then
+  export SSL_CERT_FILE=/opt/homebrew/etc/openssl@4/cert.pem
+fi
+exec "$server_dir/.venv/bin/python" -B "$server_dir/src/main.py"

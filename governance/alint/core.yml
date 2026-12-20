@@ -1,0 +1,21 @@
+version: 1
+
+rules:
+  - id: repo-readme
+    kind: file_exists
+    paths: README.md
+    root_only: true
+    level: error
+  - id: repo-readme-content
+    kind: file_content_matches
+    paths: README.md
+    pattern: '\S'
+    level: error
+  - id: docs-links
+    kind: markdown_links_resolve
+    paths: &documents [README.md, "docs/**/*.md"]
+    level: error
+  - id: docs-fragments
+    kind: markdown_fragments_resolve
+    paths: *documents
+    level: error

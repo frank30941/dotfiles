@@ -1,0 +1,176 @@
+# Copyright (c) 2026 frank30941
+"""Link shared instructions and delegate skill deployment to Skills Manager."""
+
+import os
+import re
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+process_api = runpy.run_path(
+    str(Path(__file__).resolve().parents[1] / "lib/checked_process.py"),
+)
+run_process = process_api["run_process"]
+check_output = process_api["check_output"]
+
+COMMAND_LENGTH = 2
+
+SOURCE = Path(__file__).resolve().parents[1] / "agent-config"
+PROFILE_OVERRIDES = ("CODEX_HOME", "PI_CODING_AGENT_DIR")
+
+
+def check_directory(home: Path, directory: Path) -> None:
+    """Reject links along a managed directory path."""
+    path = home
+    for part in directory.relative_to(home).parts:
+        path /= part
+        if path.is_symlink() or (path.exists() and not path.is_dir()):
+            msg = f"existing directory entry needs review: {path.relative_to(home)}"
+            raise ValueError(msg)
+
+
+def _skill_links(links: dict[Path, Path], codex: Path, pi: Path) -> list[str]:
+    skills = []
+    for line in (SOURCE / "local-skills.txt").read_text().splitlines():
+        name = line.partition("#")[0].strip()
+        if not name:
+            continue
+        if name in skills or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
+            msg = "invalid or duplicate local skill name"
+            raise ValueError(msg)
+        skills.append(name)
+        source = SOURCE / "skills" / name
+        entry = source / "SKILL.md"
+        if (
+            not entry.is_file()
+            or entry.resolve() != entry
+            or any(p.is_symlink() for p in source.rglob("*"))
+        ):
+            msg = f"missing or linked repo skill source: {name}"
+            raise ValueError(msg)
+        for profile in (codex, pi):
+            links[profile / "skills" / name] = source
+    registry = SOURCE / "skills/.skills-manager"
+    if (
+        not (registry / "schema.json").is_file()
+        or registry.resolve() != registry
+        or any(item.is_symlink() for item in registry.rglob("*"))
+    ):
+        msg = "missing or linked Skills Manager metadata"
+        raise ValueError(msg)
+    return skills
+
+
+def get_links(home: Path) -> tuple[dict[Path, Path], list[str]]:
+    """Map managed destinations to validated repository sources."""
+    codex = home / ".codex"
+    pi = home / ".pi/agent"
+    for directory in (codex / "skills", pi / "skills"):
+        check_directory(home, directory)
+    for profile, fallbacks in ((codex, set()), (pi, {"claude.md"})):
+        if profile.is_dir() and any(
+            entry.name.lower() in fallbacks | {"agents.override.md"}
+            or entry.name == "AGENTS.MD"
+            for entry in profile.iterdir()
+        ):
+            msg = (
+                f"existing global instructions need review: {profile.relative_to(home)}"
+            )
+            raise ValueError(msg)
+
+    rules = SOURCE / "AGENTS.md"
+    if not rules.is_file() or rules.resolve() != rules:
+        msg = "shared rules must be a regular repo file"
+        raise ValueError(msg)
+    links = {profile / "AGENTS.md": rules for profile in (codex, pi)}
+    skills = _skill_links(links, codex, pi)
+    return links, skills
+
+
+def deploy(home: Path, skills: list[str], *, preview: bool) -> None:
+    """Run Skills Manager for the selected local skills."""
+    cli = home / ".local/bin/skills-manager-cli"
+    version = check_output([cli, "--version"], text=True).strip()
+    if version not in {"skills-manager-cli 1.43.3", "skills-manager-cli 1.46.0"}:
+        msg = "review Skills Manager version before deployment"
+        raise ValueError(msg)
+    command = [
+        cli,
+        "--skills-root",
+        SOURCE / "skills",
+        "skills",
+        "deploy",
+        *skills,
+        "--agent",
+        "codex",
+        "--agent",
+        "pi",
+    ]
+    run_process([*command, "--dry-run"], check=True)
+    if not preview:
+        run_process(command, check=True)
+
+
+def _pending_links(home: Path, links: dict[Path, Path]) -> list[tuple[Path, Path]]:
+    pending = []
+    for link, target in links.items():
+        if link.is_symlink() and link.resolve() == target:
+            continue
+        if link.exists() or link.is_symlink():
+            msg = f"existing entry needs review: {link.relative_to(home)}"
+            raise ValueError(msg)
+        pending.append((link, target))
+    return pending
+
+
+def _link_rules(
+    home: Path,
+    links: dict[Path, Path],
+    pending: list[tuple[Path, Path]],
+) -> None:
+    for link, target in pending:
+        if target == SOURCE / "AGENTS.md":
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(target)
+    for link, target in links.items():
+        if not link.is_symlink() or link.resolve() != target:
+            msg = f"unexpected deployment: {link.relative_to(home)}"
+            raise ValueError(msg)
+
+
+def main(mode: str) -> int:
+    """Run the command with the supplied arguments."""
+    if any(os.environ.get(name) for name in PROFILE_OVERRIDES):
+        msg = "custom agent directory in use; review the profile before linking"
+        raise ValueError(msg)
+    home = Path.home().resolve()
+    links, skills = get_links(home)
+    pending = _pending_links(home, links)
+    if mode == "check":
+        for link, _ in pending:
+            sys.stdout.write(
+                f"WARN: default entry missing: {link.relative_to(home)}" + "\n",
+            )
+        if pending:
+            return 1
+    else:
+        # Skills Manager owns all skill entries, even when adopting matching symlinks.
+        if skills:
+            deploy(home, skills, preview=mode == "plan")
+        if mode == "plan":
+            return 0
+        _link_rules(home, links, pending)
+    sys.stdout.write("PASS: shared rules and listed skills resolve to dotfiles" + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != COMMAND_LENGTH or sys.argv[1] not in ("check", "plan", "link"):
+        msg = "Usage: python3 -B bin/dotfiles-agent-links {check|plan|link}"
+        raise SystemExit(msg) from None
+    try:
+        raise SystemExit(main(sys.argv[1]))
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
+        msg = f"Cannot prepare agent links: {error}"
+        raise SystemExit(msg) from None

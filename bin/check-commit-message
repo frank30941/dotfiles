@@ -1,0 +1,88 @@
+# Copyright (c) 2026 frank30941
+"""Validate the local Gitmoji subject convention without inspecting Git state."""
+
+import re
+import sys
+from pathlib import Path
+
+COMMAND_LENGTH = 2
+
+# Local allowlist; emoji intent and English wording still require human review.
+EMOJI = (
+    "✨",
+    "🐛",
+    "🚑",
+    "📝",
+    "✅",
+    "🎨",
+    "✏",
+    "♻",
+    "⚡",
+    "🔒",
+    "🗃",
+    "💥",
+    "👽",
+    "🔧",
+    "🔨",
+    "👷",
+    "💚",
+    "\u2795",
+    "\u2796",
+    "⬆",
+    "⬇",
+    "📦",
+    "📸",
+)
+
+
+def validate(message: str) -> str | None:
+    """Return the first subject or body violation, if any."""
+    lines = message.splitlines()
+    subject = lines[0] if lines else ""
+    pattern = "(?:" + "|".join(re.escape(e) for e in EMOJI) + ")\ufe0f? ([^\r\n]+)"
+    match = re.fullmatch(pattern, subject)
+    if not match:
+        return "Use one supported Gitmoji, a space, and an English summary."
+    summary = match.group(1)
+    if summary != summary.strip() or not re.match(r"[A-Za-z]", summary):
+        return (
+            "Start the summary with an English verb; "
+            "do not add a scope or extra spacing."
+        )
+    if re.match(r"[A-Za-z][A-Za-z0-9_-]*(?:\([^)]*\))?\s*:", summary) or re.match(
+        r"\w+\s*\([^)]*\)\s*:",
+        summary,
+    ):
+        return (
+            "Do not combine Gitmoji with a type prefix "
+            "or scope, such as fix: or fix(core):."
+        )
+    if len(lines) > 1 and lines[1].strip():
+        return "Separate the subject and body with a blank line."
+    return None
+
+
+def main() -> int:
+    """Run the command with the supplied arguments."""
+    if len(sys.argv) != COMMAND_LENGTH:
+        sys.stderr.write("Usage: check-commit-message <message-file>" + "\n")
+        return 2
+    try:
+        message = Path(sys.argv[1]).read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        sys.stderr.write("FAIL: cannot read UTF-8 commit message file" + "\n")
+        return 2
+    error = validate(message)
+    if error:
+        sys.stderr.write(str("FAIL: " + error) + "\n")
+        sys.stderr.write("Example: 🐛 Fix npm metadata detection in doctor" + "\n")
+        sys.stderr.write(str("Allowed: " + " ".join(EMOJI)) + "\n")
+        return 1
+    sys.stdout.write(
+        "PASS: Gitmoji commit message format (intent and wording require review)\n",
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

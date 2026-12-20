@@ -1,0 +1,49 @@
+[tools]
+"npm:adr" = "1.5.2"
+"npm:gitnexus" = "1.6.12"
+"npm:@googleworkspace/cli" = "0.22.5"
+"npm:@earendil-works/pi-coding-agent" = "1.10.0"
+"npm:defuddle" = "0.19.13"
+"npm:sql-cli" = "0.6.2"
+"npm:@asyncapi/cli" = "6.3.1"
+buf = "1.76.0"
+mage = "1.17.2"
+"npm:markdownlint-cli2" = "0.25.0"
+actionlint = "1.7.12"
+"github:editorconfig-checker/editorconfig-checker" = { version = "4.1.0", asset_pattern = "editorconfig-checker-darwin-all.tar.gz", checksum = "sha256:b3546685561e12478214289300ff6be7b84991c32026540f416ada8f62f98a32" }
+antigravity-cli = "1.6.0"
+bazel = "9.4.0"
+bazelisk = "1.31.0"
+"github:Tinder/bazel-diff" = { version = "85.0.0", asset_pattern = "bazel-diff-rust-macos-arm64", bin = "bazel-diff", checksum = "sha256:3b6af9db478c951f4e2527c897283e71b294e701be830ee20514709c83c7b385" }
+"github:google/osv-scanner" = "2.8.0"
+go = "1.27.5"
+# Only expose Lean commands. Keep the bundled clang and ld off the shell PATH.
+lean = [
+  { version = "4.37.1", asset_pattern = "lean-4.37.1-darwin_aarch64.tar.zst", checksum = "sha256:0df6123af7fc756bd9f5688afebf700f1bf6412d997e581b27e341afb45c8a75", bin_path = "lean-bin", postinstall = 'cd "$MISE_TOOL_INSTALL_PATH" && mkdir -p lean-bin && for cmd in lean lake leanc; do ln -s "../lean-4.37.1-darwin_aarch64/bin/$cmd" lean-bin/ || exit 1; done' },
+  { version = "4.35.0", asset_pattern = "lean-4.35.0-darwin_aarch64.tar.zst", checksum = "sha256:c0c6f34f35ba1dcc5c4a5fd106fefab9eb5e8469712624dd2c868d51b63177c2", bin_path = "lean-bin", postinstall = 'cd "$MISE_TOOL_INSTALL_PATH" && mkdir -p lean-bin && for cmd in lean lake leanc; do ln -s "../lean-4.35.0-darwin_aarch64/bin/$cmd" lean-bin/ || exit 1; done' },
+]
+"github:conao3/lean-leanfran" = { version = "0.20.0", asset_pattern = "leanfran-v0.20.0-aarch64-apple-darwin.tar.gz", checksum = "sha256:2003005d487056dc20aa98c91aa969557aff05ae9daf9451f93ad0b9c7a6a76b" }
+"go:github.com/kitproj/go2lean/cmd/go2lean" = "0.13.0"
+"go:golang.org/x/tools/cmd/goimports" = "0.54.0"
+node = "24.24.0"
+"npm:@redocly/cli" = "2.97.0"
+"npm:openwiki" = "0.10.0"
+"npm:@openviking/cli" = "0.5.6"
+prek = "0.6.1"
+ruff = "0.17.8"
+"github:asamarts/alint" = { version = "0.24.0", asset_pattern = "alint-v0.24.0-aarch64-apple-darwin.tar.gz", checksum = "sha256:76b2c380ac3c4ceaaf4855d8d8242fb313b4cc8e045823054014f86c92527bac" }
+"github:rtk-ai/rtk" = { version = "1.4.0", asset_pattern = "rtk-oss-aarch64-apple-darwin.tar.gz", bin = "rtk", checksum = "sha256:a8914701b8b7406924b48f2427e819c79fc6e0a56c7f4ef871301cf4fe1b56cc" }
+worktrunk = "0.85.1"
+yamlfmt = "0.21.0"
+yamllint = "1.38.0"
+uv = "0.14.0"
+pnpm = "12.30.1"
+kubectl = "1.37.4"
+minikube = "1.39.0"
+skaffold = "2.26.0"
+
+# Keep pnpm/pnpx on the dedicated pnpm provider; Corepack supplies Yarn.
+"npm:corepack" = "0.37.0"
+
+[tool_alias.pnpm]
+backend = "npm:pnpm"

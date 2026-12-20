@@ -1,0 +1,2 @@
+# 只部署已審閱的公開技能到 Codex 和 Pi。每行一個技能目錄名稱。
+zh-tw-technical-writing

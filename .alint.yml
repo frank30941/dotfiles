@@ -1,0 +1,7 @@
+version: 1
+
+extends:
+  - ./governance/alint/core.yml
+  - ./governance/alint/agent.yml
+  - ./governance/alint/supply-chain.yml
+  - ./governance/alint/project.yml

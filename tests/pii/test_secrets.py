@@ -1,0 +1,303 @@
+# Copyright (c) 2026 frank30941
+"""Run the pinned scanner offline on disposable Git repos with synthetic data."""
+
+import runpy
+import subprocess
+import sys
+import tempfile
+import unittest
+from hashlib import sha256
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from hamcrest import assert_that, equal_to, is_in, not_
+
+process_api = runpy.run_path(
+    str(Path(__file__).resolve().parents[1] / "fixture_process.py"),
+)
+run_process = process_api["run_process"]
+check_output = process_api["check_output"]
+
+ROOT = Path(__file__).resolve().parents[2]
+SCANNER = runpy.run_path(str(ROOT / "bin/dotfiles-secrets"))
+# Build a deliberately invalid fixture in memory. No usable credential is stored.
+SAMPLE = b"gh" + b"p_" + b"aB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2"
+LEAK = b'example = "' + SAMPLE + b'"\n'
+CLEAN = b"ordinary text\n"
+
+
+class SecretTests(unittest.TestCase):
+    """Regression tests for secret."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        """Load the shared test dependencies once for this suite."""
+        cls.tool = SCANNER["scanner"]()
+
+    def setUp(self) -> None:
+        """Prepare an isolated fixture for each test."""
+        tmp = tempfile.TemporaryDirectory(prefix="scanner fixture ")
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name).resolve()
+        self.repo = self.home / "checkout"
+        self.repo.mkdir()
+        self.env = {
+            "PATH": "/usr/bin:/bin",
+            "HOME": str(self.home),
+            "TMPDIR": str(self.home),
+            "GIT_CONFIG_GLOBAL": "/dev/null",
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_TEMPLATE_DIR": "",
+            "GIT_AUTHOR_NAME": "Fixture",
+            "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+            "GIT_COMMITTER_NAME": "Fixture",
+            "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
+        }
+        self.git("init", "-q")
+        self.git("config", "core.hooksPath", "/dev/null")
+        for name in (
+            "lib/checked_process.py",
+            "lib/git_commands.py",
+            "bin/dotfiles",
+            "bin/dotfiles-secrets",
+            "config/mise/gitleaks/mise.toml",
+        ):
+            self.write(name, (ROOT / name).read_bytes())
+        self.link = self.home / self.tool.relative_to(Path.home())
+        self.link.parent.mkdir(parents=True)
+        self.link.symlink_to(self.tool)
+
+    def git(self, *args: str | Path) -> bytes:
+        """Run Git and return its captured output."""
+        return check_output(
+            ["/usr/bin/git", *args],
+            cwd=self.repo,
+            env=self.env,
+            stderr=subprocess.PIPE,
+        )
+
+    def write(self, name: str, data: bytes, *, stage: bool = False) -> None:
+        """Write fixture content to the test repository."""
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        if stage:
+            self.git("add", "--", name)
+
+    def check(self, mode: str, status: int, **extra: str | Path) -> bytes:
+        """Verify the command result against the expected outcome."""
+        before = self.git("ls-files", "--stage", "-z")
+        result = run_process(
+            [sys.executable, "-IB", self.repo / "bin/dotfiles", "secrets", mode],
+            check=False,
+            cwd=self.repo,
+            env=self.env | extra,
+            capture_output=True,
+        )
+        output = result.stdout + result.stderr
+        assert_that(SAMPLE, not_(is_in(output)))
+        assert_that(b"private-example", not_(is_in(output)))
+        assert_that(result.returncode, equal_to(status), str(output.decode()))
+        assert_that(self.git("ls-files", "--stage", "-z"), equal_to(before))
+        return output
+
+    def test_index_not_worktree_and_no_local_suppression(self) -> None:
+        """Verify index not worktree and no local suppression."""
+        self.check("staged", 0)
+        self.write(
+            "private-example.txt",
+            LEAK.rstrip() + b" # gitleaks:allow\n",
+            stage=True,
+        )
+        self.write("private-example.txt", CLEAN)
+        assert_that(
+            b"github-pat",
+            is_in(self.check("staged", 1, GITLEAKS_CONFIG="/missing")),
+        )
+        self.check("current", 0)
+        self.git("add", "--", "private-example.txt")
+        self.write("private-example.txt", LEAK)
+        self.check("staged", 0)
+        self.check("current", 1)
+
+    def test_alternate_index(self) -> None:
+        """Verify alternate index."""
+        self.write("alternate.txt", LEAK)
+        index = str(self.home / "alternate index")
+        run_process(
+            ["/usr/bin/git", "add", "--", "alternate.txt"],
+            cwd=self.repo,
+            env=self.env | {"GIT_INDEX_FILE": index},
+            check=True,
+            capture_output=True,
+        )
+        self.check("staged", 1, GIT_INDEX_FILE=index)
+        self.check("staged", 0)
+
+    def test_exact_exceptions(self) -> None:
+        """Verify exact exceptions."""
+        # The historical dictionary literal must still match the original digest.
+        vendor = "tests/integrations/openviking-vendor.py"
+        source = ROOT / vendor
+        digest = runpy.run_path(str(source))["EXPECTED"]["credentials.mjs"]
+        self.write(vendor, source.read_bytes(), stage=True)
+        self.check("staged", 0)
+        checksums = "experiments/agent-queue/go.sum"
+        (checksum,) = (
+            row
+            for row in (ROOT / checksums).read_bytes().splitlines()
+            if row.startswith(b"go.temporal.io/api v1.63.5 h1:")
+        )
+        for name, line in (
+            (vendor, f'    "credentials.mjs": "{digest}",'.encode()),
+            (checksums, checksum),
+        ):
+            with self.subTest(name=name):
+                self.write(name, line + b"\n", stage=True)
+                assert_that(b"1 reviewed", is_in(self.check("staged", 0)))
+                self.write(name, line + b"\n" + LEAK, stage=True)
+                self.check("staged", 1)
+                offset = (
+                    line.index(b"h1:") + 3
+                    if name.endswith(".sum")
+                    else line.index(b': "') + 3
+                )
+                changed = line[:offset] + b"9" + line[offset + 1 :]
+                assert_that(changed, not_(equal_to(line)))
+                self.write(name, changed + b"\n", stage=True)
+                self.check("staged", 1)
+                self.write(name, line + b"\n", stage=True)
+                self.write("other.txt", line + b"\n", stage=True)
+                self.check("staged", 1)
+                self.write("other.txt", CLEAN, stage=True)
+                self.write(name, CLEAN, stage=True)
+
+    def test_vendor_exception_before_move(self) -> None:
+        """Only history may accept the reviewed line at its former path."""
+        source = ROOT / "tests/integrations/openviking-vendor.py"
+        digest = runpy.run_path(str(source))["EXPECTED"]["credentials.mjs"]
+        line = f'    "credentials.mjs": "{digest}",\n'.encode()
+        former = "tests/openviking-vendor.py"
+        self.write(former, line, stage=True)
+        self.check("staged", 1)
+        self.check("current", 1)
+        self.git("commit", "-qm", "fixture base")
+        assert_that(b"1 reviewed", is_in(self.check("history", 0)))
+        self.write(former, b" " + line, stage=True)
+        self.git("commit", "-qm", "fixture only")
+        self.check("history", 1)
+
+    def test_history_includes_deleted_and_other_refs(self) -> None:
+        """Verify history includes deleted and other refs."""
+        self.write("data", CLEAN, stage=True)
+        self.git("commit", "-qm", "fixture base")
+        self.write("data", LEAK, stage=True)
+        self.git("commit", "-qm", "fixture only")
+        self.git("rm", "-q", "--", "data")
+        self.git("commit", "-qm", "fixture deletion")
+        self.git("checkout", "-q", "-b", "clean", "HEAD~2")
+        self.check("current", 0)
+        self.check("history", 1)
+        self.check("all", 1)
+
+    def test_untracked_ignored_and_external_link(self) -> None:
+        """Verify untracked ignored and external link."""
+        self.write(".gitignore", b"ignored.txt\n")
+        self.write("ignored.txt", LEAK)
+        outside = self.home / "outside"
+        outside.write_bytes(LEAK)
+        (self.repo / "link").symlink_to(outside)
+        self.check("current", 0)
+        self.write("untracked.txt", LEAK)
+        self.check("current", 1)
+
+    def test_raw_link_target(self) -> None:
+        """Read a dangling link verbatim without normalizing its path."""
+        target = "./missing//file/"
+        (self.repo / "link").symlink_to(target)
+        current = SCANNER["current"]
+        with patch.dict(current.__globals__, ROOT=self.repo):
+            entries = dict(current())
+        assert_that(entries["link"], equal_to(target.encode()))
+
+    def test_scanner_modes(self) -> None:
+        """Lock down both argv variants independently of the shared builder."""
+        detect = runpy.run_path(str(ROOT / "lib/pii/detect.py"))["detect"]
+        prefix = [str(self.tool), "stdin"]
+        config = ["--config", str(ROOT / "config/privacy/gitleaks-pii.toml")]
+        flags = [
+            "--no-banner",
+            "--no-color",
+            "--log-level=error",
+            "--ignore-gitleaks-allow",
+        ]
+        depths = ["--max-decode-depth=5", "--max-archive-depth=3"]
+        output = [
+            "--redact=100",
+            "--exit-code=42",
+            "--report-format=json",
+            "--report-path=-",
+        ]
+        tmp = str(self.home)
+        for inspect, argv in (
+            (detect, [*prefix, *config, *flags, *output]),
+            (SCANNER["scan"], [*prefix, *flags, *depths, *output]),
+        ):
+            with patch("subprocess.run") as backend:
+                backend.return_value = subprocess.CompletedProcess(argv, 0, b"[]", b"")
+                inspect(self.tool, tmp, CLEAN)
+                backend.assert_called_once_with(
+                    argv,
+                    check=False,
+                    shell=False,
+                    cwd=tmp,
+                    env={"HOME": tmp, "TMPDIR": tmp, "PATH": "/usr/bin:/bin"},
+                    input=CLEAN,
+                    capture_output=True,
+                    timeout=60,
+                )
+
+    def test_shared_scan_verifies_config_before_launch(self) -> None:
+        """Even direct PII requests must use the intact configuration."""
+        self.write("config/privacy/gitleaks-pii.toml", b'title = "fixture"\n')
+        api = runpy.run_path(str(self.repo / "bin/dotfiles-secrets"))
+        with patch("subprocess.run") as backend:
+            with pytest.raises(ValueError, match=r"^$"):
+                api["scan"](self.tool, str(self.home), CLEAN, pii=True)
+            backend.assert_not_called()
+
+    def test_replaced_scanner_is_rechecked(self) -> None:
+        """Invalidate the binary digest when its inode changes between scans."""
+        self.link.unlink()
+        self.link.write_bytes(b"fixture")
+        api = runpy.run_path(str(self.repo / "lib/checked_process.py"))
+        with (
+            patch.object(Path, "home", return_value=self.home),
+            patch.dict(
+                api["scanner_path"].__globals__,
+                BINARY_SHA256=sha256(b"fixture").hexdigest(),
+            ),
+            patch("subprocess.run") as backend,
+        ):
+            binary = api["scanner_path"]()
+            replacement = self.home / "replacement"
+            replacement.write_bytes(b"changed")
+            replacement.replace(binary)
+            for pii in (False, True):
+                with pytest.raises(ValueError, match=r"^$"):
+                    api["scan"](api["scanner_command"](binary, pii=pii))
+            backend.assert_not_called()
+
+    def test_no_fallback_or_download(self) -> None:
+        """Verify no fallback or download."""
+        self.link.unlink()
+        self.check("staged", 2)
+        assert_that(bool(self.link.exists()), equal_to(obj=False))
+        self.link.write_text("not the pinned binary")
+        self.check("current", 2)
+        self.check("invalid", 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
