@@ -72,6 +72,7 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: |
           python3 -IB bin/check-tool-versions
+          python3 -IB tests/mise/test_mise_cli.py
           python3 -IB tests/mise/mise-tools.py --repo --alint-version "$ALINT_VERSION"
 
       - name: Verify vendored sources and licenses

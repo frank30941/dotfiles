@@ -12,7 +12,8 @@ check_tools() {
   [[ $(whence -p git) == /opt/homebrew/bin/git ]]
   [[ $(whence -p python3) == /opt/homebrew/bin/python3 ]]
   [[ $(whence -p corepack) == $HOME/.local/share/mise/shims/corepack ]]
-  for cli in node npm npx markdownlint-cli2 redocly openapi openwiki asyncapi pi defuddle mssql adr gitnexus gws yarn yarnpkg; do
+  local cli
+  for cli in "$HOME"/.dotfiles/bin/mise-cli/*(:t); do
     [[ $(whence -p "$cli") == $HOME/.dotfiles/bin/mise-cli/$cli ]]
   done
   [[ $(whence -p go) == $HOME/.local/share/mise/shims/go ]]

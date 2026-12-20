@@ -25,10 +25,11 @@ print 'settings.shims.exclude = ["other"]' > config/mise/config.toml
 print '# 初始化指南' > docs/agent-bootstrap.md
 valid_link='[指南](docs/agent-bootstrap.md#初始化指南)'
 print -r -- "$valid_link" > README.md
-for cli in bin/dotfiles bin/pre-push bin/mise-only-exec bin/mise-cli/sample; do
+for cli in bin/dotfiles bin/pre-push bin/mise-only-exec bin/mise-cli-exec; do
   print -r -- '#!/bin/sh' > "$cli"
   chmod +x "$cli"
 done
+ln -s ../mise-cli-exec bin/mise-cli/sample
 ln -s ../mise-only-exec bin/mise-only/uv
 
 adapter=integrations/openviking-mcp-readonly
@@ -119,7 +120,7 @@ check_policy actions-pinned
 mv .github/workflows/sample.yml "$fixture/"
 for entry rule in \
   bin/lint cli-lint-file bin/dotfiles cli-dotfiles-file bin/pre-push cli-pre-push-file \
-  bin/mise-only-exec cli-mise-only-exec-file bin/mise-cli/sample cli-wrappers \
+  bin/mise-only-exec cli-mise-only-exec-file bin/mise-cli-exec cli-mise-cli-exec-file \
   AGENTS.md project-agents agent-config/AGENTS.md shared-agents \
   README.md repo-readme LICENSE repo-license docs/README.md docs-index \
   docs/agent-bootstrap.md agent-bootstrap \
@@ -135,12 +136,12 @@ check_policy docs-links
 print -r -- '[指南](docs/agent-bootstrap.md#失效)' > README.md
 check_policy docs-fragments
 print -r -- "$valid_link" > README.md
-chmod -x bin/mise-cli/sample
+chmod -x bin/mise-cli-exec
 check_policy cli-executable
-chmod +x bin/mise-cli/sample
-print 'exit 0' > bin/mise-cli/sample
+chmod +x bin/mise-cli-exec
+print 'exit 0' > bin/mise-cli-exec
 check_policy cli-shebang
-print -r -- '#!/bin/sh' > bin/mise-cli/sample
+print -r -- '#!/bin/sh' > bin/mise-cli-exec
 check_policy
 
 for entry rule in AGENTS.md project-agent-sections agent-config/AGENTS.md shared-agent-sections; do

@@ -37,6 +37,12 @@ class RoutingTests(unittest.TestCase):
 
     def test_forwarding_and_failure_without_legacy_fallback(self) -> None:
         """Verify forwarding and failure without legacy fallback."""
+        wrappers = ROOT / "bin/mise-cli"
+        if sorted(entry.name for entry in wrappers.iterdir()) != sorted(NAMES):
+            self.fail("Unexpected mise wrapper inventory")
+        for name in NAMES:
+            if (wrappers / name).readlink() != Path("../mise-cli-exec"):
+                self.fail(f"Unexpected wrapper target for {name}")
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
             for custom in (False, True):
@@ -115,8 +121,8 @@ class RoutingTests(unittest.TestCase):
             script = f"""
 PATH='{caller}:/usr/bin:/bin:{system}'
 check() {{
-    for name in node npx markdownlint-cli2 openapi openwiki asyncapi \
-            pi defuddle mssql adr gitnexus gws yarn yarnpkg; do
+    for name in '{selected}'/*(:t); do
+        [[ $name == npm || $name == redocly ]] && continue
         [[ $(builtin whence -p $name) == '{selected}/'$name ]] || return 1
     done
     (( ! ${{path[(Ie){old}]}} )) || return 1

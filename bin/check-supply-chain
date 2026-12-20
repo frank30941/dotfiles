@@ -6,7 +6,6 @@ import os
 import runpy
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 process_api = runpy.run_path(
@@ -15,9 +14,11 @@ process_api = runpy.run_path(
 run_process = process_api["run_process"]
 check_output = process_api["check_output"]
 
-check_version = runpy.run_path(
+versions = runpy.run_path(
     str(Path(__file__).resolve().parents[1] / "lib/tool_versions.py"),
-)["check_version"]
+)
+check_version = versions["check_version"]
+parse_tools = versions["parse_tools"]
 
 
 def git(*args: str | Path) -> bytes:
@@ -37,11 +38,11 @@ def read_tools(files: dict) -> dict:
         if mode not in ("100644", "100755"):
             msg = f"{path}: tool config must be a regular file"
             raise ValueError(msg)
-        config = tomllib.loads(git("cat-file", "blob", oid).decode())
-        declarations = config.get("tools", {})
-        if not isinstance(declarations, dict):
-            msg = f"{path}: [tools] must be a table"
-            raise TypeError(msg)
+        try:
+            declarations = parse_tools(git("cat-file", "blob", oid).decode())
+        except TypeError as error:
+            msg = f"{path}: {error}"
+            raise TypeError(msg) from error
         for name, value in declarations.items():
             for entry in value if isinstance(value, list) and value else [value]:
                 tools.setdefault(name, []).append((path, entry))

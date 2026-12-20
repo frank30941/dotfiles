@@ -93,13 +93,13 @@ rules:
     kind: file_exists
     paths: bin/mise-only-exec
     level: error
-  - id: cli-wrappers
+  - id: cli-mise-cli-exec-file
     kind: file_exists
-    paths: "bin/mise-cli/*"
+    paths: bin/mise-cli-exec
     level: error
   - id: cli-executable
     kind: executable_bit
-    paths: &commands [bin/lint, bin/dotfiles, bin/pre-push, bin/mise-only-exec, "bin/mise-cli/*"]
+    paths: &commands [bin/lint, bin/dotfiles, bin/pre-push, bin/mise-only-exec, bin/mise-cli-exec]
     require: true
     level: error
   - id: cli-shebang

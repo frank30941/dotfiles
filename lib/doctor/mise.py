@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from lib.doctor.packages import PackageChecks
-from lib.doctor.paths import TOOL_SPECS, check_path_health, executable
+from lib.doctor.paths import TOOL_SPECS, ToolSpec, check_path_health, executable
 
 
 class ToolChecks:
@@ -110,17 +110,15 @@ class ToolChecks:
 
     def inspect(self, tools: dict, emit: Callable) -> None:
         """Check configured tools against the inherited PATH and local metadata."""
-        migrated = {"adr", "gitnexus", "gws", "yarn", "yarnpkg"}
         check_path_health(self.env, self.installs, self.report, tools, emit)
         for name, spec in TOOL_SPECS.items():
-            self._tool(name, spec, tools, migrated)
+            self._tool(name, spec, tools)
         inventory = self.root / "config/mise/retained-cli.toml"
         if inventory.exists() or inventory.is_symlink():
             self._inspect_corepack(inventory)
 
-    def _tool(self, name: str, spec: tuple, tools: dict, migrated: set) -> None:
-        key, install_name, package = spec
-        declaration = tools.get(key)
+    def _tool(self, name: str, spec: ToolSpec, tools: dict) -> None:
+        declaration = tools.get(spec.key)
         version = (
             declaration.get("version") if isinstance(declaration, dict) else declaration
         )
@@ -132,7 +130,7 @@ class ToolChecks:
             self.check_version(version)
         except ValueError:
             return
-        install = self.installs / install_name / version
+        install = self.installs / spec.storage / version
         shim = self.data / "shims" / name
         self._check_shim(name, shim)
         if name in ("uv", "pnpm"):
@@ -151,16 +149,16 @@ class ToolChecks:
                     name,
                     "PATH selects expected entry: repo/bin/mise-only/" + name,
                 )
-        if install_name == "pnpm":
-            entries = self.packages.check_entries(name, install, version, package)
+        if spec.storage == "pnpm":
+            entries = self.packages.check_entries(name, install, version, spec.package)
             if name == "pnpx":
                 self._check_path(name, shim, "mise/shims/pnpx", entries)
             return
-        self._installation(name, key, install, shim)
-        if name in migrated:
-            self.packages.check_entries(name, install, version, package)
-        elif package:
-            self.packages.metadata(name, install, version, package)
+        self._installation(name, spec.key, install, shim)
+        if spec.check_entries:
+            self.packages.check_entries(name, install, version, spec.package)
+        elif spec.package:
+            self.packages.metadata(name, install, version, spec.package)
 
     def _installation(self, name: str, key: str, install: Path, shim: Path) -> None:
         if name not in ("npm", "npx"):
@@ -206,15 +204,9 @@ class ToolChecks:
         self.check_version(value)
 
 
-def _read_declarations(file: Path) -> dict:
-    entries = tomllib.loads(file.read_text()).get("tools", {})
-    if not isinstance(entries, dict):
-        raise TypeError
-    return entries
-
-
 def declarations(
     root: Path,
+    parse_tools: Callable,
     check_version: Callable,
     report: Callable,
     counts: dict,
@@ -233,7 +225,7 @@ def declarations(
             )
             continue
         try:
-            entries = _read_declarations(file)
+            entries = parse_tools(file.read_text())
             for name, value in entries.items():
                 try:
                     check_version(value)

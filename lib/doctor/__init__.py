@@ -43,10 +43,15 @@ def diagnose(
         emit(f"{level} {name}: {detail}")
 
     try:
-        check_version = runpy.run_path(str(root / "lib/tool_versions.py"))[
-            "check_version"
-        ]
-        tools = mise.declarations(root, check_version, report, counts)
+        versions = runpy.run_path(str(root / "lib/tool_versions.py"))
+        check_version = versions["check_version"]
+        tools = mise.declarations(
+            root,
+            versions["parse_tools"],
+            check_version,
+            report,
+            counts,
+        )
         payload, primary_user = darwin.check_darwin_source(root, report)
         darwin.check_darwin_live(home, payload, primary_user, report)
         check_home_loaders(root, home, env, report)

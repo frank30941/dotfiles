@@ -3,22 +3,13 @@
 
 import runpy
 import sys
-import tomllib
 from pathlib import Path
 
-check_version = runpy.run_path(
+versions = runpy.run_path(
     str(Path(__file__).resolve().parents[1] / "lib/tool_versions.py"),
-)["check_version"]
-
-
-def _load_tools(path: Path) -> dict:
-    with path.open("rb") as file:
-        config = tomllib.load(file)
-    tools = config.get("tools", {})
-    if not isinstance(tools, dict):
-        msg = "[tools] must be a table"
-        raise TypeError(msg)
-    return tools
+)
+check_version = versions["check_version"]
+parse_tools = versions["parse_tools"]
 
 
 def main() -> int:
@@ -35,7 +26,7 @@ def main() -> int:
     failed = False
     for path in paths:
         try:
-            tools = _load_tools(path)
+            tools = parse_tools(path.read_bytes().decode())
         except (OSError, ValueError, TypeError) as error:
             sys.stderr.write(f"FAIL: {path}: {error}" + "\n")
             failed = True

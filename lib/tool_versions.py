@@ -2,6 +2,16 @@
 """Validate pinned versions in mise declarations."""
 
 import re
+import tomllib
+
+
+def parse_tools(content: str) -> dict:
+    """Read mise declarations from either a file or a staged blob."""
+    tools = tomllib.loads(content).get("tools", {})
+    if not isinstance(tools, dict):
+        msg = "[tools] must be a table"
+        raise TypeError(msg)
+    return tools
 
 
 def check_version(value: object) -> None:

@@ -5,42 +5,60 @@ import os
 import stat
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import NamedTuple
 
 from lib.shell_loaders import LOADERS, loader_state, uses_home
 
 MIN_INSTALL_PARTS = 2
+
+
+class ToolSpec(NamedTuple):
+    """Map a command to its mise installation and package checks."""
+
+    key: str
+    storage: str
+    package: str | None
+    check_entries: bool = False
+
+
 TOOL_SPECS = {
-    "adr": ("npm:adr", "npm-adr", "adr"),
-    "gitnexus": ("npm:gitnexus", "npm-gitnexus", "gitnexus"),
-    "gws": (
+    "adr": ToolSpec("npm:adr", "npm-adr", "adr", check_entries=True),
+    "gitnexus": ToolSpec(
+        "npm:gitnexus",
+        "npm-gitnexus",
+        "gitnexus",
+        check_entries=True,
+    ),
+    "gws": ToolSpec(
         "npm:@googleworkspace/cli",
         "npm-googleworkspace-cli",
         "@googleworkspace/cli",
+        check_entries=True,
     ),
-    "yarn": ("npm:corepack", "npm-corepack", "corepack"),
-    "yarnpkg": ("npm:corepack", "npm-corepack", "corepack"),
-    "pi": (
+    "yarn": ToolSpec("npm:corepack", "npm-corepack", "corepack", check_entries=True),
+    "yarnpkg": ToolSpec("npm:corepack", "npm-corepack", "corepack", check_entries=True),
+    "pi": ToolSpec(
         "npm:@earendil-works/pi-coding-agent",
         "npm-earendil-works-pi-coding-agent",
         "@earendil-works/pi-coding-agent",
     ),
-    "defuddle": ("npm:defuddle", "npm-defuddle", "defuddle"),
-    "mssql": ("npm:sql-cli", "npm-sql-cli", "sql-cli"),
-    "asyncapi": ("npm:@asyncapi/cli", "npm-asyncapi-cli", "@asyncapi/cli"),
-    "node": ("node", "node", None),
-    "npm": ("node", "node", None),
-    "npx": ("node", "node", None),
-    "markdownlint-cli2": (
+    "defuddle": ToolSpec("npm:defuddle", "npm-defuddle", "defuddle"),
+    "mssql": ToolSpec("npm:sql-cli", "npm-sql-cli", "sql-cli"),
+    "asyncapi": ToolSpec("npm:@asyncapi/cli", "npm-asyncapi-cli", "@asyncapi/cli"),
+    "node": ToolSpec("node", "node", None),
+    "npm": ToolSpec("node", "node", None),
+    "npx": ToolSpec("node", "node", None),
+    "markdownlint-cli2": ToolSpec(
         "npm:markdownlint-cli2",
         "npm-markdownlint-cli2",
         "markdownlint-cli2",
     ),
-    "redocly": ("npm:@redocly/cli", "npm-redocly-cli", "@redocly/cli"),
-    "openapi": ("npm:@redocly/cli", "npm-redocly-cli", "@redocly/cli"),
-    "openwiki": ("npm:openwiki", "npm-openwiki", "openwiki"),
-    "uv": ("uv", "uv", None),
-    "pnpm": ("pnpm", "pnpm", "pnpm"),
-    "pnpx": ("pnpm", "pnpm", "pnpm"),
+    "redocly": ToolSpec("npm:@redocly/cli", "npm-redocly-cli", "@redocly/cli"),
+    "openapi": ToolSpec("npm:@redocly/cli", "npm-redocly-cli", "@redocly/cli"),
+    "openwiki": ToolSpec("npm:openwiki", "npm-openwiki", "openwiki"),
+    "uv": ToolSpec("uv", "uv", None),
+    "pnpm": ToolSpec("pnpm", "pnpm", "pnpm"),
+    "pnpx": ToolSpec("pnpm", "pnpm", "pnpm"),
 }
 
 
@@ -215,7 +233,7 @@ def check_path_health(
     emit: Callable,
 ) -> None:
     """Report conflicting tool providers in the inherited search path."""
-    keys = {storage: key for key, storage, _ in TOOL_SPECS.values()}
+    keys = {spec.storage: spec.key for spec in TOOL_SPECS.values()}
     directories = _path_entries(env, report)
     seen, commands = {}, {}
     duplicates = missing = mise_dirs = 0
