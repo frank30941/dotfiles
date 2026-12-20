@@ -1,7 +1,6 @@
 [[ -o interactive ]] || return 0
 
 # 呼叫者須先完成 fpath 設定；保留正常 compinit 的安全檢查。
-typeset -gU fpath
 if (( ! $+functions[compdef] )); then
   autoload -Uz compinit
   compinit || return $?

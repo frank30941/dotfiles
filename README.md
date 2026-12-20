@@ -43,7 +43,9 @@
 
 `bin/mise-only/` 排在最前，只提供 `uv` 和 `pnpm`。兩者由 mise 依工作目錄選版，找不到專用安裝時直接失敗。不要改用 Corepack、Codex fallback 或新增 Homebrew／Nix 頂層安裝。
 
-其他命令保留虛擬環境與呼叫端前綴。`node`、`npm`、`npx` 經 [mise 轉接入口](docs/tools/mise-tools.md#指定-cli-的-mise-入口)選版。排查順序時先看 [startup-path.zsh](shell/startup-path.zsh) 和 [node-path.zsh](shell/node-path.zsh)，再看 [managed-path.zsh](shell/managed-path.zsh) 如何處理固定版本目錄及 oMLX。只有在 `pnpx` 仍由 mise shim 接手時，才略過 pnpm 版本目錄。
+其他命令保留虛擬環境與呼叫端前綴。`node`、`npm`、`npx` 經 [mise 轉接入口](docs/tools/mise-tools.md#指定-cli-的-mise-入口)選版。排查順序時先看 [startup-path.zsh](shell/startup-path.zsh) 和 [refresh-path.zsh](shell/refresh-path.zsh)，再看 [managed-path.zsh](shell/managed-path.zsh) 如何處理固定版本目錄及 oMLX。只有在 `pnpx` 仍由 mise shim 接手時，才略過 pnpm 版本目錄。
+
+Google Cloud SDK 由 Homebrew 提供。`gcloud`、`gsutil` 和 `bq` 直接使用 `/opt/homebrew/bin`。互動式 Zsh 在 `compinit` 後載入 [SDK 補全](shell/completion.zsh)，不另加 SDK 的 `bin` 目錄。
 
 ## 日常驗證
 
@@ -60,7 +62,7 @@
 | [跨 Repo 治理基準](docs/governance.md) | 修改共用規則後用 `zsh -f tests/governance/alint-baseline.zsh` 驗證各種組合 |
 | [GitHub Actions](docs/tools/alint.md#github-actions) | `actionlint -shellcheck= .github/workflows/governance.yml`，規則回歸測試用 `zsh -f tests/governance/alint-policy.zsh` |
 | Python 嚴格檢查 | `bin/lint --ruff` 檢查 `bin/`、`lib/`、`integrations/`、`tests/`、`experiments/`，也可在指令後指定檔案 |
-| Shell 與 PATH | `bin/lint --path-test`、`python3 -B tests/shell/test_late_shell_path.py`、`.venv/bin/python -IB -m pytest tests/shell/test_local_modules_pyenv.py` |
+| Shell 與 PATH | `bin/lint --path-test`、`python3 -B tests/shell/test_late_shell_path.py` |
 | mise 宣告 | `python3 -IB tests/mise/mise-tools.py --repo` 檢查目前 checkout，省略 `--repo` 另查本機設定 |
 | mise 選版與入口 | `.venv/bin/python -IB -m pytest tests/mise/test_mise_selection.py`、`.venv/bin/python -IB -m pytest tests/mise/test_mise_only.py`、`python3 -B tests/mise/test_mise_cli.py` |
 | [Agent 載入範圍與預算](docs/agent-governance.md#context-budget) | `python3 -IB tests/agents/context_budget.py`、`.venv/bin/python -IB -m pytest tests/agents/test_disclosure.py tests/integrations/test_pi_bridge.py`、`node integrations/openviking-mcp-readonly/synthetic-test.mjs` |

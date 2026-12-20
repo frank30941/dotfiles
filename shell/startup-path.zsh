@@ -16,9 +16,7 @@ typeset -gU path PATH
   managed=(
     "$HOME/.local/bin"
     "$HOME/.dotfiles/bin/mise-cli"
-    "$HOME/.antigravity/antigravity/bin"
     "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims"
-    "$HOME/google-cloud-sdk/bin"
     /opt/homebrew/bin /opt/homebrew/sbin
     "$HOME/.nix-profile/bin" /nix/var/nix/profiles/default/bin
   )

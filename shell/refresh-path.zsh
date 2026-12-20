@@ -1,4 +1,4 @@
-# Compatibility entry for the late shell load and mise PATH refreshes.
+# Restore tool priority after mise updates PATH.
 () {
   typeset -gU path PATH
   local entry

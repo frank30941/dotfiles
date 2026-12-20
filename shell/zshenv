@@ -1,6 +1,5 @@
 # Safe, shared environment; private settings remain in the external zshrc.
-export PATH="$PATH:$HOME/.local/bin"
-[[ ! -d "$HOME/.cargo/bin" ]] || export PATH="$PATH:$HOME/.cargo/bin"
-[[ -r "$HOME/.dotfiles/shell/env-common.zsh" ]] && source "$HOME/.dotfiles/shell/env-common.zsh"
+export EDITOR=vim
+export KUBE_EDITOR=vim
 [[ -r "$HOME/.dotfiles/shell/startup-path.zsh" ]] && source "$HOME/.dotfiles/shell/startup-path.zsh"
 [[ -r "$HOME/.dotfiles/shell/context.zsh" ]] && source "$HOME/.dotfiles/shell/context.zsh"

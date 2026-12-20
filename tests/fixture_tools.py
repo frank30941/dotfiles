@@ -105,9 +105,9 @@ def _substitution(node: ast.FormattedValue) -> str:
         return r"(?:compdef\(\) \{ :; \}|unfunction compdef 2>/dev/null)"
     if field == "name":
         return "(?:uv|pnpm)"
-    if field == "int(present)":
+    if field in {"int(present)", "int(not existing)"}:
         return "[01]"
-    if field == "prefix" or "expected" in field:
+    if field == "prefix":
         return r"[a-zA-Z0-9@./_ :+-]*"
     tmp = Path(tempfile.gettempdir())
     roots = rf"(?:{re.escape(str(tmp))}|{re.escape(str(tmp.resolve()))})"
@@ -117,7 +117,7 @@ def _substitution(node: ast.FormattedValue) -> str:
 
 def _module_pattern(roots: str) -> str:
     startup = re.escape(str(ROOT / "shell/startup-path.zsh"))
-    copied = roots + r"/dotfiles-(?:late-shell|local-modules)-[a-z0-9_]+/[a-z-]+\.zsh"
+    copied = roots + r"/dotfiles-late-shell-[a-z0-9_]+/[a-z-]+\.zsh"
     return f"(?:{copied}|{startup})"
 
 
@@ -175,7 +175,6 @@ def _zsh(args: list[str]) -> bool:
                 for name in (
                     "shell/test_late_shell_path",
                     "mise/test_mise_cli",
-                    "shell/test_local_modules_pyenv",
                 )
                 for t in _templates(name)
             )

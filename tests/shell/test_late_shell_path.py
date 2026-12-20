@@ -56,7 +56,7 @@ class LateShellTests(unittest.TestCase):
         for file in (shim, app / "omlx", brew / "omlx"):
             file.parent.mkdir(parents=True)
             file.touch(mode=0o700)
-        for module in ("startup-path", "node-path", "managed-path"):
+        for module in ("startup-path", "refresh-path", "managed-path"):
             self.module(f"shell/{module}.zsh", [("/opt/homebrew/bin", brew)])
         self.run_shell(f"""
 set -eu
@@ -69,8 +69,23 @@ source '{self.base}/startup-path.zsh'
 [[ $PATH != *"$old"* && $PATH != *".cargo/bin"* && $PATH != *".nix-profile/bin"* ]]
 before=$PATH
 path=("$HOME/.omlx/bin" "$old" "$HOME/.cargo/bin" "$HOME/.nix-profile/bin" $path)
-source '{self.base}/node-path.zsh'
+source '{self.base}/refresh-path.zsh'
 [[ $PATH == "$before" ]]
+""")
+
+    def test_shared_startup_environment(self) -> None:
+        """Start with a clean HOME and no inherited tool settings."""
+        root = self.base / ".dotfiles"
+        (root / "bin/mise-only").mkdir(parents=True)
+        (root / "shell").symlink_to(ROOT / "shell")
+        self.run_shell(f"""
+source '{ROOT}/shell/zshenv' || exit 1
+source '{ROOT}/shell/zprofile' || exit 1
+[[ $EDITOR == vim && $KUBE_EDITOR == vim ]] || exit 1
+(( ! $+NVM_DIR && ! $+VAGRANT_DEFAULT_PROVIDER )) || exit 1
+(( ! $+VAGRANT_WSL_ENABLE_WINDOWS_ACCESS )) || exit 1
+[[ $path[1] == "$HOME/.dotfiles/bin/mise-only" ]] || exit 1
+[[ :$PATH: != *":$HOME/.local/bin:"* ]]
 """)
 
     def test_dotnet_path_at_startup(self) -> None:
@@ -112,7 +127,7 @@ source '{ROOT}/shell/startup-path.zsh'
 [[ $PATH != *'{old}'* && $PATH == *'{project}:'* ]]
 before=$PATH
 path=('{new}' '{old}' $path)
-source '{ROOT}/shell/node-path.zsh'
+source '{ROOT}/shell/refresh-path.zsh'
 [[ $PATH == "$before" ]]
 [[ $(whence -p pnpm) == '{protected}/pnpm' && \
     $(whence -p pnpx) == '{data}/shims/pnpx' ]]
@@ -170,8 +185,9 @@ source '{ROOT}/shell/startup-path.zsh'
         local = self.base / ".local/bin"
         selected = self.base / ".dotfiles/bin/mise-cli"
         shims = self.base / ".local/share/mise/shims"
-        ag = self.base / ".antigravity/antigravity/bin"
-        for directory in (node, local, shims, ag, selected):
+        legacy = self.base / ".antigravity/antigravity/bin"
+        sdk = self.base / "google-cloud-sdk/bin"
+        for directory in (node, local, shims, legacy, sdk, selected):
             directory.mkdir(parents=True)
         module = ROOT / "shell/startup-path.zsh"
         self.run_shell(f"""
@@ -180,9 +196,10 @@ source '{module}'
 [[ $path[1] == /caller && \
     $path[2] == '{local}' && \
     $path[3] == '{selected}' && \
-    $path[4] == '{ag}' && \
-    $path[5] == '{shims}' ]] || exit 1
-(( ! ${{path[(Ie){node}]}} )) || exit 1
+    $path[4] == '{shims}' ]] || exit 1
+for obsolete in '{node}' '{legacy}' '{sdk}'; do
+    (( ! ${{path[(Ie)$obsolete]}} )) || exit 1
+done
 before=$PATH
 source '{module}'
 [[ $PATH == $before ]] || exit 1
@@ -194,22 +211,20 @@ source '{module}'
 
     def test_late_entry_missing_dirs_and_idempotence(self) -> None:
         """Verify late entry missing dirs and idempotence."""
-        ag = self.base / ".antigravity/antigravity/bin"
         local = self.base / ".local/bin"
         selected = self.base / ".dotfiles/bin/mise-cli"
         for present in (False, True):
             with self.subTest(present=present):
                 if present:
-                    for directory in (ag, local, selected):
+                    for directory in (local, selected):
                         directory.mkdir(parents=True)
-                prefix = f"{local}:{selected}:{ag}:" if present else ""
+                prefix = f"{local}:{selected}:" if present else ""
                 self.run_shell(f"""
 set -eu
 PATH=/usr/bin:/bin
-source '{ROOT}/shell/antigravity-path.zsh' || :
-source '{ROOT}/shell/node-path.zsh'
+source '{ROOT}/shell/refresh-path.zsh'
 [[ $PATH == '{prefix}/usr/bin:/bin' ]]
-source '{ROOT}/shell/node-path.zsh'
+source '{ROOT}/shell/refresh-path.zsh'
 [[ $PATH == '{prefix}/usr/bin:/bin' ]]
 """)
 
@@ -217,8 +232,7 @@ source '{ROOT}/shell/node-path.zsh'
         """Verify prompt and directory hooks preserve order after mise refresh."""
         local = self.base / ".local/bin"
         selected = self.base / ".dotfiles/bin/mise-cli"
-        ag = self.base / ".antigravity/antigravity/bin"
-        for directory in (local, selected, ag):
+        for directory in (local, selected):
             directory.mkdir(parents=True)
         self.run_shell(f"""
 whence() {{ print /opt/homebrew/bin/mise; }}
@@ -235,14 +249,6 @@ add-zsh-hook() {{
 PATH=/caller:/usr/bin:/bin
 builtin source '{ROOT}/shell/startup-path.zsh'
 builtin source '{ROOT}/shell/mise-interactive.zsh'
-path=(/pyenv $path)
-builtin source '{ROOT}/shell/antigravity-path.zsh'
-builtin source '{ROOT}/shell/node-path.zsh'
-[[ $path[1] == /caller && \
-    $path[2] == '{local}' && \
-    $path[3] == '{selected}' && \
-    $path[4] == '{ag}' && \
-    $path[5] == /pyenv ]] || exit 1
 for hook in $precmd_functions; do "$hook"; done
 [[ $path[1] == /caller && \
     $path[2] == '{local}' && \
@@ -258,85 +264,37 @@ for hook in $chpwd_functions; do "$hook"; done
     $path[5] == /project/tool/bin ]] || exit 1
 """)
 
-    def test_completion_order_and_existing_compdef(self) -> None:
-        """Verify completion order and existing compdef."""
-        sdk_path = self.base / "sdk-path"
-        sdk_completion = self.base / "sdk-completion"
-        mage = self.base / ".config/mage/completion.zsh"
-        mage.parent.mkdir(parents=True)
-        asyncapi = self.base / "asyncapi"
-        for file in (sdk_path, sdk_completion, mage, asyncapi):
-            file.write_text("exit 99\n")
-        gcloud_module = self.module(
-            "shell/gcloud-path-init.zsh",
-            [("$HOME/google-cloud-sdk/path.zsh.inc", sdk_path)],
-        )
+    def test_sdk_completion_after_compinit(self) -> None:
+        """Register Homebrew SDK completion once, only when available."""
+        sdk = self.base / "sdk-completion"
         sdk_script = "/opt/homebrew/share/google-cloud-sdk/completion.zsh.inc"
-        completion = self.module(
-            "shell/completion.zsh",
-            [(sdk_script, sdk_completion)],
-        )
-        mage_module = self.module("shell/mage-completion.zsh")
-        async_module = self.module(
-            "shell/asyncapi-completion.zsh",
-            [("$HOME/Library/Caches/@asyncapi/cli/autocomplete/zsh_setup", asyncapi)],
-        )
-        for existing in (False, True):
-            with self.subTest(existing_compdef=existing):
-                setup = (
-                    "compdef() { :; }" if existing else "unfunction compdef 2>/dev/null"
-                )
-                expected = (
-                    "sdk-path "
-                    + ("" if existing else "autoload compinit ")
-                    + "sdk-completion mage asyncapi"
-                )
-                self.run_shell(f"""
-typeset -a events=()
-{setup}
-autoload() {{ [[ "$*" == '-Uz compinit' ]] || return 1; events+=(autoload); }}
-compinit() {{
-    [[ ${{#fpath}} == 1 ]] || return 1
-    events+=(compinit)
-    compdef() {{ :; }}
-}}
-gcloud() {{ return 99; }}
-source() {{
-    case $1 in
-        '{sdk_path}') events+=(sdk-path);;
-        '{sdk_completion}') (( $+functions[compdef] )) || return 1;
-            events+=(sdk-completion);;
-        '{mage}') (( $+functions[compdef] )) || return 1; events+=(mage);;
-        '{asyncapi}') (( $+functions[compdef] )) || return 1; events+=(asyncapi);;
-        *) return 99;;
-    esac
-}}
-fpath=(/synthetic/completion /synthetic/completion)
-typeset -U fpath
-builtin source '{gcloud_module}'
-builtin source '{completion}' || exit 1
-builtin source '{completion}' || exit 1
-builtin source '{mage_module}' || exit 1
-builtin source '{async_module}' || exit 1
-[[ "${{(j: :)events}}" == '{expected}' ]] || exit 1
-""")
-
-    def test_asyncapi_completion_missing_and_present_without_execution(self) -> None:
-        """Verify asyncapi completion missing and present without execution."""
-        cache = self.base / "completion-cache"
-        module = self.module(
-            "shell/asyncapi-completion.zsh",
-            [("$HOME/Library/Caches/@asyncapi/cli/autocomplete/zsh_setup", cache)],
-        )
+        module = self.module("shell/completion.zsh", [(sdk_script, sdk)])
         for present in (False, True):
             if present:
-                cache.write_text("exit 99\n")
-            self.run_shell(f"""
-events=()
-source() {{ [[ $1 == '{cache}' ]] || return 1; events+=(cache); }}
-builtin source '{module}'
-[[ ${{#events}} == {int(present)} ]] || exit 1
-[[ $ASYNCAPI_AC_ZSH_SETUP_PATH == '{cache}' ]] || exit 1
+                sdk.write_text("exit 99\n")
+            for existing in (False, True):
+                with self.subTest(present=present, existing_compdef=existing):
+                    setup = (
+                        "compdef() { :; }"
+                        if existing
+                        else "unfunction compdef 2>/dev/null"
+                    )
+                    self.run_shell(f"""
+{setup}
+integer loaded=0 initialized=0
+autoload() {{ [[ "$*" == '-Uz compinit' ]]; }}
+compinit() {{
+    (( ++initialized ))
+    compdef() {{ :; }}
+}}
+gcloud() {{ exit 98; }}
+source() {{
+    [[ $1 == '{sdk}' ]] && (( $+functions[compdef] )) || exit 1
+    (( ++loaded ))
+}}
+builtin source '{module}' || exit 1
+builtin source '{module}' || exit 1
+(( initialized == {int(not existing)} && loaded == {int(present)} ))
 """)
 
 

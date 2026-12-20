@@ -13,7 +13,7 @@ fi
 
 # Keep local and selective mise entries ahead of the refreshed tool paths.
 _dotfiles_mise_path() {
-  source "${${(%):-%x}:A:h}/node-path.zsh"
+  source "${${(%):-%x}:A:h}/refresh-path.zsh"
 }
 add-zsh-hook precmd _dotfiles_mise_path
 add-zsh-hook chpwd _dotfiles_mise_path

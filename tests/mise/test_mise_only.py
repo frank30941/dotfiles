@@ -63,7 +63,7 @@ set -eu
 source ~/.dotfiles/shell/startup-path.zsh
 VIRTUAL_ENV=$HOME/project
 path=("$VIRTUAL_ENV/bin" "$HOME/caller" $path)
-source ~/.dotfiles/shell/node-path.zsh
+source ~/.dotfiles/shell/refresh-path.zsh
 [[ $path[1] == "$HOME/.dotfiles/bin/mise-only" && $path[2] == "$VIRTUAL_ENV/bin" ]]
 command {name} 'a b' ''
 """

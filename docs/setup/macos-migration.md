@@ -87,7 +87,7 @@ GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o IdentityAgent=none -o AddKeysToAge
 | 位置 | 現況與新機需確認事項 |
 | --- | --- |
 | `shell/zshenv`、`shell/zprofile` | 來源固定為 `$HOME/.dotfiles`；改 clone 位置需同步調整載入路徑 |
-| `shell/startup-path.zsh` | Homebrew `/opt/homebrew`、Node 24.24.0、mise／SDK 路徑；不存在的目錄會略過，不會安裝工具 |
+| `shell/startup-path.zsh` | Homebrew `/opt/homebrew`、Node 24.24.0、mise 入口與 shims；不存在的目錄會略過，不會安裝工具 |
 | `nix/hosts/darwin.nix` | 共用本機帳號及家目錄。核對 oMLX 的 App 與模型位置，無須修改帳號字串 |
 | `bin/dotfiles`、`nix/flake.nix` | 以目標使用者執行，透過暫存 flake 選取 `darwinConfigurations.local`。平台仍為 `aarch64-darwin`，Nix 入口為 `/nix/var/nix/profiles/default/bin/nix` |
 | `shell/aliases.zsh` | `cbp`、`cpr`、`laphone` 使用[本機工具設定](#本機工具設定)或個別環境變數 |
@@ -115,7 +115,7 @@ GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o IdentityAgent=none -o AddKeysToAge
    printf '%s\n' "$migration_backup"
    ```
 
-2. 審閱原 `.zshenv`、`.zprofile` 及 repo 的 `shell/`。若含私人初始化、秘密或其他管理工具生成的連結，先另行合併；不要直接用下一步蓋掉。範例假設已確認可由兩個一般載入檔取代，且已備份。repo 的 exports 也保留原有 Vagrant／NVM 預設，不適用時先在本機分支調整。
+2. 審閱原 `.zshenv`、`.zprofile` 及 repo 的 `shell/`。若含私人初始化、秘密或其他管理工具生成的連結，先另行合併；不要直接用下一步蓋掉。範例假設已確認可由兩個一般載入檔取代，且已備份。`shell/zshenv` 設定 `EDITOR`、`KUBE_EDITOR` 並載入共用 PATH。
 
 3. 先做不執行設定的語法檢查，再寫入兩個載入器；若原檔是符號連結，先停止，由原管理工具決定遷移方式，不能透過連結覆寫生成檔。
 

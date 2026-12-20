@@ -121,9 +121,9 @@ check() {{
     done
     (( ! ${{path[(Ie){old}]}} )) || return 1
     [[ $(redocly) == '{caller}/redocly' && $(npm) == '{local}/npm' ]] || return 1
-    [[ $(builtin whence -p pnpm) == '{ag}/pnpm' ]] || return 1
-    [[ $(builtin whence -p yq) == '{ag}/yq' ]] || return 1
-    # Compare Python against the existing shim order below Antigravity.
+    [[ $(builtin whence -p pnpm) == '{shims}/pnpm' ]] || return 1
+    [[ $(builtin whence -p yq) == '{shims}/yq' ]] || return 1
+    # A legacy CLI installation must not shadow mise shims.
     [[ $(builtin whence -p python3) == '{shims}/python3' ]] || return 1
 }}
 source '{ROOT}/shell/startup-path.zsh'
@@ -132,8 +132,7 @@ check || {{ print -u2 "startup node: $(builtin whence -p node)"; exit 1; }}
 before=$PATH
 source '{ROOT}/shell/startup-path.zsh'
 [[ $PATH == $before ]] || exit 1
-source '{ROOT}/shell/antigravity-path.zsh'
-source '{ROOT}/shell/node-path.zsh'
+source '{ROOT}/shell/refresh-path.zsh'
 check || exit 1
 whence() {{ print /opt/homebrew/bin/mise; }}
 functions[/opt/homebrew/bin/mise]='print -r -- "path=({new} \\$path)"'

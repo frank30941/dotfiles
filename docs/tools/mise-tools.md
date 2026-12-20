@@ -10,7 +10,7 @@
 
 `bin/mise-only/uv` 和 `bin/mise-only/pnpm` 共用 `bin/mise-only-exec`。啟動、後段載入與 mise 回呼都把這個目錄排在呼叫端和虛擬環境之前。入口以離線模式執行 `mise which`，停用這次查詢的自動安裝，並檢查解析連結後的路徑。只有 mise 資料目錄下各自的 `installs/uv/` 或 `installs/pnpm/` 可以通過。選版失敗或來源不符時回傳 127。pnpm 入口另停用依 `package.json` 自動切換版本，專案版本請用 mise override。
 
-開新 zsh 或在現有 zsh 執行 `source ~/.dotfiles/shell/node-path.zsh` 後，以 `whence -p uv pnpm` 確認兩者都指向 `~/.dotfiles/bin/mise-only/`。此設定只管透過該 PATH 查找的命令。直接指定路徑、另行改寫 PATH、同名 alias 或函式，以及未繼承設定的 GUI／MCP 程序仍可使用其他來源。`uvx` 和 `pnpx` 維持原有選版。
+開新 zsh 或在現有 zsh 執行 `source ~/.dotfiles/shell/refresh-path.zsh` 後，以 `whence -p uv pnpm` 確認兩者都指向 `~/.dotfiles/bin/mise-only/`。此設定只管透過該 PATH 查找的命令。直接指定路徑、另行改寫 PATH、同名 alias 或函式，以及未繼承設定的 GUI／MCP 程序仍可使用其他來源。`uvx` 和 `pnpx` 維持原有選版。
 
 `bin/mise-cli/` 提供 `node`、`npm`、`npx`、`markdownlint-cli2`、`redocly`、`openapi`、`openwiki`、`asyncapi`、`pi`、`defuddle`、`mssql`、`adr`、`gitnexus`、`gws`、`yarn` 與 `yarnpkg`，各自轉交既有 mise shim，保留參數、工作目錄、輸入及退出碼。shim 依目前目錄解析全域與專案版本，不在入口寫死版本；缺少 shim 或選版失敗時直接失敗，不退回舊 Node 套件。
 
@@ -30,13 +30,11 @@ OpenWiki 由 mise 的 npm backend 選版。核對 [上游變更](https://github.
 
 來源整併不接管 OpenWiki 的認證、知識庫、技能、排程或各應用程式整合。未來若實際執行新版並產生資料變更，程式降版不會回復資料，須另依當時的資料備份處理。
 
-## AsyncAPI 來源與補全
+## AsyncAPI 來源
 
 AsyncAPI CLI 以 `npm:@asyncapi/cli` 固定版本，`bin/mise-cli/asyncapi` 轉交既有 mise shim，保留專案選版。來源為 [asyncapi/cli](https://github.com/asyncapi/cli)，安裝產物依 [npm 版本 metadata](https://registry.npmjs.org/@asyncapi%2fcli/6.3.1) 的 SHA-512 integrity 核對。Node 要求為 `>=24.11.0`，沿用既有 Node，不安裝另一個 runtime。
 
 安裝使用隔離 HOME／npm 設定、暫存 shims，停用 mise hooks、env、npm 安裝腳本與 audit。套件的 `postinstall` 會執行補全產生命令並可能讀寫 shell 設定，因此不執行，也不手動執行其替代流程。同一主套件版本或 integrity 不代表間接依賴已完整鎖定。
-
-`shell/asyncapi-completion.zsh` 保留原本的 cache 路徑與可讀才載入的條件，不重建、清除或搬移 cache。受控測試使用替身驗證存在／缺少時的行為及補全順序，不載入真實補全腳本、不啟動 CLI、更新檢查、模板下載或生成服務；實際互動補全與生成能力未驗證。
 
 ## 其餘 CLI 與保留安裝的例外
 

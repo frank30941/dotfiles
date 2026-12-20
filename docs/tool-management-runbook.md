@@ -55,7 +55,7 @@ mise current
 zsh -fic 'source ~/.dotfiles/shell/mise-interactive.zsh; whence -p go node; starship module golang'
 ```
 
-互動式 mise 要求解析到 `/opt/homebrew/bin/mise`；被其他可執行檔遮蔽時會停止並提示。不要以移除檢查、清 cache、更新工具或直接載入整份 `.zshrc` 掩蓋原因。`shell/completion.zsh` 管理 `compinit` 與 Google Cloud 補全；SDK 路徑入口在它之前，Mage／AsyncAPI 在後，不應因抽檔而重新排序。
+互動式 mise 要求解析到 `/opt/homebrew/bin/mise`；被其他可執行檔遮蔽時會停止並提示。不要以移除檢查、清 cache、更新工具或直接載入整份 `.zshrc` 掩蓋原因。`shell/completion.zsh` 管理 `compinit` 與 Google Cloud 補全。先由 `shell/zshrc` 設定並檢查 `fpath`，再從 Homebrew 的 SDK 目錄載入補全一次。
 
 ## 終端外觀設定與回復
 
@@ -77,7 +77,7 @@ Shell 模組可逐檔比對 Git 差異。外部啟動檔與私人環境不受 Gi
 
 1. 確認目標與目前狀態，將目前檔案備份至 repo 外並限制權限。不要把私人內容貼進對話、診斷 log 或 Git。
 2. 從對應備份取出原區塊，在目前的 source 位置還原，保留其他修改。只有確認備份之後沒有其他修改，才可還原整份檔案。
-3. 若一併回復共用基礎 env，還需在 repo 的 `shell/zshenv` 還原 `env-common.zsh` 所取代的宣告；`.zshrc` 備份不包含這項變更。
+3. 若一併回復共用基礎 env，還需在 repo 的 `shell/zshenv` 核對 `EDITOR` 和 `KUBE_EDITOR` 的宣告；`.zshrc` 備份不包含這項變更。
 4. 做語法與相關受控驗證，再確認回復結果。需要時逐檔回復 Git 來源；不要先刪除仍被 HOME 啟動檔引用的模組，也不要載入完整私人 `.zshrc` 測試。
 5. 私人檔案與備份不自動刪除；保留或清除須另行確認。私人目錄維持 `700`、新分出的檔案與備份維持 `600`。
 
