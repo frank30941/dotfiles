@@ -71,7 +71,7 @@ def _isolated(script: str, args: list[str]) -> bool:
         case ["pii", *options]:
             home = _fixture(script, "pii fixture ", "checkout/bin/dotfiles")
             return home is not None and _pii(home, options)
-        case ["check" | "plan" | "link"]:
+        case ["check" | "plan" | "link" | "rollback"]:
             return (
                 _fixture(script, "tmp", "checkout/bin/dotfiles-agent-links") is not None
             )

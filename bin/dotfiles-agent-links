@@ -1,6 +1,7 @@
 # Copyright (c) 2026 frank30941
 """Link shared instructions and delegate skill deployment to Skills Manager."""
 
+import json
 import os
 import re
 import runpy
@@ -11,10 +12,11 @@ from pathlib import Path
 process_api = runpy.run_path(
     str(Path(__file__).resolve().parents[1] / "lib/checked_process.py"),
 )
-run_process = process_api["run_process"]
 check_output = process_api["check_output"]
 
 COMMAND_LENGTH = 2
+HEADER_LIMIT = 65536
+MODES = ("check", "plan", "link", "rollback")
 
 SOURCE = Path(__file__).resolve().parents[1] / "agent-config"
 PROFILE_OVERRIDES = ("CODEX_HOME", "PI_CODING_AGENT_DIR")
@@ -30,9 +32,74 @@ def check_directory(home: Path, directory: Path) -> None:
             raise ValueError(msg)
 
 
-def _skill_links(links: dict[Path, Path], codex: Path, pi: Path) -> list[str]:
+def skill_name(entry: Path) -> str:
+    """Inspect only the top-level name in a bounded SKILL.md header."""
+    with entry.open(encoding="utf-8-sig") as stream:
+        if stream.readline(256).strip() != "---":
+            return ""
+        name = ""
+        remaining = HEADER_LIMIT
+        while remaining > 0:
+            line = stream.readline(remaining)
+            if not line:
+                break
+            remaining -= len(line)
+            if line.rstrip() == "---":
+                return name
+            if line.startswith(("{", "<<:")):
+                break
+            match = re.fullmatch(
+                r"""["']?name["']?\s*:\s*["']?([\w.-]+)["']?\s*(?:#.*)?""",
+                line.strip(),
+            )
+            if match and not name:
+                name = match[1]
+            elif re.match(r"""["']?name["']?\s*:""", line.strip()):
+                break
+    msg = "review ambiguous skill metadata"
+    raise ValueError(msg)
+
+
+def check_conflicts(
+    directory: Path,
+    skills: list[str],
+    *,
+    nested: bool = False,
+) -> None:
+    """Do not print unrelated names, paths or skill contents."""
+    if not directory.exists() or not skills:
+        return
+    for path in directory.iterdir():
+        name = path.name.casefold()
+        if name in skills:
+            if (
+                not nested
+                and path.name == name
+                and path.is_symlink()
+                and path.resolve() == SOURCE / "skills" / name
+            ):
+                continue
+            msg = "existing skill entry needs review"
+            raise ValueError(msg)
+        entry = path / "SKILL.md"
+        if (
+            (path.is_symlink() and not entry.is_file())
+            or entry.is_symlink()
+            or (entry.is_file() and skill_name(entry).casefold() in skills)
+        ):
+            msg = "conflicting or broken skill entry needs review"
+            raise ValueError(msg)
+        if path.is_dir() and not entry.is_file() and not path.is_symlink():
+            check_conflicts(path, skills, nested=True)
+
+
+def _public_skills() -> list[str]:
     skills = []
-    for line in (SOURCE / "local-skills.txt").read_text().splitlines():
+    manifest = SOURCE / "local-skills.txt"
+    if manifest.resolve() != manifest or not manifest.is_file():
+        msg = "review public skill manifest"
+        raise ValueError(msg)
+    for line in manifest.read_text().splitlines():
         name = line.partition("#")[0].strip()
         if not name:
             continue
@@ -49,8 +116,9 @@ def _skill_links(links: dict[Path, Path], codex: Path, pi: Path) -> list[str]:
         ):
             msg = f"missing or linked repo skill source: {name}"
             raise ValueError(msg)
-        for profile in (codex, pi):
-            links[profile / "skills" / name] = source
+        if skill_name(entry) != name:
+            msg = "public skill name must match the manifest"
+            raise ValueError(msg)
     registry = SOURCE / "skills/.skills-manager"
     if (
         not (registry / "schema.json").is_file()
@@ -66,10 +134,14 @@ def get_links(home: Path) -> tuple[dict[Path, Path], list[str]]:
     """Map managed destinations to validated repository sources."""
     codex = home / ".codex"
     pi = home / ".pi/agent"
-    for directory in (codex / "skills", pi / "skills"):
+    roots = [codex / "skills", pi / "skills", home / ".agents/skills"]
+    for directory in roots:
         check_directory(home, directory)
+    if not codex.is_dir() or not pi.is_dir():
+        msg = "both default profiles must exist"
+        raise ValueError(msg)
     for profile, fallbacks in ((codex, set()), (pi, {"claude.md"})):
-        if profile.is_dir() and any(
+        if any(
             entry.name.lower() in fallbacks | {"agents.override.md"}
             or entry.name == "AGENTS.MD"
             for entry in profile.iterdir()
@@ -84,32 +156,191 @@ def get_links(home: Path) -> tuple[dict[Path, Path], list[str]]:
         msg = "shared rules must be a regular repo file"
         raise ValueError(msg)
     links = {profile / "AGENTS.md": rules for profile in (codex, pi)}
-    skills = _skill_links(links, codex, pi)
+    skills = _public_skills()
+    for directory in roots:
+        check_conflicts(directory, skills)
     return links, skills
 
 
-def deploy(home: Path, skills: list[str], *, preview: bool) -> None:
-    """Run Skills Manager for the selected local skills."""
+def manager(home: Path, *args: str) -> dict | list:
+    """Use only the external library and keep CLI diagnostics private."""
     cli = home / ".local/bin/skills-manager-cli"
-    version = check_output([cli, "--version"], text=True).strip()
-    if version not in {"skills-manager-cli 1.43.3", "skills-manager-cli 1.46.0"}:
+    output = check_output(
+        [cli, "--skills-root", SOURCE / "skills", *args],
+        text=True,
+        stderr=subprocess.PIPE,
+    )
+    return json.loads(output)
+
+
+def targets(home: Path, *, shared: bool) -> dict[str, Path]:
+    """Return fixed global destinations for this layout."""
+    if shared:
+        return {"public-shared": home / ".agents/skills"}
+    return {"codex": home / ".codex/skills", "pi": home / ".pi/agent/skills"}
+
+
+def validate_agents(
+    home: Path,
+    expected: dict[str, Path],
+    *,
+    register: bool = False,
+) -> bool:
+    """Reject redirected or disabled targets before planning any change."""
+    agents = {a["key"]: a for a in manager(home, "agents", "list", "--json")}
+    for key, path in expected.items():
+        if key == "public-shared" and key not in agents:
+            if not register:
+                return False
+            manager(home, "agents", "add-custom", key, "--path", str(path), "--json")
+            return validate_agents(home, expected)
+        agent = agents.get(key)
+        if (
+            not agent
+            or not agent["enabled"]
+            or not agent["installed"]
+            or agent["skills_dir"] != str(path)
+            or agent["is_custom"] != (key == "public-shared")
+        ):
+            msg = "missing or unexpected Skills Manager target; review registration"
+            raise ValueError(msg)
+    return True
+
+
+def change(
+    home: Path,
+    skills: list[str],
+    agents: dict[str, Path],
+    action: str,
+    *,
+    preview: bool,
+) -> int:
+    """Validate the exact scope of a Skills Manager operation."""
+    flags = [flag for key in agents for flag in ("--agent", key)]
+    args = ["skills", action, *skills, *flags, "--json"]
+    if preview:
+        args.append("--dry-run")
+    result = manager(home, *args)
+    if not (
+        result["ok"]
+        and result["action"] == action
+        and result["dry_run"] is preview
+        and sorted(result["agents"]) == sorted(agents)
+        and sorted(result["skills"]) == sorted(skills)
+        and result["pair_count"] == len(agents) * len(skills)
+        and type(result["changed_pairs"]) is int
+        and 0 <= result["changed_pairs"] <= result["pair_count"]
+    ):
+        msg = "unexpected Skills Manager scope"
+        raise ValueError(msg)
+    fields = ("action", "agents", "dry_run", "skills", "pair_count", "changed_pairs")
+    summary = {key: result[key] for key in fields}
+    sys.stdout.write(json.dumps(summary) + "\n")
+    return result["changed_pairs"]
+
+
+def present(agents: dict[str, Path], skills: list[str]) -> list[str]:
+    """Select complete sets of direct public links, never a partial pair."""
+    found = []
+    for name in skills:
+        paths = [root / name for root in agents.values()]
+        if not any(path.is_symlink() for path in paths):
+            continue
+        if not all(
+            path.is_symlink() and path.readlink() == SOURCE / "skills" / name
+            for path in paths
+        ):
+            msg = "partial or indirect public links need review"
+            raise ValueError(msg)
+        found.append(name)
+    return found
+
+
+def status(home: Path, skills: list[str], pending: list) -> int:
+    """Accept either complete layout without opening the manager database."""
+    shared = present(targets(home, shared=True), skills)
+    legacy = present(targets(home, shared=False), skills)
+    if pending or (shared and legacy) or shared + legacy != skills:
+        sys.stdout.write(
+            f"WARN: missing rules={len(pending)}, shared={len(shared)}, "
+            f"legacy={len(legacy)}, listed={len(skills)}\n",
+        )
+        return 1
+    layout = "legacy" if legacy else "shared"
+    sys.stdout.write(f"PASS: {layout} layout, {len(skills)} public skills\n")
+    return 0
+
+
+def preview_removal(home: Path, old: dict[str, Path], names: list[str]) -> None:
+    """Refuse to retire any links not owned by this external library."""
+    if not validate_agents(home, old) or change(
+        home,
+        names,
+        old,
+        "undeploy",
+        preview=True,
+    ) != len(old) * len(names):
+        msg = "retirement requires a complete managed deployment"
+        raise ValueError(msg)
+
+
+def migrate(home: Path, skills: list[str], mode: str) -> None:
+    """Plan both steps, install and verify the destination, then retire the source."""
+    shared = mode != "rollback"
+    new = targets(home, shared=shared)
+    old = targets(home, shared=not shared)
+    retiring = present(old, skills)
+    existing = present(new, skills)
+    if not shared and not retiring:
+        if existing != skills:
+            msg = "no shared deployment to roll back"
+            raise ValueError(msg)
+        return
+    cli = home / ".local/bin/skills-manager-cli"
+    if (
+        check_output([cli, "--version"], text=True, stderr=subprocess.PIPE).strip()
+        != "skills-manager-cli 1.46.0"
+    ):
         msg = "review Skills Manager version before deployment"
         raise ValueError(msg)
-    command = [
-        cli,
-        "--skills-root",
-        SOURCE / "skills",
-        "skills",
+    if retiring:
+        preview_removal(home, old, retiring)
+    if not validate_agents(home, new, register=mode == "link"):
+        if mode != "plan":
+            msg = "shared registration unavailable"
+            raise ValueError(msg)
+        sys.stdout.write(
+            "PLAN: register public-shared at ~/.agents/skills; "
+            f"CLI preview required before deploying {skills}\n",
+        )
+        return
+    change(home, skills, new, "deploy", preview=True)
+    if mode == "plan":
+        return
+    change(home, skills, new, "deploy", preview=False)
+    if present(new, skills) != skills or change(
+        home,
+        skills,
+        new,
         "deploy",
-        *skills,
-        "--agent",
-        "codex",
-        "--agent",
-        "pi",
-    ]
-    run_process([*command, "--dry-run"], check=True)
-    if not preview:
-        run_process(command, check=True)
+        preview=True,
+    ):
+        msg = "replacement deployment not verified; old entries retained"
+        raise ValueError(msg)
+    if retiring:
+        retire(home, old, retiring)
+
+
+def retire(home: Path, old: dict[str, Path], names: list[str]) -> None:
+    """Recheck ownership and paths immediately before removing the old links."""
+    if present(old, names) != names:
+        msg = "previous deployment changed during migration"
+        raise ValueError(msg)
+    preview_removal(home, old, names)
+    change(home, names, old, "undeploy", preview=False)
+    if any(os.path.lexists(path / name) for path in old.values() for name in names):
+        msg = "retired skill entry still present"
+        raise ValueError(msg)
 
 
 def _pending_links(home: Path, links: dict[Path, Path]) -> list[tuple[Path, Path]]:
@@ -130,9 +361,7 @@ def _link_rules(
     pending: list[tuple[Path, Path]],
 ) -> None:
     for link, target in pending:
-        if target == SOURCE / "AGENTS.md":
-            link.parent.mkdir(parents=True, exist_ok=True)
-            link.symlink_to(target)
+        link.symlink_to(target)
     for link, target in links.items():
         if not link.is_symlink() or link.resolve() != target:
             msg = f"unexpected deployment: {link.relative_to(home)}"
@@ -148,29 +377,37 @@ def main(mode: str) -> int:
     links, skills = get_links(home)
     pending = _pending_links(home, links)
     if mode == "check":
+        return status(home, skills, pending)
+    if mode == "rollback" and pending:
+        msg = "cannot roll back with missing instruction links"
+        raise ValueError(msg)
+    if mode == "plan":
         for link, _ in pending:
-            sys.stdout.write(
-                f"WARN: default entry missing: {link.relative_to(home)}" + "\n",
-            )
-        if pending:
-            return 1
-    else:
-        # Skills Manager owns all skill entries, even when adopting matching symlinks.
-        if skills:
-            deploy(home, skills, preview=mode == "plan")
-        if mode == "plan":
-            return 0
-        _link_rules(home, links, pending)
-    sys.stdout.write("PASS: shared rules and listed skills resolve to dotfiles" + "\n")
-    return 0
+            sys.stdout.write(f"PLAN: link ~/{link.relative_to(home)}\n")
+    if skills:
+        migrate(home, skills, mode)
+    if mode == "plan":
+        return 0
+    _link_rules(home, links, pending)
+    return status(home, skills, [])
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != COMMAND_LENGTH or sys.argv[1] not in ("check", "plan", "link"):
-        msg = "Usage: python3 -B bin/dotfiles-agent-links {check|plan|link}"
+    if len(sys.argv) != COMMAND_LENGTH or sys.argv[1] not in MODES:
+        msg = "Usage: python3 -IB bin/dotfiles-agent-links " + "|".join(MODES)
         raise SystemExit(msg) from None
     try:
         raise SystemExit(main(sys.argv[1]))
-    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
+    except (
+        OSError,
+        RuntimeError,
+        KeyError,
+        TypeError,
+        UnicodeError,
+        subprocess.CalledProcessError,
+    ):
+        msg = "Cannot verify agent links or Skills Manager state"
+        raise SystemExit(msg) from None
+    except ValueError as error:
         msg = f"Cannot prepare agent links: {error}"
         raise SystemExit(msg) from None

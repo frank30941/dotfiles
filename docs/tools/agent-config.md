@@ -4,7 +4,7 @@ dotfiles 保存[共用指令](../../agent-config/AGENTS.md)、[公開技能部�
 
 `bin/dotfiles-agent-links` 只自行連結 `AGENTS.md`。公開技能由 [Skills Manager CLI](skills-manager-cli.md#dotfiles-外部技能庫) 從外部技能庫 `agent-config/skills` 依清單部署，不執行全域同步。私有技能由[預設本機技能庫](skills-manager-cli.md#預設本機技能庫)另行管理。公開部署不需要私有技能，也不會移除清單外的入口。
 
-| 工具 | 預設入口 | 載入順序 |
+| 工具 | 原有雙端入口 | 載入順序 |
 | --- | --- | --- |
 | Codex | `~/.codex/AGENTS.md`。清單中的技能使用 `~/.codex/skills/<名稱>/SKILL.md`。 | 全域規則先載入，再依專案根目錄到目前目錄的順序疊加。各層優先採用 `AGENTS.override.md`。使用者及專案的 `.agents/skills/` 仍由 Codex 探索。同名技能可能同時出現在選單。 |
 | Pi | `~/.pi/agent/AGENTS.md`。清單中的技能由 `~/.pi/agent/skills/<名稱>` 連到同一份本機來源。 | 全域規則先載入，再依祖先目錄到目前目錄的順序疊加。各層優先採用 `AGENTS.override.md`，其次是 `AGENTS.md`，也支援 `CLAUDE.md`。Pi 會探索受信任專案的 `.pi/skills/` 和 `.agents/skills/`，再探索使用者的 Pi 與 `.agents/skills/` 目錄。同名技能由先載入者取得該名稱。 |
@@ -13,22 +13,38 @@ dotfiles 保存[共用指令](../../agent-config/AGENTS.md)、[公開技能部�
 
 ## 檢查、套用與回復
 
-修改全域規則時，直接編輯 [agent-config/AGENTS.md](../../agent-config/AGENTS.md)。兩個預設入口若已連到這份檔案，執行 `check` 核對即可，無須重新部署技能。開新工作階段驗證實際載入。專案指令留在各專案，私有技能的使用條件寫在本機技能描述中。
+從 dotfiles 根目錄執行 `python3 -IB bin/dotfiles-agent-links <操作>`。Codex 和 Pi 的預設 profile 都須存在。修改[全域規則](../../agent-config/AGENTS.md)後，若兩個入口已指向該檔，執行 `check` 並開新工作階段即可。
 
-先依[獨立 CLI 安裝指南](skills-manager-cli.md#建置與選擇性啟用)確認 `~/.local/bin/skills-manager-cli` 為 1.46.0。尚未遷移資料庫的環境可沿用 1.43.3。兩個 Agent 的預設目錄都必須存在。從 dotfiles 根目錄操作。
+| 操作 | 用途 |
+| --- | --- |
+| `check` | 唯讀核對指令與技能連結。完整的共用入口顯示 `shared`，雙端入口顯示 `legacy`。缺漏、混用或衝突時回傳非零。 |
+| `plan` | 預覽 `link` 要建立的指令連結、共用部署與舊入口撤除範圍。不註冊、不部署、不撤除。 |
+| `link` | 將清單內的公開技能部署至 `~/.agents/skills/`，驗證成功後才撤除原有的受管雙端入口。 |
+| `rollback` | 恢復 `~/.codex/skills/` 與 `~/.pi/agent/skills/` 的公開技能，驗證成功後才撤除共用入口。 |
 
-1. 執行 `python3 -IB bin/dotfiles-agent-links check`。此步驟只核對檔案與連結，不初始化資料庫。新機缺少指令或技能入口時會列出缺項。若已有不同來源或實體目錄，先比對內容並將舊入口備份至 repo 與技能搜尋路徑之外。相同目標的連結可由 CLI 接管。
-2. 執行 `python3 -IB bin/dotfiles-agent-links plan`。此步驟會初始化獨立的 external 資料庫，僅預演部署。確認只有 `zh-tw-technical-writing` 與 `codex`、`pi` 共兩組配對。
-3. 獲准後執行 `python3 -IB bin/dotfiles-agent-links link`，再執行 `check` 與 `plan`。應看到連結檢查通過且 `changed_pairs` 為零。可用 `skills-manager-cli --skills-root "$HOME/.dotfiles/agent-config/skills" skills status zh-tw-technical-writing` 核對部署紀錄。
-4. 回復時先用相同的 `--skills-root` 和 `skills undeploy <名稱> --agent codex --agent pi --dry-run` 核對目標。取得授權後才取消對應部署並還原備份。移出清單不會自動移除既有入口。保留無關技能和設定。
+`check` 不開啟資料庫。其餘操作使用[獨立 CLI](skills-manager-cli.md#建置與選擇性啟用) 1.46.0，可能初始化外部庫資料庫。遷移前將資料庫一致性備份、metadata 和部署紀錄留在 repo 與技能搜尋目錄之外。確認清單中的技能可供所有探索 `~/.agents/skills/` 的工具使用。
 
-執行 `.venv/bin/python -IB -m pytest tests/agents/agent-config.py`，在暫存 HOME 和技能庫驗證預演、實際部署、重複套用、衝突及失敗處理，並確認清單外的合成技能連結與內容保持不變。測試使用已安裝的獨立 CLI，不使用正式資料庫。
+工具會在三個使用者技能目錄核對公開名稱、連結來源與各技能的 `SKILL.md` 標頭。分組目錄會往下檢查至技能根目錄，不沿分組連結遞迴。不同來源的同名入口、失效連結或無法判讀的名稱須先查明，不覆寫。只在遷移或回復期間保留指向同一來源的兩種入口。專案內的技能與自訂 profile 須另行檢查。
+
+### 遷移至共用入口
+
+先執行 `check` 與 `plan`。首次尚未註冊 `public-shared` 時，`plan` 只列出預定註冊的目標與公開技能，無法預演尚不存在的部署目標。既有雙端入口若需要撤除，仍會預演撤除範圍。
+
+取得涵蓋註冊、部署與撤除的授權後才執行 `link`。工具只在公開外部庫註冊 `public-shared`。每次套用都先執行 Skills Manager 預演。新入口須直接連到公開來源，再次預演部署的 `changed_pairs` 須為零，才會重新核對並撤除受管的舊入口。完成後用 `check` 確認 `shared`，另在兩端的新工作階段驗收。
+
+### 回復雙端入口
+
+另獲授權後執行 `rollback`。工具在內部預演並反向切換，已是完整雙端部署時不重複套用。回復後用 `check` 確認 `legacy`。此操作保留共用指令與自訂 Agent 註冊，不還原資料庫版本，也不將新機還原成空白狀態。
+
+若中途失敗，保留可用入口，先用 `check` 和 `skills-manager-cli --skills-root "$HOME/.dotfiles/agent-config/skills" skills status <名稱>` 核對。從清單移除技能不會自動刪除既有入口。勿全域同步或自行清理。
+
+執行 `.venv/bin/python -IB -m pytest tests/agents/agent-config.py`，在暫存 HOME 和技能庫驗證預演、遷移、重複部署、衝突拒絕與回復。測試使用已安裝的獨立 CLI，不使用正式資料庫。
 
 ## 技能漸進式載入測試
 
 在已安裝 ChatGPT 桌面版與 mise 管理的 Pi、Node 的 Mac，從 dotfiles 根目錄執行 `.venv/bin/python -IB tests/agents/agent-skill-loading.py`。可在指令後指定 `LoadingTests.test_codex` 或 `LoadingTests.test_pi`。執行環境須允許本機 127.0.0.1 監聽隨機連接埠。
 
-測試在暫存 HOME 透過 Skills Manager 部署公開技能和合成測試技能，以本機 Responses 模擬服務接收 App 內附的 Codex 執行檔與 Pi 的請求。測試不使用正式金鑰、不保存請求或工作階段。任一工具缺少、逾時或載入結果不符時，測試失敗。
+測試在暫存 HOME 分別透過共用與雙端入口部署公開技能和合成測試技能，以本機 Responses 模擬服務接收 App 內附的 Codex 執行檔與 Pi 的請求。測試不使用正式金鑰、不保存請求或工作階段。任一工具缺少、逾時或載入結果不符時，測試失敗。
 
 1. 一般提示只能看到共用指令與每份技能各一個入口，不能帶入此技能正文或指南。
 2. 分別以 Codex 的 `$技能名稱` 與 Pi 的 `/skill:技能名稱` 指定兩份技能，核對請求只展開指定技能的正文與參考路徑，尚未帶入指南內容。

@@ -18,7 +18,7 @@ CLI 依本 repo「Nix 為主」的原則管理。`nix/skills-manager-cli.nix` �
 
 私有技能用 Skills Manager 預設本機技能庫管理。使用 CLI 時省略 `--skills-root`，先確認預設庫位置在公開 repo 之外。技能名稱、內容、註冊資料與專案專用指令都留在本機，不寫入公開清單、共用指令、文件或測試。憑證不得放進任何技能庫。
 
-兩個技能庫共用 Agent 的部署目錄。請使用不同的技能名稱，先用 `skills deploy <名稱> --agent codex --agent pi --dry-run` 核對目標，遇到同名入口時先查明來源，不覆寫。獲准部署後，用 `skills status <名稱>` 核對兩個入口。換機時分開還原預設庫與公開技能，單靠 dotfiles 無法還原私有技能。
+私有技能維持 Agent 專屬入口。公開技能可選用[共用入口](agent-config.md#遷移至共用入口)，只在外部庫註冊 `public-shared`。其他支援 `~/.agents/skills/` 的工具也可能載入這些技能。請使用不同的技能名稱，先用 `skills deploy <名稱> --agent codex --agent pi --dry-run` 核對目標，遇到同名入口時先查明來源，不覆寫。獲准部署後，用 `skills status <名稱>` 核對兩個入口。換機時分開還原預設庫與公開技能，單靠 dotfiles 無法還原私有技能。
 
 ## dotfiles 外部技能庫
 

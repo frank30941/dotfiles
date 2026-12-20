@@ -86,9 +86,10 @@ def test_other_fixture_commands() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
         agent = ["-IB", str(home / "checkout/bin/dotfiles-agent-links")]
-        for mode in ("check", "link", "plan"):
+        for mode in ("check", "plan", "link", "rollback"):
             validate_python([*agent, mode])
-        reject([*agent, "install"])
+        for mode in ("install", "retire-legacy", "link-shared", "register-shared"):
+            reject([*agent, mode])
         validate_python(["-I", "-B", str(home / ".dotfiles/bin/dotfiles"), "doctor"])
         validate_python(
             [

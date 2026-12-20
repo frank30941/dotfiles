@@ -113,6 +113,8 @@ class Responses(BaseHTTPRequestHandler):
 class LoadingTests(unittest.TestCase):
     """Regression tests for loading."""
 
+    shared = True
+
     def setUp(self) -> None:
         """Prepare an isolated fixture for each test."""
         tmp = tempfile.TemporaryDirectory()
@@ -122,8 +124,12 @@ class LoadingTests(unittest.TestCase):
         self.cwd.mkdir()
         self.env = {"HOME": str(self.home), "PATH": "/usr/bin:/bin", "PI_OFFLINE": "1"}
         add_sample(prepare(self.home))
-        deployed = links(self.home, "link")
-        assert_that(deployed.returncode, equal_to(0), str(deployed.stderr))
+        modes = ("plan", "link", "check")
+        if not self.shared:
+            modes += ("rollback", "check")
+        for mode in modes:
+            deployed = links(self.home, mode)
+            assert_that(deployed.returncode, equal_to(0), str(deployed.stderr))
         server = HTTPServer(("127.0.0.1", 0), Responses)
         self.addCleanup(server.server_close)
         self.server = server
@@ -140,7 +146,7 @@ class LoadingTests(unittest.TestCase):
     ) -> None:
         """Verify the skill content exposed to the client."""
         profile = ".codex" if client == "codex" else ".pi/agent"
-        skills = self.home / profile / "skills"
+        skills = self.home / (".agents" if self.shared else profile) / "skills"
         # Use actual file headings as markers without logging prompts or model requests.
         titles = {}
         headings = {}
@@ -275,6 +281,12 @@ stream_max_retries = 0
             "/skill:",
             "pi",
         )
+
+
+class LegacyLoadingTests(LoadingTests):
+    """Keep both native clients covered for rollback to per-agent entries."""
+
+    shared = False
 
 
 if __name__ == "__main__":

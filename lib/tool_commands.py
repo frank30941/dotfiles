@@ -49,23 +49,36 @@ def _brew(args: list[str]) -> bool:
 def _skills(args: list[str]) -> bool:
     if args == ["--version"]:
         return True
+    prefix = ["--skills-root", str(ROOT / "agent-config/skills")]
+    if args[:2] != prefix:
+        return False
+    args = args[2:]
+    if args in (
+        ["agents", "list", "--json"],
+        [
+            "agents",
+            "add-custom",
+            "public-shared",
+            "--path",
+            str(Path.home().resolve() / ".agents/skills"),
+            "--json",
+        ],
+    ):
+        return True
     if args[-1:] == ["--dry-run"]:
         args = args[:-1]
+    if args[-1:] == ["--json"]:
+        args = args[:-1]
+    if args[-4:] == ["--agent", "codex", "--agent", "pi"]:
+        args = args[:-4]
+    elif args[-2:] == ["--agent", "public-shared"]:
+        args = args[:-2]
+    else:
+        return False
     match args:
-        case [
-            "--skills-root",
-            source,
-            "skills",
-            "deploy",
-            *names,
-            "--agent",
-            "codex",
-            "--agent",
-            "pi",
-        ]:
+        case ["skills", "deploy" | "undeploy", *names]:
             return (
-                source == str(ROOT / "agent-config/skills")
-                and bool(names)
+                bool(names)
                 and len(set(names)) == len(names)
                 and all(
                     re.fullmatch("[a-z0-9]+(?:-[a-z0-9]+)*", name) for name in names

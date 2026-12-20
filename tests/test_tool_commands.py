@@ -15,6 +15,9 @@ NIX = "/nix/var/nix/profiles/default/bin/nix"
 BREW = "/opt/homebrew/bin/brew"
 CLI = "/fixture/home/.local/bin/skills-manager-cli"
 SKILLS = ["--skills-root", str(ROOT / "agent-config/skills"), "skills", "deploy"]
+SHARED = ["--agent", "public-shared"]
+EXTERNAL = SKILLS[:2]
+REGISTER = [*EXTERNAL, "agents", "add-custom", "public-shared", "--path"]
 AGENTS = ["--agent", "codex", "--agent", "pi"]
 LOCKS = ["--no-update-lock-file", "--no-write-lock-file"]
 SOURCE = "path:/fixture/work space/dotfiles-nix-abcde123#"
@@ -74,6 +77,12 @@ def synthetic_host() -> None:
         [BREW, "bundle", "install", "--no-upgrade", BREWFILE],
         ["/bin/launchctl", "print", "gui/501/org.nixos.dotfiles-disk-watch"],
         [CLI, "--version"],
+        [CLI, *EXTERNAL, "agents", "list", "--json"],
+        [CLI, *REGISTER, "/fixture/home/.agents/skills", "--json"],
+        [CLI, *SKILLS, "demo", *SHARED, "--json", "--dry-run"],
+        [CLI, *SKILLS, "demo", *SHARED, "--json"],
+        [CLI, *EXTERNAL, "skills", "undeploy", "demo", *AGENTS, "--json", "--dry-run"],
+        [CLI, *EXTERNAL, "skills", "undeploy", "demo", *SHARED, "--json"],
         [CLI, *SKILLS, "demo", "next-2", *AGENTS],
         [CLI, *SKILLS, "demo", *AGENTS, "--dry-run"],
     ],
@@ -126,6 +135,13 @@ def test_permitted_commands(argv: list[str]) -> None:
         ["/bin/launchctl", "print", "gui/502/org.nixos.dotfiles-disk-watch"],
         ["/bin/launchctl", "kickstart", "gui/501/org.nixos.dotfiles-disk-watch"],
         [CLI.replace("home", "other"), "--version"],
+        [CLI, *REGISTER, "/fixture/home/.codex/skills", "--json"],
+        [CLI, "agents", "list", "--json"],
+        [CLI, *EXTERNAL, "agents", "disable", "public-shared"],
+        [CLI, *EXTERNAL, "skills", "undeploy", "--all", *SHARED, "--json"],
+        [CLI, *EXTERNAL, "skills", "undeploy", "demo", "--agent", "codex", "--json"],
+        [CLI, *SKILLS, "demo", *AGENTS, *SHARED, "--json"],
+        [CLI, *SKILLS, "demo", *SHARED, "--force"],
         [CLI, *SKILLS, *AGENTS],
         [CLI, *SKILLS, "demo", "demo", *AGENTS],
         [CLI, *SKILLS, "--all", *AGENTS],
