@@ -105,19 +105,21 @@ Shell 模組可逐檔比對 Git 差異。外部啟動檔與私人環境不受 Gi
 
 磁碟盤點保留最近兩筆彙總，內容只有時間、容量、目錄類別及讀取狀態。排程時間、報告位置、成功查詢與停用方式見 [本機排程查驗與停用](reference/local-schedules.md)。
 
-1. **建置。** 從已提交的乾淨 checkout 執行 `.venv/bin/python -IB -m pytest tests/nix/test_disk_watch.py`。依 [Darwin 求值與建置](tool-management-guide.md#darwin-求值與建置)依序預檢、預覽、離線測試及建置，保留回傳的 store 路徑。
-2. **比對。** 核對 `system.primaryUser` 指定的帳號。已有 Darwin 時，記錄 `/run/current-system` 的目標與 `darwin-rebuild --list-generations` 的結果。比較新舊產物的 `activate`、`etc`、生成的 Brewfile，以及 `user/Library/LaunchAgents/org.nixos.dotfiles-disk-watch.plist`。首次啟用時，依下節審閱產物和備份會被管理的系統檔。若 HOME 下已有同名 plist，先備份它並記錄 GUI domain 的註冊狀態，因為 activation 可能更新這個檔案。
-3. **啟用。** 確認比對與回復準備後，另獲授權再啟用已審閱的產物。已啟用過 Darwin 的 Mac 可沿用指南中的既有產物啟用方式，由 `nix-env` 設定 system profile，再執行該產物的 `darwin-rebuild activate`。登入主使用者後執行 `bin/dotfiles doctor`，分別核對 generation、生成及部署的 plist、GUI 註冊來源與 HOME 載入器。等排程自然執行後再以報告的時間確認盤點成功。[既有產物啟用方式](tool-management-guide.md#備份實際套用與驗收)
-4. **回復。** 若有可用的上一代，先確認其編號與 store 路徑，再以管理員權限執行 `darwin-rebuild --switch-generation "$previous_generation"`，其中 `previous_generation` 為已核對的 generation 編號。回到沒有盤點宣告的 generation 時，Darwin 會移除它管理的 user plist。如果啟用前已有手動安裝的同名服務，需依第 2 步的備份另行還原已審閱的 plist 與原本的註冊狀態。首次啟用沒有上一代，依下節的外部備份復原。Darwin generation 回復只處理該版本宣告的設定，Homebrew 套件版本、App 資料及盤點報告的回復需另外處理。
+1. 從已提交的乾淨 checkout 執行[磁碟盤點測試](../README.md#日常驗證)，依指南[求值與建置](tool-management-guide.md#darwin-求值與建置)並[審閱產物](tool-management-guide.md#首次啟用審閱範圍)。
+2. 另核對 `user/Library/LaunchAgents/org.nixos.dotfiles-disk-watch.plist`，有舊產物時比較差異。activation 可能更新 HOME 下的同名 plist，若已存在，先備份並記錄 GUI domain 的註冊狀態。
+3. 依指南[備份、取得授權並啟用已審閱產物](tool-management-guide.md#備份實際套用與驗收)。登入主使用者後以 `bin/dotfiles doctor` 核對 generation、生成及部署的 plist、GUI 註冊來源與 HOME 載入器。等排程自然執行後，以報告時間確認盤點成功。
+4. 依[下節回復](#nix-darwin-第一期回復)。切回沒有盤點宣告的 generation 時，Darwin 會移除它管理的 user plist。原先手動安裝的同名服務須另依第 2 步備份還原已審閱的 plist 與註冊狀態。
 
 ## nix-darwin 第一期回復
 
-設定／建置階段沒有執行 activation 時，只須回復本次來源變更；不需要系統 rollback，也不需要刪除 Nix store。舊 `bin/dotfiles-homebrew` 仍可用。
+未執行 activation 時，只須回復本次來源變更，無須系統 rollback 或刪除 Nix store。`bin/dotfiles-homebrew` 仍可用。
 
-先查是否有可用的上一代。若有，按上節核對並回復。系統 generation 無法回復 Homebrew 套件版本。若無，依[首次啟用審閱範圍](tool-management-guide.md#首次啟用審閱範圍)和私人備份逐項比對。缺少啟用前紀錄時不要推定原始狀態。
+已啟用時，先取得回復授權。Darwin generation 只回復該版本宣告的設定，Homebrew 套件版本、App 資料及盤點報告須另行處理。
 
-取得回復授權後，僅處理確認由此次啟用建立或修改的項目。
-若啟用後需要回復，先停止本次建立的 `org.nixos.activate-system` 服務，再核對 profile／連結確實指向本次產物，依紀錄移除本次新建的入口並還原 `synthetic.conf`。新建的 apps／fonts 管理目錄只在確認沒有後續使用者資料時處理。這是回復順序，尚不是已驗證的自動回復程式；不得直接執行 `darwin-uninstaller`、遞迴刪除系統目錄或手改 store。
+- **有可用的上一代**時，核對 generation 編號與 store 路徑，將 `previous_generation` 設為該編號，再以管理員權限執行 `darwin-rebuild --switch-generation "$previous_generation"`。
+- **沒有可用的上一代**時，依[首次啟用審閱範圍](tool-management-guide.md#首次啟用審閱範圍)和私人備份逐項比對，僅處理確認由此次啟用建立或修改的項目。缺少啟用前紀錄時不要推定原始狀態。
+
+依外部備份回復時，先停止本次建立的 `org.nixos.activate-system` 服務，再核對 profile／連結確實指向本次產物，依紀錄移除本次新建的入口並還原 `synthetic.conf`。新建的 apps／fonts 管理目錄只在確認沒有後續使用者資料時處理。這是回復順序，尚不是已驗證的自動回復程式；不得直接執行 `darwin-uninstaller`、遞迴刪除系統目錄或手改 store。
 
 PAM、舊 builder、hosts 與 SSH 相關條件若和備份時不同，停止並重新審閱。
 
@@ -126,11 +128,15 @@ PAM、舊 builder、hosts 與 SSH 相關條件若和備份時不同，停止並�
 全域 Node 僅在 `config/mise/development-tools.toml` 宣告。`bin/mise-cli/` 下的 Node、npm、npx 轉交 mise shims，依工作目錄選版。
 保留 `NODE_OPTIONS=--use-system-ca`、pnpm 的 npm backend 與既有 PATH 順序，不執行 `corepack enable pnpm`。
 
+更新 Node 時，同步調整 [Corepack 保留清單](../config/mise/retained-cli.toml)的 `current_corepack.node_version` 和 [GitNexus 更新程式](../lib/gitnexus/updater.py)的 `NODE_BIN`。更新程式會把這個版本的 Node 目錄放在自己的 `PATH` 首位，漏改時仍會優先尋找舊版。
+
 安裝須使用空白 mise 設定、乾淨環境與明確版本，停用 hooks、預設 npm 套件及原始碼編譯，啟用 Node SHA-256 與簽章驗證；不得裸跑 `mise install` 或批次 upgrade。
 安裝前後比對 shims，確認其他工具入口未變。
 
 ### 受控驗證
 
+- 從 repo 根目錄執行 `python3 -IB tests/mise/mise-tools.py --repo`，靜態比對 Node 宣告、Corepack 清單記錄的 Node 版本與 `NODE_BIN`。
+- 執行 `.venv/bin/python -IB -m pytest tests/gitnexus/test_local_settings.py -k test_gitnexus_entries_share_checkout_and_lock`，在隔離的 HOME 核對手動與排程入口組出的 `PATH` 首項。測試不啟動更新工作，也不驗證 Node 是否已安裝。
 - `tests/shell/test_late_shell_path.py` 使用暫存 HOME、乾淨環境與替身 mise／SDK，驗證啟動與後段 PATH、prompt／切換目錄回呼及補全順序。
 - 日常工具位置與宣告比較使用 doctor；修改 PATH 後另跑 `tests/shell/shell-path.zsh`，驗證 login 排序、去重與虛擬環境前綴。受控測試使用乾淨環境，doctor 則觀察繼承的 PATH。
 - 新 Node 以絕對路徑確認版本、執行簡單 JavaScript，並驗證 `--use-system-ca`；npm／pnpm 版本檢查使用暫存 HOME 與空白設定，不下載套件。
@@ -144,7 +150,7 @@ PAM、舊 builder、hosts 與 SSH 相關條件若和備份時不同，停止並�
 
 1. 保留後續修改，區分 Node 相容性與單一 CLI 問題。先確認舊版本和備份是否可用。
 2. 若確須回復 Node，先審閱固定版本來源與安全風險，再使用隔離設定重新安裝指定版本；不要直接執行全域 install 或 upgrade。
-3. 調整唯一版本宣告，驗證轉接入口、測試及現行文件；CLI 仍由各自 mise 宣告管理，勿重新建立舊全域 npm 混合目錄。
+3. 將全域 Node 宣告、`current_corepack.node_version` 和 `NODE_BIN` 一併改回目標版本。重跑[受控驗證](#受控驗證)中的 `--repo` 與 GitNexus 測試，核對轉接入口及現行文件。CLI 仍由各自的 mise 宣告管理，勿重新建立舊全域 npm 混合目錄。
 4. 單一 CLI 有問題時保留其他入口，先核對該工具固定版本、原生依賴與 Node ABI。
 5. 從乾淨環境跑 doctor、PATH、mise 選版測試。不需要 Darwin rollback，不修改專案 override，也不執行 `corepack enable pnpm`。若回到舊 Node，安全更新仍未完成。
 
@@ -154,25 +160,19 @@ Git 與 Nix 無法還原已移除的 mise 安裝或 npm 副本。缺少備份時
 
 ## mise 指定副本回復
 
-從私人索引找出指定工具的版本、backend、安裝目錄與備份 manifest。不要把短名與完整名稱的安裝視為可互換。
-
-回復時先確認目標版本不存在、metadata 未有後續變更，再還原指定版本並核對 manifest；不要整棵覆蓋仍在使用的 pnpm、Markdown 或 npm 安裝根目錄。生成別名與 shims 由 mise 重建，不手動修改。回復後重新檢查實際命令來源、宣告版本與受控正反案例；Git revert 或 Nix rollback 不會還原這些安裝。
-
-mise 操作使用隔離 HOME、明確的全域工具設定，停用網路、hooks、env 與自動安裝。重建 shims 時須提供原有 `CARGO_HOME`，避免漏掉既有 Rust 入口；`MISE_NO_HOOKS=1` 不會停用 vfox 的路徑查詢 hook，須另以 `MISE_DISABLE_TOOLS=yarn` 排除該外掛，並核對 Corepack 提供的 Yarn 入口及原有 shims。不要單靠 `MISE_SAFE=1` 宣稱沒有執行外掛。
+1. 從私人索引核對版本、backend、安裝目錄與備份 manifest。短名與完整名稱的安裝不可互換。確認目標版本不存在、metadata 未有後續變更，只還原指定安裝與經審閱的 backend metadata，依 manifest 驗收。勿覆蓋整個 pnpm、Markdown 或 npm 安裝根目錄。
+2. 使用隔離 HOME、明確的全域工具設定與原有 `CARGO_HOME`，避免漏掉 Rust 入口。停用網路、hooks、env 與自動安裝。`MISE_NO_HOOKS=1` 不會停用 vfox 的路徑查詢 hook，須另設 `MISE_DISABLE_TOOLS=yarn` 排除該外掛，不能只靠 `MISE_SAFE=1`。
+3. 執行 `mise reshim` 重建 shims，版本別名另由管理器處理，不手改生成連結。核對 Corepack 的 Yarn 入口、原有 shims、實際命令來源與宣告版本，用合成專案驗證精確選版與正反案例。
 
 ## mise yq 副本回復
 
-prek 的日常安裝方式見 [yq 的全域來源](tools/mise-tools.md#yq-的全域來源)。
-
-如需回復指定版本，核對 manifest，確認目的地不存在，再還原該版本及對應 metadata。依上節隔離條件執行 `mise reshim`，以合成專案指定精確版本，用 `mise which yq` 核對路徑。回到專案外確認 Homebrew 入口與其他工具未變。
+prek 日常安裝見 [yq 的全域來源](tools/mise-tools.md#yq-的全域來源)。如需[回復指定副本](#mise-指定副本回復)，在合成專案指定精確版本，以 `mise which yq` 核對路徑。回到專案外確認 Homebrew 入口與其他工具未變。
 
 ## 舊工具版本與 Node 內 CLI 回復
 
-- **整版回復：** 確認目標版本不存在，核對備份 manifest，僅還原指定安裝與經審閱的 backend metadata。沿用上方隔離設定、實際 `CARGO_HOME` 與 Yarn 外掛停用方式，以 `mise reshim` 重建 shims；版本別名須另由管理器處理，不手動覆蓋生成連結。
+- **整版回復**時，先核對命令來源，尤其是僅由特定版本提供的命令。依[指定副本回復](#mise-指定副本回復)還原對應版本並重建入口。
 - **Node 內單一 CLI 回復：** 只還原該套件的完整目錄與內含依賴，不整棵覆蓋 Node 前綴，避免改動其他套件。以對應 Node 與內附 npm 的絕對路徑、明確的 `--prefix`，使用 `npm rebuild --global --ignore-scripts --bin-links --offline --no-audit --no-fund <套件名稱>` 重建入口。使用分開的空白 user/global npm 設定檔與暫存 cache；保留原生元件，不放行重新編譯或安裝腳本。
 - **驗收：** 核對還原內容、保留版本與入口，使用合成專案驗證精確選版。一般命令可能退回 Homebrew，私人專案也可能有不同 Node ABI 需求；備份可回復檔案，不代表所有舊流程已驗收。不要以全域 upgrade、cleanup 或修改專案 pin 代替回復。
-
-若命令只由特定版本提供，先核對來源，再還原對應版本並由 mise 重建入口。
 
 ## Minikube 本機叢集
 

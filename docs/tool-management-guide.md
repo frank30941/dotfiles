@@ -16,7 +16,7 @@ PATH 盤點只反映執行 `doctor` 的程序所繼承的環境。每個絕對�
 
 診斷可在工作樹有變更時執行。Darwin 來源檢查只讀取預期的檔案與引用，完整求值依下方建置流程。doctor 比對目前啟用的 generation、生成與部署的盤點 plist，並以 `launchctl print` 查詢設定的主使用者是否在 GUI domain 註冊該服務。這項查詢只確認註冊狀態及來源，不執行盤點。
 
-doctor 以安裝指南的單行載入器核對 `~/.zshenv` 與 `~/.zprofile`。若檔案另有初始化、是連結，或 `ZDOTDIR` 指向其他目錄，可能回報 `UNKNOWN`，需由使用者核對。診斷不執行 shell 啟動檔或被檢查的工具，且不寫入狀態。受控測試為 `.venv/bin/python -IB -m pytest tests/test_doctor.py`。
+doctor 以安裝指南的單行載入器核對 `~/.zshenv` 與 `~/.zprofile`。若檔案另有初始化、是連結，或 `ZDOTDIR` 指向其他目錄，可能回報 `UNKNOWN`，需由使用者核對。診斷不執行 shell 啟動檔或被檢查的工具，且不寫入狀態。
 
 依報告及各工具指南判斷是否需要調整來源；安裝、建置、activation 與回復仍使用下方既有流程，不因 doctor 通過就自動執行。
 
@@ -77,9 +77,7 @@ PYTHON
 
 ## 首次啟用條件
 
-即使 Homebrew 套件都已安裝，首次 `darwin-rebuild switch` 仍可能建立 `/run/current-system`、system profile 與 `/etc` 管理項目。必須先列出產物中的具體變更、保存會被修改的原檔／連結及原本不存在的路徑，再確認是否屬於本次授權範圍。
-
-本文件不提供可直接貼上的首次 switch 指令，避免將尚未審閱的系統變更當成套件清單遷移。不要覆寫 activation 檢查、手改生成連結或對 `/nix/store` 動手。回復限制見 [runbook](tool-management-runbook.md)。
+即使 Homebrew 套件齊全，首次 `darwin-rebuild switch` 仍會涉及系統設定。先依[審閱範圍](#首次啟用審閱範圍)列出具體差異，完成備份並取得授權。勿覆寫 activation 檢查、手改生成連結或修改 `/nix/store`。
 
 ## Shell 與 mise
 
@@ -87,23 +85,17 @@ Zsh 直接載入 `shell/`，新開的 shell 即可讀到修改。開發工具版
 
 ## 驗證
 
+依 [README 日常驗證](../README.md#日常驗證)選用語法、repo、Shell、PATH、mise 與診斷測試。[Git 身分](setup/git-identities.md#管理與驗證)使用合成資料。Homebrew 與供應鏈測試可從 repo 根目錄執行下列命令。
+
 ```sh
-~/.dotfiles/bin/lint --path-test
-~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/nix/test_homebrew.py
-~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/governance/test_supply_chain.py
-python3 -B ~/.dotfiles/tests/git/git-identities.py
-~/.dotfiles/bin/lint --repo
-python3 -B ~/.dotfiles/tests/mise/mise-tools.py
-python3 -B ~/.dotfiles/tests/mise/mise-shells.py
-~/.dotfiles/bin/dotfiles preflight && python3 -B ~/.dotfiles/tests/nix/darwin.py
-~/.dotfiles/bin/dotfiles-homebrew check
+.venv/bin/python -IB -m pytest tests/nix/test_homebrew.py tests/governance/test_supply_chain.py
 ```
 
-上述為依範圍選用的驗證命令，不是 doctor 的執行清單；其中 `tests/mise/mise-shells.py` 會執行真實 mise activation，部分模式載入 HOME 啟動檔，不適用於禁止外部 hooks 的診斷。測試結果也不代表 GUI 已驗證或 Darwin 已啟用。
+清單檢查見[狀態與分工](#狀態與分工)，離線求值見 [Darwin 求值與建置](#darwin-求值與建置)。[mise 實機測試](tools/mise-tools.md#建立與驗證)須另行審閱。這些測試不由 doctor 執行，通過也不能證明 GUI 已驗證或 Darwin 已啟用。
 
 ## 首次啟用審閱範圍
 
-比對 lock 節點、生成的 Brewfile 與預期套件清單。每次來源變更後重新建置，審閱新產物的 `activate` 與 `etc`。官方 `checkActivation` 分支前仍可能清理舊 builder 或檢查 App Management，勿當作唯讀入口。
+核對 `system.primaryUser`、lock 節點、生成的 Brewfile 與預期套件清單。每次來源變更後重新建置，保留回傳的 store 路徑。已有 Darwin 時，記錄 `/run/current-system` 的目標與 `darwin-rebuild --list-generations` 的結果，比較新舊產物的 `activate`、`etc` 與 Brewfile。官方 `checkActivation` 分支前仍可能清理舊 builder 或檢查 App Management，勿當作唯讀入口。
 
 | 位置或行為 | 啟用前確認 |
 | --- | --- |

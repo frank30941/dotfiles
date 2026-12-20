@@ -103,12 +103,9 @@ mise 宣告及現有工具版本保持不變；不執行 mise install、brew upg
 
 ## 驗證與啟用條件
 
-1. 比較新舊清單、既有 lock 節點與 mise 宣告，確認責任未擴張。
-2. 執行語法、Homebrew 行為、受控 shell、mise 與 Darwin 求值測試；不執行完整私人 `.zshrc` 或企業工具。
-3. 先預覽建置，再建置 Darwin 產物，審閱官方生成的 Brewfile、activation 與 `/etc`、服務、profile 變更。
-4. 記錄既有系統狀態及可回復範圍，才可 activation。首次沒有 Darwin generation 時，不能宣稱可用上一代 rollback；若產物會改動未授權的系統檔案，先交付具體差異並確認範圍。
+比較新舊清單、lock 節點與 mise 宣告，確認管理範圍未擴張。分別記錄來源設定、[驗證](tool-management-guide.md#驗證)與[建置](tool-management-guide.md#darwin-求值與建置)結果，以及實際啟用狀態。受控測試不載入完整私人 `.zshrc` 或執行企業工具。
 
-設計與設定完成、建置成功、系統已啟用是三個不同狀態，操作指南應分別記錄。
+啟用前須[審閱產物與系統差異](tool-management-guide.md#首次啟用審閱範圍)、記錄原始狀態與可回復範圍，並取得變更授權。首次啟用沒有前一代時，須備妥[外部備份回復方案](tool-management-runbook.md#nix-darwin-第一期回復)。
 
 ## 官方依據
 
