@@ -14,40 +14,7 @@ python-preference = "only-managed"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Collect the offline suites only. Some other scripts run system checks on import.
-python_files = [
-    "test_*.py",
-    "*_test.py",
-    "agent-config.py",
-    "commit-message.py",
-    "commit-policy.py",
-    "context.py",
-    "disk-watch.py",
-    "doctor.py",
-    "homebrew.py",
-    "late-shell-path.py",
-    "local-modules-pyenv.py",
-    "local-settings.py",
-    "mise-cli.py",
-    "mise-only.py",
-    "mise-selection.py",
-    "pii-activity.py",
-    "pii-advisory.py",
-    "pii-cases.py",
-    "pii-challenge.py",
-    "pii-chunks.py",
-    "pii-hooks.py",
-    "pii-instruction.py",
-    "pii-metrics.py",
-    "pii-paired.py",
-    "pii-prek.py",
-    "pii-semantic.py",
-    "pii-switch.py",
-    "pii.py",
-    "privacy-policy.py",
-    "public-commit.py",
-    "supply-chain.py",
-    "tool-versions.py",
-]
+python_files = ["test_*.py"]
 addopts = [
     "--strict-config",
     "--strict-markers",

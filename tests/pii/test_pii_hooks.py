@@ -14,7 +14,7 @@ run_process = runpy.run_path(
     str(Path(__file__).resolve().parents[1] / "fixture_process.py"),
 )["run_process"]
 
-FIXTURE = runpy.run_path(str(Path(__file__).with_name("pii.py")))
+FIXTURE = runpy.run_path(str(Path(__file__).with_name("test_pii.py")))
 ROOT = FIXTURE["ROOT"]
 EMAIL = FIXTURE["EMAIL"]
 ADDRESS = FIXTURE["ADDRESS"]
@@ -228,7 +228,7 @@ class HookTests(unittest.TestCase):
             "shell/test",
             "bin/mise-cli/test",
             "nix/modules/zsh/test",
-            "tests/shell/late-shell-path.py",
+            "tests/shell/test_late_shell_path.py",
         ):
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             self.write(name, "")
@@ -239,7 +239,7 @@ class HookTests(unittest.TestCase):
             shutil.copyfile(ROOT / name, self.repo / name)
             self.git("add", "-f", "--", name)
         self.write(
-            "tests/mise/mise-cli.py",
+            "tests/mise/test_mise_cli.py",
             "from pathlib import Path\n"
             "import runpy\n"
             "fixture = Path(__file__).parents[1] / 'fixture_process.py'\n"
@@ -248,7 +248,7 @@ class HookTests(unittest.TestCase):
             "uv --version; uvx --version; pnpm --version'])\n"
             "raise SystemExit(7)\n",
         )
-        self.git("add", "-f", "--", "tests/mise/mise-cli.py")
+        self.git("add", "-f", "--", "tests/mise/test_mise_cli.py")
         tip = self.commit()
         result = run_process(
             [self.repo / "bin/pre-push"],

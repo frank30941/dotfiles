@@ -35,9 +35,12 @@
 
 修改工具設定時，直接編輯 `config/<工具>/`。既有的 mise、uv、Ghostty 和 Starship 連結若指向舊目錄，需改指向 `config/` 下的對應檔案。Git 與 SSH 直接引用 `config/git/` 下的公開範本。
 
-命令入口留在 `bin/`。共用程式放在 `lib/`，由入口依自身位置載入。GitNexus 與 PII 模組分別放在 `lib/gitnexus/` 和 `lib/pii/`。需要整組部署的 Bridge 放在 `integrations/`。
+命令入口留在 `bin/`，依自身位置載入 `lib/` 的實作。需要整組部署的 Bridge 放在 `integrations/`。
 
-測試依功能放在 `tests/<領域>/`，跨領域測試與共用輔助程式留在 `tests/`。
+- `bin/dotfiles doctor` 透過 [diagnose](lib/doctor/__init__.py) 統整診斷結果與結束碼。個別檢查放在 `lib/doctor/`，版本判定與供應鏈檢查共用 [tool_versions.py](lib/tool_versions.py)。
+- GitNexus 與 PII 模組分別放在 `lib/gitnexus/` 和 `lib/pii/`。實驗可引用共用實作。日常命令應能在缺少 `experiments/` 時運作，例如語意掃描與評測共用[推論模組](lib/pii/semantic.py)，合成案例只供評測使用。
+
+測試依功能放在 `tests/<領域>/`，跨領域測試與共用輔助程式留在 `tests/`。離線測試與主機檢查的命名及執行方式見 [Python 開發環境](README.md#python-開發環境)。
 
 ### 系統套件與使用者設定
 

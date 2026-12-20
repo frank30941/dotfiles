@@ -38,7 +38,7 @@ dotfiles 保存[共用指令](../../agent-config/AGENTS.md)、[公開技能部�
 
 若中途失敗，保留可用入口，先用 `check` 和 `skills-manager-cli --skills-root "$HOME/.dotfiles/agent-config/skills" skills status <名稱>` 核對。從清單移除技能不會自動刪除既有入口。勿全域同步或自行清理。
 
-執行 `.venv/bin/python -IB -m pytest tests/agents/agent-config.py`，在暫存 HOME 和技能庫驗證預演、遷移、重複部署、衝突拒絕與回復。測試使用已安裝的獨立 CLI，不使用正式資料庫。
+執行 `.venv/bin/python -IB -m pytest tests/agents/test_agent_config.py`，在暫存 HOME 和技能庫驗證預演、遷移、重複部署、衝突拒絕與回復。測試使用已安裝的獨立 CLI，不使用正式資料庫。
 
 ## 技能漸進式載入測試
 

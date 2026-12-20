@@ -27,6 +27,7 @@ MISE_NAMES = {
     "adr",
     "pi",
     "prek",
+    "editorconfig-checker",
 }
 
 
@@ -59,17 +60,21 @@ def _assigned(name: str, variable: str) -> str | tuple[str, ...]:
 @cache
 def _shell_vectors() -> set[tuple[str, str, str]]:
     vectors = {
-        (flag, _assigned("agents/context", "script"), str(ROOT / "shell/context.zsh"))
+        (
+            flag,
+            _assigned("agents/test_context", "script"),
+            str(ROOT / "shell/context.zsh"),
+        )
         for flag in ("-fc", "-fic")
     }
     vectors.add(
         (
             "-fc",
-            _assigned("gitnexus/local-settings", "script"),
+            _assigned("gitnexus/test_local_settings", "script"),
             str(ROOT / "nix/modules/zsh/aliases.zsh"),
         ),
     )
-    for node in ast.walk(_source("governance/supply-chain")):
+    for node in ast.walk(_source("governance/test_supply_chain")):
         match node:
             case ast.List(
                 elts=[
@@ -159,7 +164,7 @@ def _zsh(args: list[str]) -> bool:
         case ["-lc" | "-c", script]:
             return script == versions
         case ["-fc", script]:
-            return any(t.fullmatch(script) for t in _templates("mise/mise-only"))
+            return any(t.fullmatch(script) for t in _templates("mise/test_mise_only"))
         case ["-fic", script] if "/../" not in script:
             root = Path.home() / ".dotfiles"
             setup = (
@@ -169,9 +174,9 @@ def _zsh(args: list[str]) -> bool:
             return script == setup + versions or any(
                 t.fullmatch(script)
                 for name in (
-                    "shell/late-shell-path",
-                    "mise/mise-cli",
-                    "shell/local-modules-pyenv",
+                    "shell/test_late_shell_path",
+                    "mise/test_mise_cli",
+                    "shell/test_local_modules_pyenv",
                 )
                 for t in _templates(name)
             )
@@ -268,7 +273,7 @@ def _external(binary: str, args: list[str]) -> bool:
         ] and _prompt(args[-1], "$")
     path = Path(binary)
     if path.parent == ROOT / "bin/mise-cli":
-        return path.name in _assigned("mise/mise-cli", "NAMES") and args in (
+        return path.name in _assigned("mise/test_mise_cli", "NAMES") and args in (
             [],
             ["a b", "", "--version"],
         )

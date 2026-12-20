@@ -18,7 +18,7 @@ run_process = process_api["run_process"]
 check_output = process_api["check_output"]
 
 ROOT = Path(__file__).resolve().parents[2]
-fixtures = runpy.run_path(str(ROOT / "tests/pii/pii.py"))
+fixtures = runpy.run_path(str(ROOT / "tests/pii/test_pii.py"))
 MARKER = "synthetic-private-term"
 
 
@@ -55,7 +55,7 @@ class PrekTests(unittest.TestCase):
             "bin/check-commit-message",
             "bin/check-supply-chain",
             "lib/public_skills.py",
-            "bin/check-tool-versions",
+            "lib/tool_versions.py",
         ):
             shutil.copyfile(ROOT / name, self.repo / name)
         # Seed only the staged allowlist and inert placeholders before enabling hooks.
@@ -71,9 +71,28 @@ class PrekTests(unittest.TestCase):
             target.touch()
         self.git("add", "-f", "--", "bin/dotfiles", "nix", ".pre-commit-config.yaml")
         self.git("commit", "-qm", "fixture")
-        # Resolve mise before switching to the empty fixture HOME.
-        prek = check_output(
-            ["/opt/homebrew/bin/mise", "which", "prek"],
+        shutil.copy2(ROOT / "bin/lint", self.repo / "bin/lint")
+        shutil.copyfile(ROOT / ".editorconfig", self.repo / ".editorconfig")
+        tools = case.home / "tools"
+        tools.mkdir()
+        (tools / "editorconfig-checker").symlink_to(self._tool("editorconfig-checker"))
+        self.env["PATH"] = f"{tools}:{self.env['PATH']}"
+        prek = self._tool("prek")
+        for stage in ("pre-commit", "commit-msg"):
+            run_process(
+                [prek, "install", "--hook-type", stage],
+                cwd=self.repo,
+                env=self.env,
+                check=True,
+                capture_output=True,
+                timeout=20,
+            )
+
+    @staticmethod
+    def _tool(name: str) -> str:
+        """Resolve pinned tools offline outside the synthetic HOME."""
+        binary = check_output(
+            ["/opt/homebrew/bin/mise", "which", name],
             cwd=ROOT,
             env={
                 "HOME": str(Path.home()),
@@ -87,24 +106,16 @@ class PrekTests(unittest.TestCase):
             timeout=10,
         ).strip()
         assert_that(
-            Path(prek).is_absolute() and Path(prek).is_file(),
+            Path(binary).is_absolute() and Path(binary).is_file(),
             equal_to(obj=True),
-            "The pinned prek executable must be installed",
+            f"The pinned {name} executable must be installed",
         )
-        for stage in ("pre-commit", "commit-msg"):
-            run_process(
-                [prek, "install", "--hook-type", stage],
-                cwd=self.repo,
-                env=self.env,
-                check=True,
-                capture_output=True,
-                timeout=20,
-            )
+        return binary
 
     def attempt(self, content: str, subject: str, expected: str | None = None) -> None:
         """Check whether the fixture commit is accepted or rejected."""
         before = self.git("rev-parse", "HEAD")
-        (self.repo / "fixture").write_text(content)
+        (self.repo / "fixture").write_text(content + "\n")
         self.git("add", "--", "fixture")
         result = run_process(
             ["/usr/bin/git", "commit", "-q", "-F", "-"],

@@ -68,7 +68,8 @@ class DoctorTests(unittest.TestCase):
             "tool_commands.py",
             "dotfiles",
             "dotfiles-doctor",
-            "check-tool-versions",
+            "tool_versions.py",
+            "__init__.py",
             "dotfiles-pii",
             "dotfiles-secrets",
             "check-public-commit",
@@ -78,6 +79,11 @@ class DoctorTests(unittest.TestCase):
         ):
             folder = "lib" if name.endswith(".py") else "bin"
             shutil.copyfile(ROOT / folder / name, self.root / folder / name)
+        shutil.copytree(
+            ROOT / "lib/doctor",
+            self.root / "lib/doctor",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
         self.config = self.root / "config/mise/config.toml"
         self.config.write_text('[tools]\nnode="24.24.0"\n"npm:openwiki"="0.5.2"\n')
         self.data = self.home / ".local/share/mise"
@@ -325,7 +331,7 @@ class DoctorTests(unittest.TestCase):
                 )
 
         with (
-            patch.dict(diagnose.__globals__, paths),
+            patch.multiple("lib.doctor.darwin", **paths),
             patch.object(sys, "platform", "darwin"),
             patch(
                 "pwd.getpwuid",
@@ -562,7 +568,7 @@ class DoctorTests(unittest.TestCase):
         assert_that("Summary:", is_in(result.stdout))
         assert_that(bool((self.home / ".local/state").exists()), equal_to(obj=False))
         assert_that(bool(list(self.root.rglob("__pycache__"))), equal_to(obj=False))
-        (self.root / "bin/check-tool-versions").unlink()
+        (self.root / "lib/tool_versions.py").unlink()
         result = run_process(
             [sys.executable, "-I", "-B", str(self.root / "bin/dotfiles"), "doctor"],
             check=False,
@@ -577,7 +583,7 @@ class DoctorTests(unittest.TestCase):
 
     def test_incomplete_diagnostic_returns_two(self) -> None:
         """Verify incomplete diagnostic returns two."""
-        (self.root / "bin/check-tool-versions").unlink()
+        (self.root / "lib/tool_versions.py").unlink()
         status, text = self.run_doctor()
         assert_that(status, equal_to(2))
         assert_that("could not complete", is_in(text))

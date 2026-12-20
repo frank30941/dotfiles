@@ -20,7 +20,7 @@
 
 啟動、後段與 mise 回呼均保留呼叫端前綴、已啟用的虛擬環境及 `.local/bin`，再放入此目錄；不前置固定 Node bin，也不把整個 mise shims 提前影響其他工具。入口沿用 `MISE_DATA_DIR`，未指定時使用 `$HOME/.local/share/mise`。這些入口不額外限制正常使用時的 mise 行為；受控驗證才停用 hooks、env 與自動安裝。
 
-`python3 -B tests/mise/mise-cli.py` 以替身檢查轉交行為與三階段命令解析，不啟動實際 CLI。實際 mise 選版另以隔離設定與暫存專案驗證，不讀業務專案。回復單一工具時依下方各工具指引處理，不移除整段 `bin/mise-cli` PATH；舊副本已移除且備份已清除者，須另行審閱重新安裝方案。既有 shell 需以乾淨環境重新確認來源。
+`python3 -B tests/mise/test_mise_cli.py` 以替身檢查轉交行為與三階段命令解析，不啟動實際 CLI。實際 mise 選版另以隔離設定與暫存專案驗證，不讀業務專案。回復單一工具時依下方各工具指引處理，不移除整段 `bin/mise-cli` PATH；舊副本已移除且備份已清除者，須另行審閱重新安裝方案。既有 shell 需以乾淨環境重新確認來源。
 
 ## OpenWiki 來源與回復
 
@@ -50,7 +50,7 @@ adr、GitNexus、gws 與 Yarn 由 mise 的 npm backend 管理，版本見 [開�
 - gws 先確認執行檔來源與雜湊，避免首次啟動補下載。Yarn 只核對選版，不執行 `corepack enable`。
 - 比對 package metadata、原生元件來源與雜湊。主套件版本相同仍可能解析出不同間接依賴。
 
-`npm:corepack` 必須列在 `pnpm` 宣告之後，讓全域 `pnpm`／`pnpx` 繼續選用專用 pnpm 安裝。`tests/mise/mise-selection.py` 用合成安裝與暫存專案驗證此順序及 CLI override，不執行工具或業務設定。`corepack` 命令仍由 Node 24.24.0 內附的 0.37.0 提供；`config/mise/retained-cli.toml` 僅記錄這項內附版本，供 doctor 檢查，不是另一份安裝宣告。Corepack 版本不是 Yarn 實際版本。
+`npm:corepack` 必須列在 `pnpm` 宣告之後，讓全域 `pnpm`／`pnpx` 繼續選用專用 pnpm 安裝。`tests/mise/test_mise_selection.py` 用合成安裝與暫存專案驗證此順序及 CLI override，不執行工具或業務設定。`corepack` 命令仍由 Node 24.24.0 內附的 0.37.0 提供；`config/mise/retained-cli.toml` 僅記錄這項內附版本，供 doctor 檢查，不是另一份安裝宣告。Corepack 版本不是 Yarn 實際版本。
 
 回復方式見 [Runbook](../tool-management-runbook.md#node-回復步驟)。請保留轉接入口與私人設定。
 
@@ -80,8 +80,8 @@ Pi 的一般 `--help` 路徑會先建立 runtime 並取得擴充資訊，不能�
 ```sh
 ~/.dotfiles/bin/lint --repo
 python3 ~/.dotfiles/tests/mise/mise-tools.py
-~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/governance/tool-versions.py
-~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/governance/commit-policy.py
+~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/governance/test_tool_versions.py
+~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/governance/test_commit_policy.py
 python3 ~/.dotfiles/tests/mise/mise-shells.py
 ~/.dotfiles/bin/lint --path-test
 ```
@@ -90,7 +90,7 @@ doctor 與 `bin/lint` 共用 `bin/check-tool-versions` 的固定版本規則，�
 
 [pre-commit 配置](../../.pre-commit-config.yaml)重用版本規則，並比較 HEAD 與暫存內容，防止仍保留的工具刪除或清空既有 `checksum`。其中的供應鏈規則在 `prek run` 與 `prek run --all-files` 都讀取暫存內容；正常改版並更新 checksum、或完整移除工具可通過。這不驗證雜湊是否符合上游產物；Nix 語法 hook 的檔案範圍另見[提交前檢查](../supply-chain-security.md#提交前檢查)。
 
-pnpm 使用 npm backend。12.30.1 的 pnpm 與 pnpx 使用原生執行檔。停用 npm 安裝腳本時，套件會保留沒有 shebang 的入口，zsh 可能無法直接執行。先核對平台套件與安裝腳本，再用該版 Node 在隔離環境執行 pnpm 套件的 `install.js`，確認兩個入口與平台套件的執行檔相同。不應執行 `corepack enable pnpm`，以免新增的連結遮蔽 mise。Node 另由 `tests/mise/mise-selection.py` 驗證全域與專案選版；轉接入口與 PATH 使用替身測試。測試不載入私人 `.zshrc`；pnpx 以假的 Node 離線測試啟動，不下載套件。
+pnpm 使用 npm backend。12.30.1 的 pnpm 與 pnpx 使用原生執行檔。停用 npm 安裝腳本時，套件會保留沒有 shebang 的入口，zsh 可能無法直接執行。先核對平台套件與安裝腳本，再用該版 Node 在隔離環境執行 pnpm 套件的 `install.js`，確認兩個入口與平台套件的執行檔相同。不應執行 `corepack enable pnpm`，以免新增的連結遮蔽 mise。Node 另由 `tests/mise/test_mise_selection.py` 驗證全域與專案選版；轉接入口與 PATH 使用替身測試。測試不載入私人 `.zshrc`；pnpx 以假的 Node 離線測試啟動，不下載套件。
 
 ## pnpm、Markdown 與 npm 的來源去重
 

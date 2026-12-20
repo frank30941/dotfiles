@@ -56,18 +56,18 @@
 | --- | --- |
 | 程式與設定 | `bin/lint`，包含 EditorConfig 全庫檢查 |
 | EditorConfig | `bin/lint --editorconfig`，可在後面指定相對於 repo 根目錄的檔案 |
-| [Repo、Agent 指令、Hook 與 mise 設定](docs/tools/alint.md) | 用 `bin/lint --repo` 檢查工作樹，或用 `bin/lint --repo-changed` 快速檢查變更 |
+| [Repo、Agent 指令與 mise 設定](docs/tools/alint.md) | 用 `bin/lint --repo` 檢查工作樹，或用 `bin/lint --repo-changed` 快速檢查變更 |
 | [第三方授權與 vendor](docs/tools/alint.md#第三方授權與-vendor) | 先跑 `bin/lint --repo`，再用 `python3 -IB tests/integrations/openviking-vendor.py` 核對來源與 SHA-256 |
 | [跨 Repo 治理基準](docs/governance.md) | 修改共用規則後用 `zsh -f tests/governance/alint-baseline.zsh` 驗證各種組合 |
 | [GitHub Actions](docs/tools/alint.md#github-actions) | `actionlint -shellcheck= .github/workflows/governance.yml`，規則回歸測試用 `zsh -f tests/governance/alint-policy.zsh` |
 | Python 嚴格檢查 | `bin/lint --ruff` 檢查 `bin/`、`lib/`、`integrations/`、`tests/`、`experiments/`，也可在指令後指定檔案 |
-| Shell 與 PATH | `bin/lint --path-test`、`python3 -B tests/shell/late-shell-path.py`、`.venv/bin/python -IB -m pytest tests/shell/local-modules-pyenv.py` |
+| Shell 與 PATH | `bin/lint --path-test`、`python3 -B tests/shell/test_late_shell_path.py`、`.venv/bin/python -IB -m pytest tests/shell/test_local_modules_pyenv.py` |
 | mise 宣告 | `python3 -IB tests/mise/mise-tools.py --repo` 檢查目前 checkout，省略 `--repo` 另查本機設定 |
-| mise 選版與入口 | `.venv/bin/python -IB -m pytest tests/mise/mise-selection.py`、`.venv/bin/python -IB -m pytest tests/mise/mise-only.py`、`python3 -B tests/mise/mise-cli.py` |
+| mise 選版與入口 | `.venv/bin/python -IB -m pytest tests/mise/test_mise_selection.py`、`.venv/bin/python -IB -m pytest tests/mise/test_mise_only.py`、`python3 -B tests/mise/test_mise_cli.py` |
 | [Agent 載入範圍與預算](docs/agent-governance.md#context-budget) | `python3 -IB tests/agents/context_budget.py`、`.venv/bin/python -IB -m pytest tests/agents/test_disclosure.py tests/integrations/test_pi_bridge.py`、`node integrations/openviking-mcp-readonly/synthetic-test.mjs` |
 | [Pi GPUI 隔離測試](docs/tools/pi-gpui-bridge.md#真實-gui-驗收) | `node --test tests/integrations/pi_gui_*_test.mjs` 跑離線回歸。桌面端另驗證沙箱與兩種 MCP 載入方式 |
-| Agent 初始化 | `.venv/bin/python -IB -m pytest tests/agents/context.py`、`.venv/bin/python -IB -m pytest tests/agents/agent-config.py`、[技能漸進式載入測試](docs/tools/agent-config.md#技能漸進式載入測試) |
-| 診斷與磁碟盤點 | `.venv/bin/python -IB -m pytest tests/doctor.py`、`.venv/bin/python -IB -m pytest tests/nix/disk-watch.py` |
+| Agent 初始化 | `.venv/bin/python -IB -m pytest tests/agents/test_context.py`、`.venv/bin/python -IB -m pytest tests/agents/test_agent_config.py`、[技能漸進式載入測試](docs/tools/agent-config.md#技能漸進式載入測試) |
+| 診斷與磁碟盤點 | `.venv/bin/python -IB -m pytest tests/test_doctor.py`、`.venv/bin/python -IB -m pytest tests/nix/test_disk_watch.py` |
 | 文件 | `markdownlint-cli2 README.md`，依實際變更指定檔案 |
 
 ### EditorConfig
@@ -87,7 +87,7 @@ uv pip check --offline --python .venv/bin/python
 uv run --no-sync --offline --no-python-downloads python -IB -m pytest -q
 ```
 
-pytest 預設執行離線測試，包含既有的 unittest 案例。指定單檔可用 `.venv/bin/python -IB -m pytest tests/doctor.py`。需要本機服務、Agent 或主機設定的測試請依各工具指南另行執行。測試用 PyHamcrest 比對結果，用 `pytest.raises` 驗證例外，以符合 S101、PT009 與 PT027。日常命令不依賴開發環境，Ruff 仍由 mise 管理。
+pytest 只自動收集 `tests/` 下的 `test_*.py`，包含既有的 unittest 案例。新增離線測試請沿用此命名。需讀取主機設定或啟動服務的腳本另取名稱，避免收集時執行。指定單檔可用 `.venv/bin/python -IB -m pytest tests/test_doctor.py`。需要本機服務、Agent 或主機設定的測試請依各工具指南另行執行。測試用 PyHamcrest 比對結果，用 `pytest.raises` 驗證例外，以符合 S101、PT009 與 PT027。日常命令不依賴開發環境，Ruff 仍由 mise 管理。
 
 ### 外部命令白名單
 

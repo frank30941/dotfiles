@@ -14,14 +14,14 @@
 從 repo 根目錄執行。無模型時可先驗證語料、錯誤處理、分組統計與既有格式規則。後者使用專案已驗證的 Gitleaks。案例刻意避開固定格式，因此這組結果不能推估格式規則的一般漏報率。
 
 ```sh
-.venv/bin/python -IB -m pytest tests/pii/pii-cases.py
-.venv/bin/python -IB -m pytest tests/pii/pii-metrics.py
-.venv/bin/python -IB -m pytest tests/pii/pii-semantic.py
-.venv/bin/python -IB -m pytest tests/pii/pii-challenge.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_cases.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_metrics.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_semantic.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_challenge.py
 python3 -IB experiments/pii-semantic/evaluate.py rules
 ```
 
-僅使用公開權重與推論程式採 Apache 2.0 的決策模型。先審閱 [版本與 SHA-256 清單](models.json)及上游程式。將各版本列出的檔案依相對路徑存放在 repo 外的專用目錄。不要將套件、權重、快取、推論原文或診斷報告提交到 Git。新增或更換模型須另行審閱與授權。
+僅使用公開權重與推論程式採 Apache 2.0 的決策模型。先審閱 [版本與 SHA-256 清單](../../lib/pii/models.json)及上游程式。將各版本列出的檔案依相對路徑存放在 repo 外的專用目錄。不要將套件、權重、快取、推論原文或診斷報告提交到 Git。新增或更換模型須另行審閱與授權。
 
 用對應的獨立環境執行 [evaluate.py](evaluate.py)。`PYTHON` 指向該環境的 Python 執行檔，`MODEL` 是清單的鍵，`MODEL_DIR` 是已下載的本機目錄，`DEVICE` 為 `cpu` 或 `mps`。程式先驗證合成資料及模型檔案，再從已核對的本機來源載入推論實作，不呼叫託管服務。
 
@@ -101,8 +101,8 @@ python3 -IB experiments/pii-semantic/challenge.py "$PYTHON" "$MODEL_DIR"
 從 repo 根目錄使用已審閱的絕對路徑執行。將 `dev` 換成 `holdout`、`replication` 或 `final` 可用目前版本重測各批資料。已看過的情境只能作為回歸測試。
 
 ```sh
-.venv/bin/python -IB -m pytest tests/pii/pii-instruction.py
-.venv/bin/python -IB -m pytest tests/pii/pii-paired.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_instruction.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_paired.py
 python3 -IB experiments/pii-semantic/paired.py dev "$PYTHON" "$MODEL_DIR"
 ```
 
@@ -135,8 +135,8 @@ python3 -IB experiments/pii-semantic/paired.py dev "$PYTHON" "$MODEL_DIR"
 - 從 repo 根目錄執行，使用上方重現環境的絕對路徑。兩份語料均核對 SHA-256，報告只輸出彙總統計及版本雜湊。日後若依據保留集調整規則，這批資料只能用於回歸測試。
 
 ```sh
-.venv/bin/python -IB -m pytest tests/pii/pii-activity.py
-.venv/bin/python -IB -m pytest tests/pii/pii-switch.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_activity.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_switch.py
 python3 -IB experiments/pii-semantic/switch.py dev "$PYTHON" "$MODEL_DIR"
 python3 -IB experiments/pii-semantic/switch.py holdout "$PYTHON" "$MODEL_DIR"
 ```

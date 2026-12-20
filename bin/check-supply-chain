@@ -15,9 +15,9 @@ process_api = runpy.run_path(
 run_process = process_api["run_process"]
 check_output = process_api["check_output"]
 
-check_version = runpy.run_path(str(Path(__file__).with_name("check-tool-versions")))[
-    "check_version"
-]
+check_version = runpy.run_path(
+    str(Path(__file__).resolve().parents[1] / "lib/tool_versions.py"),
+)["check_version"]
 
 
 def git(*args: str | Path) -> bytes:

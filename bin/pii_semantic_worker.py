@@ -13,7 +13,7 @@ MAX_BATCH = 32
 MAX_TEXT_BYTES = 1024
 COMMAND_LENGTH = 2
 
-EVALUATOR = Path(__file__).resolve().parents[1] / "experiments/pii-semantic/evaluate.py"
+SEMANTIC = Path(__file__).resolve().parents[1] / "lib/pii/semantic.py"
 MODEL = "Intern-Decision-0.8B"
 MAX_REQUEST = 256 * 1024  # Includes JSON escaping of 32 KiB of text.
 
@@ -65,10 +65,10 @@ def _validate_label(answer: object) -> str:
 def _predict_batch(directory: Path, batch: list[str]) -> bytes:
     """Commit the response only after prediction and snapshot cleanup succeed."""
     try:
-        evaluator = runpy.run_path(str(EVALUATOR))
+        semantic = runpy.run_path(str(SEMANTIC))
         with tempfile.TemporaryDirectory(prefix="semantic-") as tmp:
-            path = evaluator["checked_directory"](directory, MODEL, Path(tmp) / MODEL)
-            predict = evaluator["predictor"](MODEL, path, "cpu", reverse=False)
+            path = semantic["checked_directory"](directory, MODEL, Path(tmp) / MODEL)
+            predict = semantic["predictor"](MODEL, path, "cpu", reverse=False)
             labels = [_validate_label(predict(text)) for text in batch]
         return json.dumps(labels).encode("ascii") + b"\n"
     except BaseException as exc:

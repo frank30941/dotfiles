@@ -18,7 +18,7 @@ run_process = runpy.run_path(
 )["run_process"]
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURE = runpy.run_path(str(ROOT / "tests/pii/pii.py"))
+FIXTURE = runpy.run_path(str(ROOT / "tests/pii/test_pii.py"))
 NAME = "hidden-marker.md"
 WORKER = """
 import json
@@ -348,18 +348,14 @@ class AdvisoryTests(unittest.TestCase):
         """Verify real worker rejects unverified model."""
         self.fixture.write(NAME, "hidden-text", stage=True)
         shutil.copyfile(ROOT / "bin/pii_semantic_worker.py", self.worker)
-        directory = Path("experiments/pii-semantic")
-        (self.repo / directory).mkdir(parents=True)
-        for name in ("evaluate.py", "models.json"):
-            shutil.copyfile(ROOT / directory / name, self.repo / directory / name)
+        for name in ("semantic.py", "models.json"):
+            shutil.copyfile(ROOT / "lib/pii" / name, self.repo / "lib/pii" / name)
         assert_that("semantic=unavailable", is_in(self.check("ALLOW")))
 
     def check_worker_failure(self, evaluator: str, data: bytes) -> None:
         """Reject failed batches without emitting labels or diagnostic text."""
         shutil.copyfile(ROOT / "bin/pii_semantic_worker.py", self.worker)
-        directory = self.repo / "experiments/pii-semantic"
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / "evaluate.py").write_text(evaluator)
+        (self.repo / "lib/pii/semantic.py").write_text(evaluator)
         result = run_process(
             [sys.executable, "-IB", self.worker, self.model],
             check=False,
@@ -415,9 +411,7 @@ def predictor(name, path, device, reverse):
         """Verify real worker isolates predictor."""
         self.fixture.write(NAME, "hidden-text\n\nAnother paragraph", stage=True)
         shutil.copyfile(ROOT / "bin/pii_semantic_worker.py", self.worker)
-        directory = self.repo / "experiments/pii-semantic"
-        directory.mkdir(parents=True)
-        (directory / "evaluate.py").write_text("""
+        (self.repo / "lib/pii/semantic.py").write_text("""
 import os
 from pathlib import Path
 

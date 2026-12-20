@@ -58,15 +58,15 @@
 ## 驗收與限制
 
 ```sh
-.venv/bin/python -IB -m pytest tests/pii/privacy-policy.py
-.venv/bin/python -IB -m pytest tests/pii/pii.py
+.venv/bin/python -IB -m pytest tests/pii/test_privacy_policy.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii.py
 .venv/bin/python -IB -m pytest tests/pii/test_secrets.py
-.venv/bin/python -IB -m pytest tests/pii/pii-hooks.py
-.venv/bin/python -IB -m pytest tests/pii/pii-prek.py
-.venv/bin/python -IB -m pytest tests/doctor.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_hooks.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_prek.py
+.venv/bin/python -IB -m pytest tests/test_doctor.py
 ```
 
-`tests/pii/pii-prek.py` 先透過 mise 離線取得已安裝的 prek 路徑，只在暫存 repo 啟用 hooks。推送測試直接提供合成 stdin，不執行 `git push`。
+`tests/pii/test_pii_prek.py` 先透過 mise 離線取得已安裝的 prek 與 EditorConfig Checker 路徑，只在暫存 repo 啟用 hooks。推送測試直接提供合成 stdin，不執行 `git push`。
 
 僅在隔離的 HOME 與暫存 Git repo 使用合成資料驗證。正常範例須通過，已知高風險案例須攔截，例外不得放過其他行或路徑。測試要涵蓋部分暫存、歷史刪檔、權限異常、符號連結、工具失敗與輸出遮蔽。通用規則以常見文字格式為主，無法保證辨識混淆、封存或非 ASCII 格式。未抓取的遠端資料與不可達物件不在掃描範圍。`history` 與 `all` 不檢查 ref 名稱和附註標籤本身，`push` 會檢查本次更新的目的 ref 與附註標籤。
 
@@ -85,7 +85,7 @@ python3 -IB bin/dotfiles pii staged --semantic "$PYTHON" "$MODEL_DIR"
 ```
 
 - 只處理同次掃描的完整暫存 `.md` 內容，不讀未暫存的修改。依空行分段，每段最多 1024 個 UTF-8 位元組，長段優先按行拆分。跨段線索可能漏判。
-- [推論程序](../bin/pii_semantic_worker.py)透過標準輸入接收文字，不傳檔名與私人規則清單。程序依清單核對模型檔案的 SHA-256，通過後才載入模型。使用暫存 HOME、離線模式並限制 Python 網路呼叫。這些措施無法隔離原生程式碼，須信任本機環境與上游程式。
+- [推論程序](../bin/pii_semantic_worker.py)透過標準輸入接收文字，不傳檔名與私人規則清單。[共用推論模組](../lib/pii/semantic.py)依[模型清單](../lib/pii/models.json)核對模型檔案的 SHA-256，通過後才載入模型。使用暫存 HOME、離線模式並限制 Python 網路呼叫。這些措施無法隔離原生程式碼，須信任本機環境與上游程式。
 
 ### 核對審閱範圍
 
@@ -101,9 +101,9 @@ python3 -IB bin/dotfiles pii staged --semantic "$PYTHON" "$MODEL_DIR"
 離線驗證使用合成資料，無須下載模型。
 
 ```sh
-.venv/bin/python -IB -m pytest tests/pii/pii-chunks.py
-.venv/bin/python -IB -m pytest tests/pii/pii-activity.py
-.venv/bin/python -IB -m pytest tests/pii/pii-advisory.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_chunks.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_activity.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_advisory.py
 ```
 
 ## 後續階段

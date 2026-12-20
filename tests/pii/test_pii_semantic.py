@@ -243,8 +243,11 @@ class SemanticTests(unittest.TestCase):
         """Verify checked directory rejects modified source and isolates tokenizer."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
-            shutil.copyfile(SOURCE / "evaluate.py", root / "evaluate.py")
-            checked = runpy.run_path(str(root / "evaluate.py"))["checked_directory"]
+            shutil.copyfile(
+                SOURCE.parents[1] / "lib/pii/semantic.py",
+                root / "semantic.py",
+            )
+            checked = runpy.run_path(str(root / "semantic.py"))["checked_directory"]
             bundle = root / "bundle"
             bundle.mkdir()
             files = ["tokenizer.json", "inference.py", "model.safetensors"]
@@ -264,14 +267,14 @@ class SemanticTests(unittest.TestCase):
     def test_pinned_corpus_rejects_even_valid_json_changes(self) -> None:
         """Verify pinned corpus rejects even valid json changes."""
         with tempfile.TemporaryDirectory(prefix="semantic fixture ") as tmp:
-            for name in ("evaluate.py", "cases.json"):
-                shutil.copyfile(SOURCE / name, Path(tmp) / name)
             corpus = Path(tmp) / "cases.json"
-            load_cases = runpy.run_path(str(Path(tmp) / "evaluate.py"))["load_cases"]
-            assert_that(bool(load_cases()), equal_to(obj=True))
-            corpus.write_bytes(corpus.read_bytes() + b"\n")
-            with pytest.raises(ValueError, match=r"^$"):
-                load_cases()
+            shutil.copyfile(SOURCE / "cases.json", corpus)
+            load_cases = self.runner["load_cases"]
+            with patch.dict(load_cases.__globals__, HERE=Path(tmp)):
+                assert_that(bool(load_cases()), equal_to(obj=True))
+                corpus.write_bytes(corpus.read_bytes() + b"\n")
+                with pytest.raises(ValueError, match=r"^$"):
+                    load_cases()
 
 
 if __name__ == "__main__":

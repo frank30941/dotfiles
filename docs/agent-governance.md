@@ -40,7 +40,7 @@
 | 改動 | 主要來源 | 需同步核對的理由 |
 | --- | --- | --- |
 | 共用與專案指令 | 各自的 `AGENTS.md` | 共用層定義提交與推送分別授權。專案保留公開 repo 的底線及 Gitmoji 規範。改必要標題時核對 [專案規則](../governance/alint/project.yml) 與[合成測試](../tests/governance/alint-policy.zsh)，不逐句複製正文 |
-| 環境摘要 | [bin/dotfiles](../bin/dotfiles) 的 `context --summary` | [隔離測試](../tests/agents/context.py)核對子目錄、欄位順序與路徑保護 |
+| 環境摘要 | [bin/dotfiles](../bin/dotfiles) 的 `context --summary` | [隔離測試](../tests/agents/test_context.py)核對子目錄、欄位順序與路徑保護 |
 | 工具版本 | [mise 清單](../config/mise/development-tools.toml) | 只有指定版本與 backend 另設政策。一般版本格式由 [check-tool-versions](../bin/check-tool-versions) 驗證。合成案例不載入整份工具清單 |
 | alint 發行檔 | mise 與 [CI](../.github/workflows/governance.yml) | CI 核對 workflow 的版本與 mise 宣告是否相同。macOS 與 Linux 使用不同產物與雜湊，CI 在 checkout 前核對下載，不依賴 PR 內的安裝腳本 |
 | 第三方程式 | [來源紀錄](../integrations/openviking-mcp-readonly/UPSTREAM.txt)與[授權聲明](../THIRD_PARTY_NOTICES.md) | alint 核對登記與引用，[Python](../tests/integrations/openviking-vendor.py) 獨立核對確切檔案與雜湊 |

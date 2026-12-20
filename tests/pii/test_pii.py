@@ -358,6 +358,16 @@ class PiiTests(unittest.TestCase):
         self.git("commit", "-qm", "reviewed examples")
         self.check("history", "ALLOW", "excluded=4")
 
+        # The historical exception must not follow a renamed test.
+        renamed = "tests/governance/test_public_commit.py"
+        self.write(
+            renamed,
+            fixtures["tests/governance/public-commit.py"][0] + "\n",
+            stage=True,
+        )
+        self.check("staged", "BLOCK", "PII-001", "excluded=0")
+        self.write(renamed, "clean\n", stage=True)
+
         # Neither a copied line nor a changed line may inherit the exception.
         copies = [line for lines in fixtures.values() for line in lines]
         self.write(FILE, "\n".join(copies) + "\n", stage=True)

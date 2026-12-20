@@ -26,7 +26,7 @@ uv／pnpm 繼續由 mise 提供；Python 與專案套件依[現行指南](tools/
 
 ## 提交前檢查
 
-此 repo 的 pre-commit 先執行 [`bin/check-public-commit`](../bin/check-public-commit)。可在根目錄用 `python3 -IB bin/check-public-commit` 唯讀檢查，或用 `.venv/bin/python -IB -m pytest tests/governance/public-commit.py` 在暫存 repo 離線測試。
+此 repo 的 pre-commit 先執行 [`bin/check-public-commit`](../bin/check-public-commit)。可在根目錄用 `python3 -IB bin/check-public-commit` 唯讀檢查，或用 `.venv/bin/python -IB -m pytest tests/governance/test_public_commit.py` 在暫存 repo 離線測試。
 
 - **身分** 檢查從本 repo 的 Git 設定確認姓名與信箱來自[公開身分檔](setup/git-identities.md#dotfiles-公開提交)。作者與提交者都必須符合該檔，信箱限 GitHub noreply 格式。缺檔、權限錯誤或身分不符時停止。離線檢查無法驗證帳號所有權。
 - **私人路徑** 檢查當次 Git 索引的全部路徑，包含強制加入的私人 Git、SSH、工具設定、環境檔、金鑰及私人備份。保留 `.env.example` 與 `config/git/` 下四個共用設定入口。若被擋下，在本機用 `git diff --cached --name-only` 及 `git ls-files` 核對，僅取消誤加項目的暫存，保留原檔。
@@ -42,13 +42,13 @@ uv／pnpm 繼續由 mise 提供；Python 與專案套件依[現行指南](tools/
 | 公開技能 | 未列入清單的技能、缺少 `SKILL.md`、符號連結、資料庫檔名或不符規格的註冊資料 | 在同一筆提交更新清單、技能來源和對應的本機來源註冊資料 |
 | Nix 白名單 | 暫存的 `nix/` 檔案與暫存 `bin/dotfiles` 的 `FILES` 不符，或包含 symlink／submodule | 修改既有模組；新增或移除模組時一併審閱並暫存白名單變更 |
 
-[公開技能檢查](../lib/public_skills.py)將 [部署清單](../agent-config/local-skills.txt) 與 `agent-config/skills/` 的目錄及 UUID 註冊檔逐一比對。每份技能只能有一筆本機來源紀錄，來源路徑與分支欄位必須為空。清單和註冊資料一起變更時，仍須人工確認技能可以公開。測試使用合成技能與暫存 Git repo，見 [tests/governance/commit-policy.py](../tests/governance/commit-policy.py) 與 [tests/pii/pii-hooks.py](../tests/pii/pii-hooks.py)。
+[公開技能檢查](../lib/public_skills.py)將 [部署清單](../agent-config/local-skills.txt) 與 `agent-config/skills/` 的目錄及 UUID 註冊檔逐一比對。每份技能只能有一筆本機來源紀錄，來源路徑與分支欄位必須為空。清單和註冊資料一起變更時，仍須人工確認技能可以公開。測試使用合成技能與暫存 Git repo，見 [tests/governance/test_commit_policy.py](../tests/governance/test_commit_policy.py) 與 [tests/pii/test_pii_hooks.py](../tests/pii/test_pii_hooks.py)。
 
 checksum 規則只保護 mise 現有欄位，不驗證下載產物，也不解析 Nix 雜湊。沒有 checksum 的既有工具不會因此被擋。版本與 checksum 檢查涵蓋 repo 的 `config/mise/`，提交時也比對舊版 `mise/` 的宣告，不改業務專案 override。未暫存的草稿不影響提交檢查；建置前的 `preflight` 仍會檢查工作樹中的額外 Nix 檔案。
 
 供應鏈規則通過後，標準 local/system hook 以既有 `nix-instantiate --parse` 檢查 `nix/**/*.nix` 與 `homebrew/*.nix`。只解析語法，不求值、建置或啟用設定；前一項規則失敗即停止，不繼續解析未通過白名單的來源。
 
-從 repo 根目錄執行 `prek run` 檢查提交內容。`prek run --all-files` 的語法檢查會涵蓋所有已追蹤的匹配檔案；供應鏈規則、PII 與 Gitleaks 仍讀取暫存內容。回歸測試為 `.venv/bin/python -IB -m pytest tests/governance/tool-versions.py` 與 `.venv/bin/python -IB -m pytest tests/governance/commit-policy.py`。
+從 repo 根目錄執行 `prek run` 檢查提交內容。`prek run --all-files` 的語法檢查會涵蓋所有已追蹤的匹配檔案；供應鏈規則、PII 與 Gitleaks 仍讀取暫存內容。回歸測試為 `.venv/bin/python -IB -m pytest tests/governance/test_tool_versions.py` 與 `.venv/bin/python -IB -m pytest tests/governance/test_commit_policy.py`。
 
 ## Gitleaks 掃描
 

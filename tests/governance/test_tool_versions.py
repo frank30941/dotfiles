@@ -164,6 +164,8 @@ example = "latest"
                 "mise-only-exec",
             ):
                 shutil.copy2(ROOT / "bin" / name, root / "bin" / name)
+            (root / "lib").mkdir()
+            shutil.copy2(ROOT / "lib/tool_versions.py", root / "lib")
             (root / "config/mise/nested").mkdir(parents=True)
             shutil.copytree(
                 ROOT / "config/mise/gitleaks",
@@ -173,9 +175,16 @@ example = "latest"
             toolbin = root / "toolbin"
             toolbin.mkdir()
             (toolbin / "python3").symlink_to(sys.executable)
-            parser = toolbin / "nix-instantiate"
-            parser.write_text("#!/bin/sh\nexit 99\n")
-            parser.chmod(0o755)
+            # No tracked files or Nix inputs should reach these tools.
+            for tool in ("nix-instantiate", "editorconfig-checker"):
+                parser = toolbin / tool
+                parser.write_text("#!/bin/sh\nexit 99\n")
+                parser.chmod(0o755)
+            run_process(
+                ["/usr/bin/git", "init", "-q", "--template=", root],
+                env={"HOME": directory, "GIT_CONFIG_NOSYSTEM": "1"},
+                check=True,
+            )
             env = {"HOME": directory, "PATH": str(toolbin) + ":/usr/bin:/bin"}
             for version, status in (("latest", 1), ("1.2.3", 0)):
                 config.write_text(f'[tools]\n"npm:example" = "{version}"\n')
