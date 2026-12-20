@@ -147,56 +147,124 @@ example = "latest"
         assert_that(result.returncode, equal_to(1), str(result.stderr))
         assert_that("tools.toml", is_in(result.stderr))
 
+    def lint_fixture(self) -> tuple[Path, dict[str, str]]:
+        """Prepare a disposable checkout with offline lint tools."""
+        tmp = tempfile.TemporaryDirectory(prefix="dotfiles-lint-test-")
+        self.addCleanup(tmp.cleanup)
+        directory = tmp.name
+        root = Path(directory)
+        (root / "bin").mkdir()
+        for name in (
+            "lint",
+            "check-tool-versions",
+            "dotfiles",
+            "dotfiles-homebrew",
+            "dotfiles-secrets",
+            "cortex-mcp",
+            "mise-only-exec",
+        ):
+            shutil.copy2(ROOT / "bin" / name, root / "bin" / name)
+        (root / "lib").mkdir()
+        shutil.copy2(ROOT / "lib/tool_versions.py", root / "lib")
+        (root / "config/mise/nested").mkdir(parents=True)
+        shutil.copytree(
+            ROOT / "config/mise/gitleaks",
+            root / "config/mise/gitleaks",
+        )
+        toolbin = root / "toolbin"
+        toolbin.mkdir()
+        (toolbin / "python3").symlink_to(sys.executable)
+        # No tracked files or Nix inputs should reach these tools.
+        for tool in ("nix-instantiate", "editorconfig-checker"):
+            parser = toolbin / tool
+            parser.write_text("#!/bin/sh\nexit 99\n")
+            parser.chmod(0o755)
+        run_process(
+            ["/usr/bin/git", "init", "-q", "--template=", root],
+            env={"HOME": directory, "GIT_CONFIG_NOSYSTEM": "1"},
+            check=True,
+        )
+        env = {"HOME": directory, "PATH": str(toolbin) + ":/usr/bin:/bin"}
+        return root, env
+
     def test_lint_rejects_latest_in_new_nested_config(self) -> None:
         """Verify lint rejects latest in new nested config."""
-        with tempfile.TemporaryDirectory(prefix="dotfiles-lint-test-") as directory:
-            root = Path(directory)
-            (root / "bin").mkdir()
-            for name in (
-                "lint",
-                "check-tool-versions",
-                "dotfiles",
-                "dotfiles-homebrew",
-                "dotfiles-secrets",
-                "cortex-mcp",
-                "mise-only-exec",
-            ):
-                shutil.copy2(ROOT / "bin" / name, root / "bin" / name)
-            (root / "lib").mkdir()
-            shutil.copy2(ROOT / "lib/tool_versions.py", root / "lib")
-            (root / "config/mise/nested").mkdir(parents=True)
-            shutil.copytree(
-                ROOT / "config/mise/gitleaks",
-                root / "config/mise/gitleaks",
+        root, env = self.lint_fixture()
+        config = root / "config/mise/nested/new-tools.toml"
+        for version, status in (("latest", 1), ("1.2.3", 0)):
+            config.write_text(f'[tools]\n"npm:example" = "{version}"\n')
+            result = run_process(
+                ["/bin/zsh", "-f", str(root / "bin/lint")],
+                check=False,
+                env=env,
+                capture_output=True,
+                text=True,
             )
-            config = root / "config/mise/nested/new-tools.toml"
-            toolbin = root / "toolbin"
-            toolbin.mkdir()
-            (toolbin / "python3").symlink_to(sys.executable)
-            # No tracked files or Nix inputs should reach these tools.
-            for tool in ("nix-instantiate", "editorconfig-checker"):
-                parser = toolbin / tool
-                parser.write_text("#!/bin/sh\nexit 99\n")
-                parser.chmod(0o755)
-            run_process(
-                ["/usr/bin/git", "init", "-q", "--template=", root],
-                env={"HOME": directory, "GIT_CONFIG_NOSYSTEM": "1"},
-                check=True,
+            assert_that(result.returncode, equal_to(status), str(result.stderr))
+            if status:
+                assert_that("new-tools.toml", is_in(result.stderr))
+                assert_that("npm:example", is_in(result.stderr))
+
+    def test_editorconfig_skips_deleted_paths(self) -> None:
+        """Keep multiline names intact and propagate Git and checker failures."""
+        root, env = self.lint_fixture()
+        toolbin = root / "toolbin"
+        (root / "directory").mkdir()
+        tracked = "tracked file\nname.txt"
+        (root / tracked).write_text("fixture\n")
+        (root / "file-link").symlink_to(tracked)
+        (root / "dir-link").symlink_to("directory")
+        (root / "broken-link").symlink_to("deleted.txt")
+        git = toolbin / "git"
+        git.write_text(
+            "#!/bin/sh\n"
+            '[ "$*" = "ls-files -z" ] || exit 98\n'
+            "printf '%s\\0' 'deleted.txt' 'directory' 'tracked file\nname.txt'\n"
+            "printf '%s\\0' dir-link file-link broken-link\n"
+            'exit "${GIT_STATUS:-0}"\n',
+        )
+        git.chmod(0o755)
+        (toolbin / "editorconfig-checker").write_text(
+            "#!/bin/sh\n"
+            "shift 3\n"
+            '[ "$#" = 2 ] && [ "$1" = "tracked file\nname.txt" ] || exit 97\n'
+            '[ "$2" = file-link ] || exit 97\n'
+            "echo checked\n"
+            'exit "${CHECK_STATUS:-0}"\n',
+        )
+        for failure in ("", "CHECK_STATUS", "GIT_STATUS"):
+            result = run_process(
+                ["/bin/zsh", "-f", str(root / "bin/lint")],
+                check=False,
+                env=env | ({failure: "1"} if failure else {}),
+                capture_output=True,
+                text=True,
             )
-            env = {"HOME": directory, "PATH": str(toolbin) + ":/usr/bin:/bin"}
-            for version, status in (("latest", 1), ("1.2.3", 0)):
-                config.write_text(f'[tools]\n"npm:example" = "{version}"\n')
-                result = run_process(
-                    ["/bin/zsh", "-f", str(root / "bin/lint")],
-                    check=False,
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                )
-                assert_that(result.returncode, equal_to(status), str(result.stderr))
-                if status:
-                    assert_that("new-tools.toml", is_in(result.stderr))
-                    assert_that("npm:example", is_in(result.stderr))
+            assert_that(
+                result.returncode == 0,
+                equal_to(not failure),
+                result.stderr,
+            )
+            if not failure:
+                assert_that("checked", is_in(result.stdout))
+
+    def test_editorconfig_explicit_missing_file(self) -> None:
+        """Forward an explicit missing path and preserve the checker status."""
+        root, env = self.lint_fixture()
+        (root / "toolbin/editorconfig-checker").write_text(
+            "#!/bin/sh\n"
+            "shift 3\n"
+            '[ "$#" = 1 ] && [ "$1" = deleted.txt ] || exit 97\n'
+            "exit 42\n",
+        )
+        result = run_process(
+            ["/bin/zsh", "-f", str(root / "bin/lint"), "--editorconfig", "deleted.txt"],
+            check=False,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        assert_that(result.returncode, equal_to(42), result.stderr)
 
 
 if __name__ == "__main__":

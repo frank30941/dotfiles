@@ -64,7 +64,7 @@ Google Cloud SDK 由 Homebrew 提供。`gcloud`、`gsutil` 和 `bq` 直接使用
 | Python 嚴格檢查 | `bin/lint --ruff` 檢查 `bin/`、`lib/`、`integrations/`、`tests/`、`experiments/`，也可在指令後指定檔案 |
 | 初始化所需檔案、備份範例與 Zsh 語法 | `bin/lint --bootstrap` 檢查工作樹。用 `.venv/bin/python -IB -m pytest tests/governance/test_bootstrap_lint.py tests/governance/test_bootstrap_cli.py tests/governance/test_backup_example.py` 驗證暫存區判定和備份範例標記 |
 | 新機初始化與載入器 | `.venv/bin/python -IB -m pytest tests/shell/test_bootstrap.py`、`/bin/zsh -f tests/shell/migration-backup.zsh` |
-| Shell 與 PATH | `bin/lint --path-test`、`python3 -B tests/shell/test_late_shell_path.py` |
+| Shell 與 PATH | `bin/lint --path-test` 只測試 PATH，不需要 Nix。主機須有 macOS 的 `path_helper`、`/opt/homebrew/bin` 下的工具、mise shims 與 `~/.dotfiles/bin` 下的入口。另用 `python3 -B tests/shell/test_late_shell_path.py` 驗證後續載入行為 |
 | mise 宣告 | `python3 -IB tests/mise/mise-tools.py --repo` 檢查目前 checkout，省略 `--repo` 另查本機設定 |
 | mise 選版與入口 | `.venv/bin/python -IB -m pytest tests/mise/test_mise_selection.py`、`.venv/bin/python -IB -m pytest tests/mise/test_mise_only.py`、`python3 -B tests/mise/test_mise_cli.py` |
 | [Agent 載入範圍與預算](docs/agent-governance.md#context-budget) | `python3 -IB tests/agents/context_budget.py`、`.venv/bin/python -IB -m pytest tests/agents/test_disclosure.py tests/integrations/test_pi_bridge.py`、`node integrations/openviking-mcp-readonly/synthetic-test.mjs` |
@@ -77,7 +77,11 @@ Google Cloud SDK 由 Homebrew 提供。`gcloud`、`gsutil` 和 `bq` 直接使用
 
 本機使用 [mise 清單](config/mise/development-tools.toml) 固定的 EditorConfig Checker。首次使用前，確認 mise 已載入清單，取得授權後執行 `mise install github:editorconfig-checker/editorconfig-checker`。用 `editorconfig-checker -version` 確認版本。
 
-prek 檢查暫存的檔案，CI 與 `bin/lint` 檢查 Git 追蹤的檔案。三者都保留工具預設排除項目，並略過 OpenViking 的第三方 vendor 目錄。新增檔案尚未暫存時，請指定檔案路徑檢查。更新版本時一併核對 mise 和 CI 的發行檔與 SHA-256。
+prek 檢查暫存的檔案。CI 與 `bin/lint` 預設只檢查 Git 追蹤且仍存在的一般檔案，以及指向一般檔案的符號連結。工作樹中已刪除但尚未暫存的檔案、目錄、指向目錄的連結與失效連結都會略過。
+
+檢查未追蹤的新檔案時，請用 `bin/lint --editorconfig` 指定路徑。明確指定的路徑會直接交給檢查器，即使檔案不存在也不會略過。
+
+三者都保留工具預設排除項目，並略過 OpenViking 的第三方 vendor 目錄。更新版本時一併核對 mise 和 CI 的發行檔與 SHA-256。
 
 ### Python 開發環境
 

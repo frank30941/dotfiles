@@ -16,9 +16,13 @@ if (( $# == 1 )) && [[ $1 == --bootstrap ]]; then
   exit 0
 fi
 
+configure_mise_for_lint() {
+  export MISE_AUTO_INSTALL=0 MISE_NO_ENV=1 MISE_NO_HOOKS=1 MISE_OFFLINE=1
+}
+
 if (( $# == 1 )) && [[ $1 == --repo || $1 == --repo-changed ]]; then
   cd "$root"
-  export MISE_AUTO_INSTALL=0 MISE_NO_ENV=1 MISE_NO_HOOKS=1 MISE_OFFLINE=1
+  configure_mise_for_lint
   if (( ! $+commands[alint] )); then
     print -u2 'Missing required tool: asamarts/alint (see docs/tools/alint.md)'
     exit 127
@@ -32,7 +36,7 @@ if (( $# == 1 )) && [[ $1 == --repo || $1 == --repo-changed ]]; then
 fi
 
 check_editorconfig() {
-  export MISE_AUTO_INSTALL=0 MISE_NO_ENV=1 MISE_NO_HOOKS=1 MISE_OFFLINE=1
+  configure_mise_for_lint
   if (( ! $+commands[editorconfig-checker] )); then
     print -u2 'Missing editorconfig-checker (see README.md)'
     return 1
@@ -42,7 +46,14 @@ check_editorconfig() {
     "${checker[@]}" "$@"
   else
     setopt localoptions pipefail
-    git ls-files -z | xargs -0 -r "${checker[@]}"
+    local file
+    git ls-files -z |
+      while IFS= read -r -d '' file; do
+        # Follow symlinks only when their targets are regular files.
+        if [[ -f $file ]]; then
+          printf '%s\0' "$file"
+        fi
+      done | xargs -0 -r "${checker[@]}"
   fi
 }
 
@@ -59,7 +70,7 @@ if [[ ${1-} == --ruff ]]; then
     cd "$root"
     set -- bin lib integrations tests experiments
   fi
-  export MISE_AUTO_INSTALL=0 MISE_NO_ENV=1 MISE_NO_HOOKS=1 MISE_OFFLINE=1
+  configure_mise_for_lint
   options_ruff=(--config "$root/ruff.toml" --no-cache --output-format concise)
   result=0
   ruff check --no-fix "$options_ruff[@]" -- "$@" || result=$?
@@ -67,7 +78,11 @@ if [[ ${1-} == --ruff ]]; then
   exit "$result"
 fi
 
-if (( $# > 1 )) || { (( $# == 1 )) && [[ $1 != --path-test ]]; }; then
+if (( $# == 1 )) && [[ $1 == --path-test ]]; then
+  exec /bin/zsh -f "$root/tests/shell/shell-path.zsh"
+fi
+
+if (( $# )); then
   print -u2 'Usage: lint [--bootstrap | --repo | --repo-changed | --path-test | --editorconfig [FILE ...] | --ruff [FILE ...]]'
   exit 2
 fi
@@ -80,22 +95,21 @@ for tool in python3 nix-instantiate; do
 done
 
 command python3 -B "$root/bin/check-tool-versions"
-if (( ! $# )); then
-  (cd "$root" && check_editorconfig)
-fi
+(cd "$root" && check_editorconfig)
 
 check_zsh_syntax
 
-for file in "$root"/nix/**/*.nix(N.) "$root"/homebrew/*.nix(N.); do
+for file in "$root"/nix/**/*.nix(N.); do
   command nix-instantiate --parse "$file" > /dev/null
 done
 print 'PASS: Nix syntax'
 
-command python3 -c 'import ast, pathlib, sys; ast.parse(pathlib.Path(sys.argv[1]).read_text())' "$root/bin/dotfiles"
-command python3 -c 'import ast, pathlib, sys; ast.parse(pathlib.Path(sys.argv[1]).read_text())' "$root/bin/dotfiles-homebrew"
-command python3 -IB -c 'import ast, pathlib, sys; ast.parse(pathlib.Path(sys.argv[1]).read_text())' "$root/bin/dotfiles-secrets"
-print 'PASS: Python syntax'
+command python3 -IB - "$root/bin/dotfiles" "$root/bin/dotfiles-homebrew" "$root/bin/dotfiles-secrets" <<'PY'
+import ast
+import sys
+from pathlib import Path
 
-if (( $# == 1 )); then
-  /bin/zsh -f "$root/tests/shell/shell-path.zsh"
-fi
+for filename in sys.argv[1:]:
+    ast.parse(Path(filename).read_text(), filename=filename)
+PY
+print 'PASS: Python syntax'

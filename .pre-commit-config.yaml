@@ -36,7 +36,7 @@ repos:
         name: Check Nix syntax
         entry: nix-instantiate --parse
         language: system
-        files: ^(nix/.*|homebrew/[^/]+)\.nix$
+        files: ^nix/.*\.nix$
         types: [file]
       - id: bootstrap-contract
         name: Check staged bootstrap dependencies and backup example

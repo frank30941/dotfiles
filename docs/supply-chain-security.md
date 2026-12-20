@@ -46,7 +46,7 @@ uv／pnpm 繼續由 mise 提供；Python 與專案套件依[現行指南](tools/
 
 checksum 規則只保護 mise 現有欄位，不驗證下載產物，也不解析 Nix 雜湊。沒有 checksum 的既有工具不會因此被擋。版本與 checksum 檢查涵蓋 repo 的 `config/mise/`，提交時也比對舊版 `mise/` 的宣告，不改業務專案 override。未暫存的草稿不影響提交檢查；建置前的 `preflight` 仍會檢查工作樹中的額外 Nix 檔案。
 
-供應鏈規則通過後，標準 local/system hook 以既有 `nix-instantiate --parse` 檢查 `nix/**/*.nix` 與 `homebrew/*.nix`。只解析語法，不求值、建置或啟用設定；前一項規則失敗即停止，不繼續解析未通過白名單的來源。
+供應鏈規則通過後，標準 local/system hook 以既有 `nix-instantiate --parse` 檢查 `nix/` 及其子目錄下的所有 `.nix` 檔案。只解析語法，不求值、建置或啟用設定；前一項規則失敗即停止，不繼續解析未通過白名單的來源。
 
 從 repo 根目錄執行 `prek run` 檢查提交內容。`prek run --all-files` 的語法檢查會涵蓋所有已追蹤的匹配檔案；供應鏈規則、PII 與 Gitleaks 仍讀取暫存內容。回歸測試為 `.venv/bin/python -IB -m pytest tests/governance/test_tool_versions.py` 與 `.venv/bin/python -IB -m pytest tests/governance/test_commit_policy.py`。
 

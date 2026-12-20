@@ -153,8 +153,8 @@ def _zsh(args: list[str]) -> bool:
         "command -v uv uvx pnpm pnpx; uv --version; uvx --version; pnpm --version"
     )
     match args:
-        case ["-f", script]:
-            return script == str(ROOT / "bin/cortex-mcp") or _temporary(
+        case ["-f", script] | ["-f", script, "--editorconfig", "deleted.txt"]:
+            return args == ["-f", str(ROOT / "bin/cortex-mcp")] or _temporary(
                 script,
                 r"dotfiles-lint-test-[a-z0-9_]+/bin/lint",
             )
