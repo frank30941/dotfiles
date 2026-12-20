@@ -65,7 +65,7 @@ checksum 規則只保護 mise 現有欄位，不驗證下載產物，也不解�
 
 結束碼 `0` 表示通過，`1` 表示有待審查的命中，`2` 表示工具或掃描異常。命中只顯示模式、路徑雜湊前 12 碼、行號與規則。用 `printf '%s' '相對路徑' | shasum -a 256` 比對 `path-id`，提交本身則以 `commit:` 加上物件 ID 前 12 碼計算。掃描不驗證憑證有效性，也無法保證找出所有秘密。
 
-僅接受 `generic-api-key` 的兩筆校驗碼誤報，分別是 `tests/integrations/openviking-vendor.py` 的 `credentials.mjs` 和 `experiments/agent-queue/go.sum` 的 `go.temporal.io/api v1.63.5`。僅 `history` 掃描也接受搬移前的 `tests/openviking-vendor.py` 中同一行校驗碼。路徑、規則、完整單行 SHA-256 必須同時符合。改版後先審閱命中，再更新例外並執行 `.venv/bin/python -IB -m pytest tests/pii/test_secrets.py` 離線驗證。
+所有掃描模式都接受 `tests/integrations/openviking-vendor.py` 中 `credentials.mjs` 校驗碼的 `generic-api-key` 誤報。只有 `history` 額外接受搬移前 `tests/openviking-vendor.py` 的同一行校驗碼，以及已移除的 `experiments/agent-queue/go.sum` 中 `go.temporal.io/api v1.63.5` 的校驗碼。每筆例外都須同時符合路徑、規則與完整單行 SHA-256。改版後先審閱命中，再更新例外並執行 `.venv/bin/python -IB -m pytest tests/pii/test_secrets.py` 離線驗證。
 
 ## 後續唯讀盤點
 
