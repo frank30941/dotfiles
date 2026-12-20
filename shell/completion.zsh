@@ -7,12 +7,10 @@ if (( ! $+functions[compdef] )); then
   compinit || return $?
 fi
 
-# 不執行 gcloud/task 產生補全；SDK 僅載入一次，task 使用 fpath 內既有補全。
-if [[ ${_DOTFILES_GCLOUD_COMPLETION_LOADED:-0} != 1 ]] && \
-    [[ -r "$HOME/google-cloud-sdk/completion.zsh.inc" ]] && \
+# Homebrew 的 SDK 腳本一次註冊 gcloud、gsutil 和 bq。
+if [[ ${_DOTFILES_GCLOUD_COMPLETION_LOADED:-0} != 1 &&
+      -r /opt/homebrew/share/google-cloud-sdk/completion.zsh.inc ]] &&
     command -v gcloud >/dev/null 2>&1; then
-  source "$HOME/google-cloud-sdk/completion.zsh.inc" || return $?
+  source /opt/homebrew/share/google-cloud-sdk/completion.zsh.inc || return $?
   typeset -g _DOTFILES_GCLOUD_COMPLETION_LOADED=1
 fi
-
-return 0

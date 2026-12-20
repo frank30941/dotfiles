@@ -271,9 +271,10 @@ for hook in $chpwd_functions; do "$hook"; done
             "shell/gcloud-path-init.zsh",
             [("$HOME/google-cloud-sdk/path.zsh.inc", sdk_path)],
         )
+        sdk_script = "/opt/homebrew/share/google-cloud-sdk/completion.zsh.inc"
         completion = self.module(
             "shell/completion.zsh",
-            [("$HOME/google-cloud-sdk/completion.zsh.inc", sdk_completion)],
+            [(sdk_script, sdk_completion)],
         )
         mage_module = self.module("shell/mage-completion.zsh")
         async_module = self.module(
