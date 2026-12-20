@@ -1,6 +1,6 @@
 # Dotfiles
 
-這個 repo 管理 `~/.dotfiles` 的非機密設定。先讀 [AGENTS.md](AGENTS.md) 確認操作邊界，再依任務查[設定來源](#設定來源)。新機移轉從 [macOS 指南](docs/setup/macos-migration.md) 開始。
+這個 repo 管理 `~/.dotfiles` 的非機密設定。先讀 [AGENTS.md](AGENTS.md) 確認操作邊界，再依任務查[設定來源](#設定來源)。新機先依 [macOS 指南](docs/setup/macos-migration.md) 預演並備份，再用 `bootstrap` 建立缺少的 Zsh 載入器，最後用 `verify` 核對。選配項目見[模組邊界](ARCHITECTURE.md#核心與選配模組)。
 
 ## 專案目錄
 
@@ -32,7 +32,7 @@
 | Agent 規則與環境查詢 | `AGENTS.md`、`agent-config/AGENTS.md`、[Skills Manager 部署](docs/tools/agent-config.md#檢查套用與回復)、`bin/dotfiles` | [共用設定](docs/tools/agent-config.md)與專案指令分開驗證 |
 | Pi GPUI Bridge | [通用程式與部署工具](integrations/pi-gpui-bridge/) | [先預演再套用](docs/tools/pi-gpui-bridge.md)，專案設定與任務留在本機 |
 | zsh 啟動、PATH、aliases 與補全 | `shell/` | `~/.zshenv`、`~/.zprofile` 引用來源，下次載入生效。私人設定與 `.zshrc` 留在 repo 外 |
-| 開發工具與 Python | `config/mise/config.toml`、`config/mise/development-tools.toml`、`config/uv/uv.toml` | 保留全域 Node 24.24.0、專案 override 和 uv 的 `only-managed`，不改寫 shell 的 `python3` |
+| 開發工具與 Python | `config/mise/config.toml`、[全域工具版本](config/mise/development-tools.toml)、`config/uv/uv.toml` | 保留全域 Node 版本、專案 override 和 uv 的 `only-managed`，不改寫 shell 的 `python3` |
 | Homebrew 與系統排程 | `nix/homebrew-manifest.nix`、`nix/modules/darwin/` | 由 nix-darwin 套用。保留 `bin/dotfiles-homebrew` 相容入口，不自行升級、清理或信任 tap |
 | 終端外觀與 Git 身分 | `config/starship/starship.toml`、`config/ghostty/config.ghostty`、`config/git/` | 修改來源，保留各 repo 的 Git 身分 |
 | 本機工具設定驗證 | [GitNexus](lib/gitnexus/local.py)、[OpenViking](integrations/openviking-mcp-readonly/bridge.mjs) | `~/.config/dotfiles-local-tools/`（`0700`）與其中的 `gitnexus.json`、[`gitnexus-runtime.json`](docs/setup/macos-migration.md#本機工具設定)、`openviking.json`（`0600`）須由目前使用者擁有，勿納入 Git |
@@ -62,6 +62,8 @@ Google Cloud SDK 由 Homebrew 提供。`gcloud`、`gsutil` 和 `bq` 直接使用
 | [跨 Repo 治理基準](docs/governance.md) | 修改共用規則後用 `zsh -f tests/governance/alint-baseline.zsh` 驗證各種組合 |
 | [GitHub Actions](docs/tools/alint.md#github-actions) | `actionlint -shellcheck= .github/workflows/governance.yml`，規則回歸測試用 `zsh -f tests/governance/alint-policy.zsh` |
 | Python 嚴格檢查 | `bin/lint --ruff` 檢查 `bin/`、`lib/`、`integrations/`、`tests/`、`experiments/`，也可在指令後指定檔案 |
+| 初始化所需檔案、備份範例與 Zsh 語法 | `bin/lint --bootstrap` 檢查工作樹。用 `.venv/bin/python -IB -m pytest tests/governance/test_bootstrap_lint.py tests/governance/test_bootstrap_cli.py tests/governance/test_backup_example.py` 驗證暫存區判定和備份範例標記 |
+| 新機初始化與載入器 | `.venv/bin/python -IB -m pytest tests/shell/test_bootstrap.py`、`/bin/zsh -f tests/shell/migration-backup.zsh` |
 | Shell 與 PATH | `bin/lint --path-test`、`python3 -B tests/shell/test_late_shell_path.py` |
 | mise 宣告 | `python3 -IB tests/mise/mise-tools.py --repo` 檢查目前 checkout，省略 `--repo` 另查本機設定 |
 | mise 選版與入口 | `.venv/bin/python -IB -m pytest tests/mise/test_mise_selection.py`、`.venv/bin/python -IB -m pytest tests/mise/test_mise_only.py`、`python3 -B tests/mise/test_mise_cli.py` |
@@ -114,6 +116,12 @@ Python 程式透過 [checked_process.py](lib/checked_process.py) 依各工具的
 | 整合測試 | 測試需啟動實際 CLI、wrapper 和隔離環境中的腳本。Git 單一路徑操作可用 NUL 分隔的標準輸入，`check-ignore` 則保留原本的輸出格式。 |
 
 ## 提交規範
+
+每次提交都會執行 `python3 -IB bin/check-bootstrap --staged`，包含只刪除或重新命名檔案的提交。檢查會核對暫存區內的必要檔案、測試相依檔，以及 `bin/dotfiles` 和 `bin/lint` 的執行權限（Git 模式 `100755`）。CI 會在完整 checkout 執行 `bin/lint --bootstrap`，並獨立回報 repo 規則檢查結果。
+
+手動執行 `--staged` 時，Git 查詢以 `bin/check-bootstrap` 所在專案的根目錄為準。從子目錄執行也會檢查完整暫存區。若 `lib/backup_example.py` 的工作樹與暫存版本不同，檢查會在載入解析器前停止。請先核對兩份差異，確認要提交的版本後再重跑。指南本身仍以暫存內容為準。
+
+[移轉指南](docs/setup/macos-migration.md)的備份範例須保留唯一一組 `migration-backup:start` 與 `migration-backup:end` 標記。檢查程式與[隔離測試](tests/shell/migration-backup.zsh)共用[擷取規則](lib/backup_example.py)。若 SHA-256 不符，先審閱標記內的範例，再更新測試中的摘要並重跑。
 
 prek 會依 [Ruff 設定](ruff.toml) 檢查每個暫存的 Python 檔案全文，包含 `bin/` 下未加副檔名的 Python 程式。`ruff check` 和 `ruff format --check` 都通過才能提交。兩項檢查都不會改寫檔案。規則採用 `ALL`，互斥規則保留 D211 和 D212。COM812 仍檢查結尾逗號，新增多行參數時須同時確認格式。
 

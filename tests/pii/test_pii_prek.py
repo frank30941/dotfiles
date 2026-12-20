@@ -58,7 +58,12 @@ class PrekTests(unittest.TestCase):
             "lib/tool_versions.py",
         ):
             shutil.copyfile(ROOT / name, self.repo / name)
-        # Seed only the staged allowlist and inert placeholders before enabling hooks.
+        # Stage the complete bootstrap contract before installing the hooks.
+        for name in runpy.run_path(str(ROOT / "bin/check-bootstrap"))["REQUIRED"]:
+            target = self.repo / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / name, target)
+            self.git("add", "-f", "--", name)
         tree = ast.parse((self.repo / "bin/dotfiles").read_text())
         files = next(
             ast.literal_eval(n.value)
@@ -71,7 +76,6 @@ class PrekTests(unittest.TestCase):
             target.touch()
         self.git("add", "-f", "--", "bin/dotfiles", "nix", ".pre-commit-config.yaml")
         self.git("commit", "-qm", "fixture")
-        shutil.copy2(ROOT / "bin/lint", self.repo / "bin/lint")
         shutil.copyfile(ROOT / ".editorconfig", self.repo / ".editorconfig")
         tools = case.home / "tools"
         tools.mkdir()
@@ -114,9 +118,13 @@ class PrekTests(unittest.TestCase):
 
     def attempt(self, content: str, subject: str, expected: str | None = None) -> None:
         """Check whether the fixture commit is accepted or rejected."""
-        before = self.git("rev-parse", "HEAD")
         (self.repo / "fixture").write_text(content + "\n")
         self.git("add", "--", "fixture")
+        self.attempt_staged(subject, expected)
+
+    def attempt_staged(self, subject: str, expected: str | None) -> None:
+        """Exercise the installed hooks with only the current index changes."""
+        before = self.git("rev-parse", "HEAD")
         result = run_process(
             ["/usr/bin/git", "commit", "-q", "-F", "-"],
             input=subject.encode(),
@@ -142,6 +150,16 @@ class PrekTests(unittest.TestCase):
         )
         if expected:
             assert_that(expected, is_in(output))
+
+    def test_bootstrap_deletion_and_rename(self) -> None:
+        """Reject a lone deletion and a rename outside the bootstrap paths."""
+        name = "lib/context.py"
+        subject = "✨ Update synthetic fixture"
+        self.git("rm", "-q", "--", name)
+        self.attempt_staged(subject, name)
+        shutil.copyfile(ROOT / name, self.repo / "renamed")
+        self.git("add", "--", "renamed")
+        self.attempt_staged(subject, name)
 
     def test_git_commit(self) -> None:
         """Verify git commit."""

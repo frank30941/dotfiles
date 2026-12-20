@@ -38,11 +38,17 @@ repos:
         language: system
         files: ^(nix/.*|homebrew/[^/]+)\.nix$
         types: [file]
+      - id: bootstrap-contract
+        name: Check staged bootstrap dependencies and backup example
+        entry: python3 -IB bin/check-bootstrap --staged
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: zsh-syntax
         name: Check zsh syntax
         language: system
         entry: sh -c 'for file do /bin/zsh -fn "$file" || exit 1; done' --
-        files: '^shell/(.*\.zsh|zshenv|zprofile|zshrc)$'
+        files: '^(shell/(.*\.zsh|zshenv|zprofile|zshrc)|tests/.*\.zsh|bin/(lint|cortex-mcp|mise-only-exec)|config/mise/gitleaks/install\.zsh)$'
         types: [file]
       - id: ruff
         name: Check Python lint and formatting

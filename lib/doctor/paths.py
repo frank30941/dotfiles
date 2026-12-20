@@ -6,6 +6,8 @@ import stat
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from lib.shell_loaders import LOADERS, loader_state, uses_home
+
 MIN_INSTALL_PARTS = 2
 TOOL_SPECS = {
     "adr": ("npm:adr", "npm-adr", "adr"),
@@ -54,29 +56,22 @@ def check_home_loaders(
     report: Callable,
 ) -> None:
     """Inspect shell loader locations without sourcing user files."""
-    for name in ("zshenv", "zprofile"):
+    for name, expected in LOADERS.items():
         entry = home / f".{name}"
-        expected = f'source "$HOME/.dotfiles/shell/{name}"\n'.encode()
         try:
-            if env.get("ZDOTDIR") and Path(env["ZDOTDIR"]).resolve() != home.resolve():
+            if not uses_home(home, env):
                 report(
                     "UNKNOWN",
                     entry.name,
-                    "ZDOTDIR selects another directory; not inspected",
+                    "ZDOTDIR could not be confirmed as HOME; not inspected",
                 )
                 continue
-            info = entry.lstat()
-            if not stat.S_ISREG(info.st_mode) or info.st_size != len(expected):
-                report(
-                    "UNKNOWN",
-                    entry.name,
-                    "not the documented one-line loader; contents not inspected",
-                )
+            state = loader_state(entry, expected)
+            if state == "MISSING":
+                report("FAIL", entry.name, "required loader or repo target missing")
                 continue
-            with entry.open("rb") as stream:
-                matches = stream.read(len(expected) + 1) == expected
             if (
-                not matches
+                state != "PASS"
                 or (home / ".dotfiles/shell" / name).resolve(strict=True)
                 != root / "shell" / name
             ):

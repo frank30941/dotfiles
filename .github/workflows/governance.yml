@@ -60,7 +60,12 @@ jobs:
       - name: Check EditorConfig
         run: bin/lint --editorconfig
 
+      - name: Check shell bootstrap dependencies and syntax
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: bin/lint --bootstrap
+
       - name: Check repository policy
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: alint check --untrusted --config .alint.yml
 
       - name: Verify mise declarations

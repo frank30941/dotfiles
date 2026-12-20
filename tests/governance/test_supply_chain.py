@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import chdir
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -144,6 +145,29 @@ class SourceBoundaryTests(unittest.TestCase):
                 assert_that(manager.local_account()["username"], equal_to("fixture"))
                 user.pw_dir = str(self.root / "other")
                 with pytest.raises(RuntimeError):
+                    manager.local_account()
+
+    def test_account_requires_traversable_absolute_home(self) -> None:
+        """Do not accept paths that only normalize to the account directory."""
+        user = SimpleNamespace(pw_name="fixture", pw_dir=str(self.root))
+        with (
+            patch.dict(os.environ, self.env, clear=True),
+            patch("pwd.getpwuid", return_value=user),
+            patch("os.getuid", return_value=501),
+            chdir(self.root),
+        ):
+            del os.environ["HOME"]
+            with pytest.raises(RuntimeError):
+                manager.local_account()
+            os.environ["HOME"] = str(self.root / "bin" / "..")
+            assert_that(manager.local_account()["homeDirectory"], equal_to(user.pw_dir))
+            for value in (
+                ".",
+                self.root / "missing" / "..",
+                self.root / ".gitignore" / "..",
+            ):
+                os.environ["HOME"] = str(value)
+                with self.subTest(value=value), pytest.raises(RuntimeError):
                     manager.local_account()
 
     def test_unreviewed_account_file_rejected_before_evaluation(self) -> None:

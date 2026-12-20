@@ -29,6 +29,19 @@
 └── docs/          設計文件、操作指南與回復程序
 ```
 
+## 核心與選配模組
+
+新機先建立最小 Zsh 環境，再依用途增加模組。核心流程須能在沒有選配工具、私人設定或網路連線的情況下完成。
+
+| 範圍 | 責任與相依關係 | 驗收方式 |
+| --- | --- | --- |
+| 核心 | Zsh 從兩個一般檔案載入 `shell/`。初始化命令使用 Python 與 `lib/`，日常啟動不需要 Python | 依[新機指南](docs/setup/macos-migration.md)執行 `verify`，再檢查非互動 PATH |
+| 開發工具與終端 | `config/` 提供 mise 宣告與個別工具設定。使用轉接入口時才需要對應的工具 | 依 [mise 指南](docs/tools/mise-tools.md)核對選版與專案覆寫 |
+| 系統管理 | `nix/` 管理 Homebrew 與排程。建置、啟用與回復各自驗收 | 依[建置與套用](README.md#建置與套用)比對產物 |
+| Agent 與整合 | `agent-config/` 與 `integrations/` 各自部署。個別整合可依賴開發工具 | 依[日常驗證](README.md#日常驗證)選用對應測試，另做實機驗收 |
+
+選配指新機可略過部署。修改 repo 時仍須遵守治理與驗證規則。`governance/`、`templates/` 與 `experiments/` 均不參與核心啟動。新增功能時，只有執行對應命令才能載入選配相依套件或檢查外部服務。
+
 ## 職責邊界
 
 ### 設定來源與命令入口
@@ -37,6 +50,7 @@
 
 命令入口留在 `bin/`，依自身位置載入 `lib/` 的實作。需要整組部署的 Bridge 放在 `integrations/`。
 
+- [bootstrap](lib/bootstrap.py) 負責載入器的預檢、預演、建立與驗證，與 doctor 共用 [ZDOTDIR 與載入器判定規則](lib/shell_loaders.py)。[context](lib/context.py) 查詢工作樹和工具入口。
 - `bin/dotfiles doctor` 透過 [diagnose](lib/doctor/__init__.py) 統整診斷結果與結束碼。個別檢查放在 `lib/doctor/`，版本判定與供應鏈檢查共用 [tool_versions.py](lib/tool_versions.py)。
 - GitNexus 與 PII 模組分別放在 `lib/gitnexus/` 和 `lib/pii/`。實驗可引用共用實作。日常命令應能在缺少 `experiments/` 時運作，例如語意掃描與評測共用[推論模組](lib/pii/semantic.py)，合成案例只供評測使用。
 

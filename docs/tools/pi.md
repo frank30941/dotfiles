@@ -6,7 +6,7 @@ Pi 本體由 mise 的 npm backend 管理，`bin/mise-cli/pi` 轉交 shim，保�
 
 ## 安裝
 
-先依移轉指南準備 mise 的 Node 24.24.0，在一般 zsh 確認 `command -v node npm` 與 `node --version`，再安裝 Pi：
+先依移轉指南準備 [mise 宣告](../../config/mise/development-tools.toml)的 Node，在一般 zsh 確認 `command -v node npm` 與 `node --version`，再安裝 Pi：
 
 ```sh
 pi_version=1.10.0

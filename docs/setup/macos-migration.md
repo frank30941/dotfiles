@@ -8,7 +8,7 @@
 
 - nix-darwin 第一階段承接既有 Homebrew 清單；不搬移 CLI 的安裝來源、不新增 macOS 偏好設定。
 - Zsh 直接載入 `shell/`，不需要 Nix。
-- mise 管理開發工具，包含 Node 24.24.0、uv 與 pnpm；專案 override 保留。
+- mise 管理 Node、uv 與 pnpm 等工具，版本見[全域宣告](../../config/mise/development-tools.toml)。保留專案 override。
 - Homebrew 繼續供應現有系統工具、GUI 與字型；不自動移除未列項。
 
 ## 先確認環境與責任
@@ -27,9 +27,9 @@ command -v git zsh python3 brew mise nix
 | Git、zsh | 取得 dotfiles 並載入 shell-only 設定。先準備好 macOS 開發工具 |
 | Homebrew | 既有工具來源；目前 PATH 假設 `/opt/homebrew`，clone 不會安裝它 |
 | mise | Go／Node／Bazel 等工具由使用者另行安裝與管理；shims 存在不代表工具已可執行 |
-| Node | PATH 保留 Node **24.24.0** 的既有優先順序；不替新機安裝，也不改 mise 全域 Node 版本 |
+| Node | 依 [mise 指南](../tools/mise-tools.md)核對選版與優先順序 |
 | Nix | B 需要；須已有可用 Nix、`nix-command` 與 `flakes` |
-| Python 3 | `bin/dotfiles` 所需；shell-only 本身不需要 |
+| Python 3.11 以上 | 初始化與驗證命令需要，日常 Zsh 啟動不需要 |
 | uv／pnpm | 由 mise 管理；依 [mise 指南](../tools/mise-tools.md) 安裝，pnpm 使用呼叫端 Node |
 
 Homebrew、mise、Google Cloud SDK、Docker／Colima、prompt、各種開發工具與憑證都不能靠 `git clone` 安裝。需要時分別依 [Homebrew](https://docs.brew.sh/Installation)、[mise](https://mise.jdx.dev/getting-started.html)、[Nix](https://nix.dev/install-nix) 官方說明準備，不要複製另一台的私鑰或憑證。
@@ -87,7 +87,7 @@ GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o IdentityAgent=none -o AddKeysToAge
 | 位置 | 現況與新機需確認事項 |
 | --- | --- |
 | `shell/zshenv`、`shell/zprofile` | 來源固定為 `$HOME/.dotfiles`；改 clone 位置需同步調整載入路徑 |
-| `shell/startup-path.zsh` | Homebrew `/opt/homebrew`、Node 24.24.0、mise 入口與 shims；不存在的目錄會略過，不會安裝工具 |
+| `shell/startup-path.zsh` | Homebrew `/opt/homebrew`、mise 入口與 shims；不存在的目錄會略過，不會安裝工具 |
 | `nix/hosts/darwin.nix` | 共用本機帳號及家目錄。核對 oMLX 的 App 與模型位置，無須修改帳號字串 |
 | `bin/dotfiles`、`nix/flake.nix` | 以目標使用者執行，透過暫存 flake 選取 `darwinConfigurations.local`。平台仍為 `aarch64-darwin`，Nix 入口為 `/nix/var/nix/profiles/default/bin/nix` |
 | `shell/aliases.zsh` | `cbp`、`cpr`、`laphone` 使用[本機工具設定](#本機工具設定)或個別環境變數 |
@@ -99,37 +99,78 @@ GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o IdentityAgent=none -o AddKeysToAge
 
 `shell/zshenv` 與 `shell/zprofile` 直接載入 `shell/startup-path.zsh`。互動式設定另由 `shell/zshrc` 載入 `aliases.zsh` 與 `completion.zsh`。先審閱私人 `.zshrc` 與外部 hooks，避免重複載入舊的 `~/.zsh/` 連結。不要直接刪除舊連結或 profile。
 
-1. 開著目前可用的 Terminal，先備份，不直接覆寫。下面在新機同一個 zsh 視窗執行；備份留在 repo 外並保留符號連結。
+1. 保留目前可用的 Terminal。使用一般帳號自己的 HOME 與 Python 3.11 以上版本，勿用 root 或 sudo 執行。先審閱 `shell/`，確認 `ZDOTDIR` 沒有另指其他目錄。下列步驟在同一個乾淨的 `/bin/zsh -f` 工作階段執行，避免載入私人設定與 hook。任何步驟失敗都先停止。
+
+2. 先檢查啟動模組的語法、載入器與建立缺檔所需的寫入權限，再逐項預演。兩個命令都不寫入載入器。若遇符號連結、特殊檔案或其他設定，預檢會阻擋整批寫入。先查明管理來源，勿覆寫既有檔案。
 
    ```zsh
-   umask 077
-   migration_backup="$HOME/.local/state/dotfiles-migration/$(date +%Y%m%dT%H%M%S)"
-   mkdir -p "$migration_backup"
-   for name in .zshenv .zprofile; do
-     if [[ -e "$HOME/$name" || -L "$HOME/$name" ]]; then
-       cp -pP "$HOME/$name" "$migration_backup/$name"
-     else
-       touch "$migration_backup/$name.absent"
-     fi
-   done
-   printf '%s\n' "$migration_backup"
+   python3 -IB "$HOME/.dotfiles/bin/dotfiles" bootstrap --check &&
+     python3 -IB "$HOME/.dotfiles/bin/dotfiles" bootstrap --plan
    ```
 
-2. 審閱原 `.zshenv`、`.zprofile` 及 repo 的 `shell/`。若含私人初始化、秘密或其他管理工具生成的連結，先另行合併；不要直接用下一步蓋掉。範例假設已確認可由兩個一般載入檔取代，且已備份。`shell/zshenv` 設定 `EDITOR`、`KUBE_EDITOR` 並載入共用 PATH。
+3. 核對預演結果，取得寫入授權後再備份。每次備份都會在 HOME 建立獨立目錄，備份既有載入器的內容，並用 `.absent` 記錄原本不存在的檔案。只有完整備份才會印出路徑，請記下路徑供回復使用。若來源在備份期間變動、出錯或未印出路徑，勿套用，也不要使用未完成的備份。
 
-3. 先做不執行設定的語法檢查，再寫入兩個載入器；若原檔是符號連結，先停止，由原管理工具決定遷移方式，不能透過連結覆寫生成檔。
+   <!-- migration-backup:start -->
 
-```zsh
-() {
-for file in "$HOME/.dotfiles"/shell/*; do /bin/zsh -fn "$file" || return 1; done
-if [[ -L "$HOME/.zshenv" || -L "$HOME/.zprofile" ]]; then
-  print -u2 '啟動檔由符號連結管理，先停止並處理來源'
-else
-  printf '%s\n' 'source "$HOME/.dotfiles/shell/zshenv"' > "$HOME/.zshenv"
-  printf '%s\n' 'source "$HOME/.dotfiles/shell/zprofile"' > "$HOME/.zprofile"
-fi
-}
-```
+   ```zsh
+   python3 -IB - <<'PY'
+   import os
+   import stat
+   import tempfile
+   from pathlib import Path
+
+
+   def version(info):
+       if not stat.S_ISREG(info.st_mode):
+           raise SystemExit("備份只接受一般檔案")
+       return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+   def inspect_file(entry):
+       try:
+           return version(entry.lstat())
+       except FileNotFoundError:
+           return None
+
+
+   os.umask(0o077)
+   home = Path.home()
+   sources = [home / name for name in (".zshenv", ".zprofile")]
+   before = {entry: inspect_file(entry) for entry in sources}
+   backup = Path(tempfile.mkdtemp(dir=home, prefix=".dotfiles-migration."))
+   for entry, initial in before.items():
+       target = backup / (entry.name if initial else entry.name + ".absent")
+       data = b""
+       if initial:
+           flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+           with os.fdopen(os.open(entry, flags), "rb") as src:
+               if version(os.fstat(src.fileno())) != initial:
+                   raise SystemExit("備份來源已變更")
+               data = src.read(initial[2] + 1)
+               if len(data) != initial[2] or version(os.fstat(src.fileno())) != initial:
+                   raise SystemExit("讀取期間來源已變更")
+       with target.open("xb") as dst:
+           dst.write(data)
+           dst.flush()
+           saved = version(os.fstat(dst.fileno()))
+       if inspect_file(target) != saved or saved[2] != len(data):
+           raise SystemExit("備份檔案不完整")
+   if any(inspect_file(entry) != initial for entry, initial in before.items()):
+       raise SystemExit("備份期間來源已變更")
+   print(backup)
+   PY
+   ```
+
+   <!-- migration-backup:end -->
+
+4. 套用後驗證兩個載入器。命令只建立缺少的 `~/.zshenv` 與 `~/.zprofile` 一般檔案。每個檔案先寫入同目錄的暫存檔，再用硬連結建立目標，避免覆寫同時出現的檔案。若中途失敗，可能只完成其中一個檔案。保留原始備份，排除問題後從預檢重新開始。
+
+   ```zsh
+   python3 -IB "$HOME/.dotfiles/bin/dotfiles" bootstrap --apply &&
+     python3 -IB "$HOME/.dotfiles/bin/dotfiles" verify
+   ```
+
+5. `verify` 要求兩個載入器都符合預期。通過後依[驗證與回復](#驗證與回復)檢查實際 PATH。初始化不安裝套件、不啟用服務，也不會驗證工具版本。
 
 不要直接複製原機 `.zshrc`。若原來有其他必要初始化，先在 repo 外保留並明確安排載入順序；不要為了讓非互動 shell 找到工具而無條件 source `.zshrc`。
 
@@ -217,7 +258,7 @@ done
 
 ### 回復
 
-- **A：** 用仍開著的 Terminal，將備份的 `.zshenv`／`.zprofile` 還原；原本不存在的檔案只移除此次建立的載入器。若 shell 無法正常啟動，先使用 `/bin/zsh -f`。還原前核對備份時間與目前檔案，不覆蓋後來新增的修改。
+- **A：** 用仍開著的 Terminal，核對步驟 3 記下的完整備份。若有對應的 `.absent` 標記，只移除此次建立且未經修改的載入器。其餘檔案先與備份比較，確認需要回復才還原。若 shell 無法正常啟動，先使用 `/bin/zsh -f`。還原前核對備份時間與目前檔案，不覆蓋後來新增的修改。
 - **B：** 依 [Runbook](../tool-management-runbook.md#回復) 核對實際變更與備份。
 
 Git 回復只改來源，不影響已啟用的 Darwin generation。未驗收前保留備份與必要 generation。

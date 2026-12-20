@@ -1,8 +1,8 @@
 # mise 開發工具
 
-`config/mise/development-tools.toml` 是全域工具版本的唯一宣告來源。執行 `bin/dotfiles doctor` 檢查宣告、指定工具的安裝 metadata 與 PATH 入口；範圍及未驗證事項見 [唯讀診斷](../tool-management-guide.md#唯讀診斷)。`config/mise/config.toml` 以 `~/.dotfiles/config/mise/development-tools.toml` 載入宣告並管理 settings，`~/.config/mise/config.toml` 連至此檔；mise 2026.11.4 的 include 不支援 settings，不能把設定全放進被引用的檔案。
+[全域工具清單](../../config/mise/development-tools.toml)是全域工具版本的唯一宣告來源。執行 `bin/dotfiles doctor` 檢查宣告、指定工具的安裝 metadata 與 PATH 入口；範圍及未驗證事項見 [唯讀診斷](../tool-management-guide.md#唯讀診斷)。`config/mise/config.toml` 以 `~/.dotfiles/config/mise/development-tools.toml` 載入宣告並管理 settings，`~/.config/mise/config.toml` 連至此檔；mise 2026.11.4 的 include 不支援 settings，不能把設定全放進被引用的檔案。
 
-全域 Node 固定為 **24.24.0**，見[上游安全公告](https://nodejs.org/en/blog/release/v24.24.0)。先核對舊 `.tool-versions`、全域設定和專案 override 的優先序，再依 [Node 安全更新](../tool-management-runbook.md#node-安全更新與回復)隔離驗證。
+更新 Node 前，請查閱目標版本的安全公告（例如 [Node 24.24.0](https://nodejs.org/en/blog/release/v24.24.0)）。先核對舊 `.tool-versions`、全域設定和專案 override 的優先序，再依 [Node 安全更新](../tool-management-runbook.md#node-安全更新與回復)隔離驗證。
 
 新增或更新工具時，沿用全域宣告的鍵與 backend；專案覆寫也使用相同鍵。核對安裝時同時看 mise 的 `short`／`full` metadata 與命令入口，不為了統一名稱另裝同一套件。pnpm 保留 `pnpm` 搭配 `npm:pnpm` alias；Markdown、Pi 與 OSV-Scanner 保留既有完整宣告鍵，避免 registry 短名選到不同 backend。
 
@@ -48,7 +48,7 @@ adr、GitNexus、gws 與 Yarn 由 mise 的 npm backend 管理，版本見 [開�
 - gws 先確認執行檔來源與雜湊，避免首次啟動補下載。Yarn 只核對選版，不執行 `corepack enable`。
 - 比對 package metadata、原生元件來源與雜湊。主套件版本相同仍可能解析出不同間接依賴。
 
-`npm:corepack` 必須列在 `pnpm` 宣告之後，讓全域 `pnpm`／`pnpx` 繼續選用專用 pnpm 安裝。`tests/mise/test_mise_selection.py` 用合成安裝與暫存專案驗證此順序及 CLI override，不執行工具或業務設定。`corepack` 命令仍由 Node 24.24.0 內附的 0.37.0 提供；`config/mise/retained-cli.toml` 僅記錄這項內附版本，供 doctor 檢查，不是另一份安裝宣告。Corepack 版本不是 Yarn 實際版本。
+`npm:corepack` 必須列在 `pnpm` 宣告之後，讓全域 `pnpm`／`pnpx` 繼續選用專用 pnpm 安裝。`tests/mise/test_mise_selection.py` 用合成安裝與暫存專案驗證此順序及 CLI override，不執行工具或業務設定。`corepack` 命令由全域 Node 提供。[保留清單](../../config/mise/retained-cli.toml)記錄內附版本，供 doctor 檢查，不是另一份安裝宣告。Corepack 版本不是 Yarn 實際版本。
 
 回復方式見 [Runbook](../tool-management-runbook.md#node-回復步驟)。請保留轉接入口與私人設定。
 

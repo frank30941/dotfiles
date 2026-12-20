@@ -63,6 +63,7 @@ class DoctorTests(unittest.TestCase):
                 f'source "$HOME/.dotfiles/shell/{name}"\n',
             )
         for name in (
+            "shell_loaders.py",
             "checked_process.py",
             "git_commands.py",
             "tool_commands.py",
@@ -261,6 +262,40 @@ class DoctorTests(unittest.TestCase):
         assert_that(status, equal_to(1), str(text))
         assert_that("FAIL Darwin source:", is_in(text))
 
+    def test_unconfirmed_zdotdir_skips_home_loaders(self) -> None:
+        """Reject ambiguous locations even when lexical normalization gives HOME."""
+        for value in (
+            "",
+            ".",
+            str(self.home / "missing/.."),
+            str(self.home / ".zshenv/.."),
+        ):
+            with self.subTest(zdotdir=value):
+                self.env["ZDOTDIR"] = value
+                status, text = self.run_doctor()
+                assert_that(status, equal_to(0), str(text))
+                assert_that("UNKNOWN .zshenv:", is_in(text))
+                assert_that("UNKNOWN .zprofile:", is_in(text))
+
+    def test_zdotdir_link_to_home_is_valid(self) -> None:
+        """A directory alias may select the same home as the default."""
+        alias = self.home / "home-alias"
+        alias.symlink_to(self.home, target_is_directory=True)
+        self.env["ZDOTDIR"] = str(alias)
+        status, text = self.run_doctor()
+        assert_that(status, equal_to(0), str(text))
+        assert_that("PASS .zshenv:", is_in(text))
+        assert_that("PASS .zprofile:", is_in(text))
+
+    def test_explicit_home_reports_missing_loader(self) -> None:
+        """Keep missing loader failures distinct from an unknown ZDOTDIR."""
+        self.env["ZDOTDIR"] = str(self.home)
+        (self.home / ".zprofile").unlink()
+        status, text = self.run_doctor()
+        assert_that(status, equal_to(1), str(text))
+        assert_that("PASS .zshenv:", is_in(text))
+        assert_that("FAIL .zprofile:", is_in(text))
+
     def test_home_loaders_are_checked_without_reading_redirected_or_private_files(
         self,
     ) -> None:
@@ -268,13 +303,14 @@ class DoctorTests(unittest.TestCase):
         (self.home / ".zshrc").write_text("private contents must not be read")
         (self.home / ".zshenv").unlink()
         (self.home / ".zshenv").symlink_to(self.home / ".zshrc")
-        original = Path.open
+        original = os.open
 
-        def guarded(path: Path, *args: object, **kwargs: object) -> object:
-            assert_that(path.resolve(), not_(equal_to(self.home / ".zshrc")))
+        def guarded(path: Path | str, *args: object, **kwargs: object) -> int:
+            if Path(path).is_absolute():
+                assert_that(Path(path).resolve(), not_(equal_to(self.home / ".zshrc")))
             return original(path, *args, **kwargs)
 
-        with patch.object(Path, "open", guarded):
+        with patch.object(os, "open", guarded):
             status, text = self.run_doctor()
         assert_that(status, equal_to(0), str(text))
         assert_that("UNKNOWN .zshenv:", is_in(text))

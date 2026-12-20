@@ -1,0 +1,146 @@
+# Copyright (c) 2026 frank30941
+"""Check the bootstrap file set and reviewed backup fragment without executing it."""
+
+import hashlib
+import os
+import runpy
+import subprocess
+import sys
+from collections.abc import Callable
+from io import BytesIO
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+GUIDE = "docs/setup/macos-migration.md"
+BACKUP = "tests/shell/migration-backup.zsh"
+PARSER = "lib/backup_example.py"
+EXECUTABLES = {"bin/dotfiles", "bin/lint"}
+REQUIRED = (
+    ".github/workflows/governance.yml",
+    "bin/check-bootstrap",
+    "bin/dotfiles",
+    "bin/lint",
+    PARSER,
+    "lib/bootstrap.py",
+    "lib/checked_process.py",
+    "lib/context.py",
+    "lib/git_commands.py",
+    "lib/shell_loaders.py",
+    "shell/context.zsh",
+    "shell/managed-path.zsh",
+    "shell/startup-path.zsh",
+    "shell/zprofile",
+    "shell/zshenv",
+    "tests/fixture_git.py",
+    "tests/fixture_process.py",
+    "tests/governance/test_backup_example.py",
+    "tests/governance/test_bootstrap_cli.py",
+    "tests/governance/test_bootstrap_lint.py",
+    "tests/shell/test_bootstrap.py",
+    GUIDE,
+    BACKUP,
+)
+
+
+def _index(root: Path = ROOT) -> Callable[[str], bytes]:
+    check_output = runpy.run_path(str(ROOT / "lib/checked_process.py"))["check_output"]
+
+    def git(*args: str, data: bytes | None = None) -> bytes:
+        return check_output(
+            ["/usr/bin/git", *args],
+            cwd=root,
+            input=data,
+            env=os.environ | {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"},
+        )
+
+    blobs = {}
+    for record in git("ls-files", "--stage", "-z").split(b"\0"):
+        if not record:
+            continue
+        header, raw_name = record.split(b"\t", 1)
+        name = os.fsdecode(raw_name)
+        if name not in REQUIRED:
+            continue
+        mode, oid, stage = header.split()
+        if stage == b"0" and mode in {b"100644", b"100755"}:
+            if name in EXECUTABLES and mode != b"100755":
+                msg = f"expected executable Git mode 100755: {name}"
+                raise ValueError(msg)
+            blobs[name] = oid
+
+    # Read only the required blobs in one Git process on every commit.
+    request = b"".join(oid + b"\n" for oid in blobs.values())
+    stream = BytesIO(git("cat-file", "--batch", data=request))
+    files = {}
+    for name, oid in blobs.items():
+        match stream.readline().split():
+            case [actual, b"blob", size] if actual == oid and size.isdigit():
+                files[name] = stream.read(int(size))
+            case _:
+                msg = f"unexpected Git response for {name}"
+                raise ValueError(msg)
+        if stream.read(1) != b"\n":
+            msg = f"incomplete staged file: {name}"
+            raise ValueError(msg)
+    return files.__getitem__
+
+
+def _worktree(name: str) -> bytes:
+    path = ROOT / name
+    if path.is_symlink() or not path.is_file():
+        return b""
+    if name in EXECUTABLES and not os.access(path, os.X_OK):
+        msg = f"expected executable file: {name}"
+        raise ValueError(msg)
+    return path.read_bytes()
+
+
+def check(read: Callable[[str], bytes], *, root: Path = ROOT) -> None:
+    """Reject missing dependencies and changes to the reviewed example."""
+    files = {}
+    for name in REQUIRED:
+        try:
+            data = read(name)
+        except (KeyError, OSError):
+            data = b""
+        if not data.strip():
+            msg = f"expected a nonempty regular file: {name}"
+            raise ValueError(msg) from None
+        if name in (GUIDE, BACKUP, PARSER):
+            files[name] = data
+    # Never execute staged Python to reconcile a partially staged parser.
+    parser = root / PARSER
+    if (
+        parser.is_symlink()
+        or not parser.is_file()
+        or parser.read_bytes() != files[PARSER]
+    ):
+        msg = f"review {PARSER}: working copy must match the checked version"
+        raise ValueError(msg)
+    extract = runpy.run_path(str(parser)).get("extract")
+    if not callable(extract):
+        msg = f"missing extract function in {PARSER}"
+        raise TypeError(msg)
+    fragment = extract(files[GUIDE].decode())
+    digest = hashlib.sha256(fragment.encode()).hexdigest()
+    expected = f"[[ ${{digest%% *}} == {digest} ]] ||"
+    if expected not in files[BACKUP].decode().splitlines():
+        msg = f"review the backup example in {GUIDE} and its digest in {BACKUP}"
+        raise ValueError(msg)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] not in ([], ["--staged"]):
+        usage = "Usage: check-bootstrap [--staged]"
+        raise SystemExit(usage)
+    try:
+        check(_index() if sys.argv[1:] else _worktree)
+    except (
+        TypeError,
+        ValueError,
+        OSError,
+        SyntaxError,
+        subprocess.CalledProcessError,
+    ) as error:
+        sys.exit(f"FAIL: {error}")
+    sys.stdout.write("PASS: bootstrap dependencies and backup example\n")
