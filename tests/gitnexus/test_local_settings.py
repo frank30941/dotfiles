@@ -6,6 +6,7 @@ import os
 import runpy
 import subprocess
 import tempfile
+import tomllib
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -103,10 +104,17 @@ class LocalSettings(unittest.TestCase):
             path = directory / name
             path.write_text(json.dumps(data))
             path.chmod(0o600)
+        tools = ROOT / "config/mise/development-tools.toml"
+        version = tomllib.loads(tools.read_text())["tools"]["node"]
+        node_bin = self.home / ".local/share/mise/installs/node" / version / "bin"
         with patch("subprocess.Popen", side_effect=AssertionError):
             for entry, host in settings["gitnexus.json"]["hostnames"].items():
                 # Import declarations only. Never invoke main or access a real checkout.
                 config = runpy.run_path(str(ROOT / f"bin/gitnexus-main-{entry}.py"))
+                assert_that(
+                    config["updater"].env["PATH"].split(os.pathsep, 1)[0],
+                    equal_to(str(node_bin)),
+                )
                 assert_that(
                     config["updater"].work,
                     equal_to(self.home / ".local/share/isolated/fixture"),

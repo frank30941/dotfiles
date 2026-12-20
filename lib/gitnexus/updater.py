@@ -23,6 +23,7 @@ process_api = runpy.run_path(
 )
 commands = runpy.run_path(str(Path(__file__).with_name("commands.py")))
 GIT = commands["GIT_PREFIX"]
+NODE_BIN = ".local/share/mise/installs/node/24.24.0/bin"
 FTS_INDEX_COUNT = 22
 COUNT_RESULT_LINES = 3
 MIN_FREE_BYTES = 15_000_000_000
@@ -56,7 +57,7 @@ class Updater:
         self.index = self.work / ".gitnexus"
         self.state = home / ".local/state" / self.runtime.storage
         self.registry = home / ".gitnexus/registry.json"
-        node = home / ".local/share/mise/installs/node/24.24.0/bin"
+        node = home / NODE_BIN
         self.nexus = home / commands["NEXUS_PATH"]
         self.env = {
             k: os.environ[k]

@@ -31,6 +31,9 @@ def test_checkout_policy(tmp_path: Path) -> None:
     inventory.write_text('current_corepack.node_version = "1.2.3"')
     config = mise / "config.toml"
     config.write_text('settings.shims.exclude = ["other"]')
+    updater = tmp_path / "lib/gitnexus/updater.py"
+    updater.parent.mkdir(parents=True)
+    updater.write_text('NODE_BIN = ".local/share/mise/installs/node/1.2.3/bin"')
     check(tmp_path, "4.5.6")
     with pytest.raises(AssertionError, match="CI alint"):
         check(tmp_path, "4.5.7")
@@ -42,6 +45,14 @@ def test_checkout_policy(tmp_path: Path) -> None:
     inventory.write_text('current_corepack.node_version = "1.2.4"')
     with pytest.raises(AssertionError, match="Corepack"):
         check(tmp_path)
+    inventory.write_text('current_corepack.node_version = "1.2.3"')
+    for declaration in (
+        'NODE_BIN = ".local/share/mise/installs/node/1.2.4/bin"',
+        'UNUSED = ".local/share/mise/installs/node/1.2.3/bin"',
+    ):
+        updater.write_text(declaration)
+        with pytest.raises(AssertionError, match="GitNexus"):
+            check(tmp_path)
 
 
 class ToolVersionTests(unittest.TestCase):

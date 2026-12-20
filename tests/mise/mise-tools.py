@@ -2,6 +2,7 @@
 """Check checkout declarations offline, then optionally verify the installed host."""
 
 import argparse
+import ast
 import os
 import runpy
 import sys
@@ -19,6 +20,16 @@ def check_repo(root: Path, alint_version: str | None = None) -> None:
     retained = tomllib.loads((mise / "retained-cli.toml").read_text())
     if tools["node"] != retained["current_corepack"]["node_version"]:
         msg = "retained Corepack inventory must match the declared Node version"
+        raise AssertionError(msg)
+    # Inspect the pinned path without importing the updater or its local settings.
+    updater = root / "lib/gitnexus/updater.py"
+    paths = []
+    for statement in ast.parse(updater.read_text(), filename=str(updater)).body:
+        match statement:
+            case ast.Assign(targets=[ast.Name(id="NODE_BIN")], value=value):
+                paths.append(ast.literal_eval(value))
+    if paths != [f".local/share/mise/installs/node/{tools['node']}/bin"]:
+        msg = "GitNexus updater must match the declared Node version"
         raise AssertionError(msg)
     if alint_version is not None:
         declared = tools["github:asamarts/alint"]["version"]

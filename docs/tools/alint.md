@@ -52,9 +52,11 @@
 
 修改規則後執行 `zsh -f tests/governance/alint-baseline.zsh` 和 `zsh -f tests/governance/alint-policy.zsh`。在[合成案例](../../tests/governance/alint-policy.zsh)中，合法的符號連結應通過。移除必要文件、破壞相對連結或中文錨點、移除 CLI 執行權限或 shebang 時，應各自觸發對應規則。
 
-驗證 mise 時依序執行 `bin/lint --repo` 和 `python3 -IB tests/mise/mise-tools.py`。前者檢查 Skaffold、uv、pnpm 的指定版本、pnpm backend，以及必要的 shim 是否遭排除。調整這些指定值時，請一併審閱工具清單、規則和合成案例。
+驗證 mise 時依序執行 `bin/lint --repo` 和 `python3 -IB tests/mise/mise-tools.py --repo`。前者檢查 Skaffold、uv、pnpm 的指定版本、pnpm backend，以及必要的 shim 是否遭排除。調整這些指定值時，請一併審閱工具清單、規則和合成案例。
 
-[Python 測試](../../tests/mise/mise-tools.py)從腳本所在的 checkout 比對 Node 與 Corepack 清單與排除清單型別。`--repo` 只做這些檢查。省略該參數會另查本機全域設定連結、include、shim 與命令遮蔽。
+[Python 測試](../../tests/mise/mise-tools.py)加上 `--repo` 時，只檢查腳本所在的 checkout。它會檢查 shim 排除清單的型別，並靜態比對全域 Node 宣告、Corepack 清單的 `current_corepack.node_version` 與 GitNexus 的 `NODE_BIN`。省略 `--repo` 會另查本機全域設定連結、include、shim 與命令遮蔽。
+
+要確認 GitNexus 更新入口實際組出的 `PATH`，請另跑 [Node 受控驗證](../tool-management-runbook.md#受控驗證)中的隔離測試。
 
 ## GitHub Actions
 
