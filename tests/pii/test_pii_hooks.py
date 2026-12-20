@@ -226,12 +226,16 @@ class HookTests(unittest.TestCase):
         base = self.commit()
         for name in (
             "shell/test",
-            "bin/mise-cli/test",
+            "bin/mise-cli-exec",
             "tests/shell/test_late_shell_path.py",
         ):
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)
             self.write(name, "")
             self.git("add", "-f", "--", name)
+        wrapper = self.repo / "bin/mise-cli/test"
+        wrapper.parent.mkdir()
+        wrapper.symlink_to("../mise-cli-exec")
+        self.git("add", "-f", "--", "bin/mise-cli/test")
         self.git("add", "-f", "--", "lib/checked_process.py")
         (self.repo / "tests/mise").mkdir()
         for name in ("tests/fixture_process.py", "tests/fixture_tools.py"):
@@ -245,6 +249,8 @@ class HookTests(unittest.TestCase):
             "check = runpy.run_path(str(fixture))['validate_fixture']\n"
             "check(['/bin/zsh', '-c', 'command -v uv uvx pnpm pnpx; "
             "uv --version; uvx --version; pnpm --version'])\n"
+            "wrapper = fixture.parents[1] / 'bin/mise-cli/test'\n"
+            "wrapper.resolve(strict=True)\n"
             "raise SystemExit(7)\n",
         )
         self.git("add", "-f", "--", "tests/mise/test_mise_cli.py")

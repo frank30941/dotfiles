@@ -11,7 +11,7 @@ print -rn -- "$updates" | python3 -IB bin/dotfiles pii push --private-if-present
 
 tests=(tests/shell/test_late_shell_path.py tests/mise/test_mise_cli.py)
 helpers=(lib/checked_process.py tests/fixture_process.py tests/fixture_tools.py)
-snapshot_files=(shell bin/mise-cli "${tests[@]}" "${helpers[@]}")
+snapshot_files=(shell bin/mise-cli bin/mise-cli-exec "${tests[@]}" "${helpers[@]}")
 sources=(config/mise "${snapshot_files[@]}")
 empty_tree=$(git hash-object -t tree /dev/null)
 
