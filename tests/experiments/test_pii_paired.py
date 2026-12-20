@@ -17,6 +17,7 @@ PAGE_SIZE = 32
 ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT / "experiments/pii-semantic"
 runner = runpy.run_path(str(HERE / "paired.py"))
+challenge = runpy.run_path(str(HERE / "challenge.py"))
 prepare = runpy.run_path(str(ROOT / "lib/pii/instruction.py"))["prepare"]
 
 
@@ -30,20 +31,15 @@ class PairedTests(unittest.TestCase):
 
     def test_prior_clean_paragraphs_are_unchanged(self) -> None:
         """Verify prior clean paragraphs are unchanged."""
-        chunks = runpy.run_path(str(ROOT / "lib/pii/chunks.py"))["chunks"]
-        for name in ("mixed", "context"):
-            for case in json.loads((HERE / (name + ".json")).read_bytes()):
-                for _, text in chunks(case["text"].encode()):
+        for case in challenge["load_cases"]():
+            if case["group"] in ("mixed", "context"):
+                for _, text in challenge["chunks"](case["text"].encode()):
                     assert_that(prepare(text), equal_to(text), str(case["id"]))
 
     def test_corpus_and_clean_preservation(self) -> None:
         """Verify corpus and clean preservation."""
-        old = [
-            c["text"]
-            for name in ("cases", "mixed", "context", "distraction")
-            for c in json.loads((HERE / (name + ".json")).read_bytes())
-        ]
-        seen = {normalized(text) for text in old}
+        old = runner["benchmark"]["load_cases"]() + challenge["load_cases"]()
+        seen = {normalized(case["text"]) for case in old}
         ids = set()
         for split, size in (
             ("dev", 36),

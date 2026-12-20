@@ -98,9 +98,13 @@ python3 -IB bin/dotfiles pii staged --semantic "$PYTHON" "$MODEL_DIR"
 - `empty` 表示沒有可送審文字。`BLOCK` 時顯示 `skipped`，必要檢查失敗時直接回報 `ERROR`。這些情況都不啟動模型。
 - `unavailable` 表示本次沒有有效結果。依 `reason` 檢查頁碼（`page`）、輸入格式（`input`）、180 秒逾時（`timeout`）或推論環境與回覆（`worker`）。重試前勿視為已審。
 
-離線驗證使用合成資料，無須下載模型。
+### 正式測試
+
+正式推論與文字處理的回歸測試使用合成資料，不需要 `experiments/` 或模型權重。語料、評測指標與評測命令另依[離線評測指南](../experiments/pii-semantic/README.md#離線重跑)驗證。
 
 ```sh
+.venv/bin/python -IB -m pytest tests/pii/test_pii_semantic.py
+.venv/bin/python -IB -m pytest tests/pii/test_pii_instruction.py
 .venv/bin/python -IB -m pytest tests/pii/test_pii_chunks.py
 .venv/bin/python -IB -m pytest tests/pii/test_pii_activity.py
 .venv/bin/python -IB -m pytest tests/pii/test_pii_advisory.py

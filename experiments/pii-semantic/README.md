@@ -11,13 +11,15 @@
 
 ## 離線重跑
 
-從 repo 根目錄執行。無模型時可先驗證語料、錯誤處理、分組統計與既有格式規則。後者使用專案已驗證的 Gitleaks。案例刻意避開固定格式，因此這組結果不能推估格式規則的一般漏報率。
+從 repo 根目錄執行下列命令，無須下載模型。`tests/experiments/` 驗證評測語料、錯誤處理與分組統計。`tests/pii/` 涵蓋正式推論與文字處理，見[隱私防護設計](../../docs/privacy-design.md#正式測試)。
 
 ```sh
-.venv/bin/python -IB -m pytest tests/pii/test_pii_cases.py
-.venv/bin/python -IB -m pytest tests/pii/test_pii_metrics.py
-.venv/bin/python -IB -m pytest tests/pii/test_pii_semantic.py
-.venv/bin/python -IB -m pytest tests/pii/test_pii_challenge.py
+.venv/bin/python -IB -m pytest tests/experiments
+```
+
+另可使用專案已驗證的 Gitleaks 檢查既有格式規則。案例刻意避開固定格式，因此這組結果不能推估格式規則的一般漏報率。
+
+```sh
 python3 -IB experiments/pii-semantic/evaluate.py rules
 ```
 
@@ -101,8 +103,6 @@ python3 -IB experiments/pii-semantic/challenge.py "$PYTHON" "$MODEL_DIR"
 從 repo 根目錄使用已審閱的絕對路徑執行。將 `dev` 換成 `holdout`、`replication` 或 `final` 可用目前版本重測各批資料。已看過的情境只能作為回歸測試。
 
 ```sh
-.venv/bin/python -IB -m pytest tests/pii/test_pii_instruction.py
-.venv/bin/python -IB -m pytest tests/pii/test_pii_paired.py
 python3 -IB experiments/pii-semantic/paired.py dev "$PYTHON" "$MODEL_DIR"
 ```
 
@@ -135,8 +135,6 @@ python3 -IB experiments/pii-semantic/paired.py dev "$PYTHON" "$MODEL_DIR"
 - 從 repo 根目錄執行，使用上方重現環境的絕對路徑。兩份語料均核對 SHA-256，報告只輸出彙總統計及版本雜湊。日後若依據保留集調整規則，這批資料只能用於回歸測試。
 
 ```sh
-.venv/bin/python -IB -m pytest tests/pii/test_pii_activity.py
-.venv/bin/python -IB -m pytest tests/pii/test_pii_switch.py
 python3 -IB experiments/pii-semantic/switch.py dev "$PYTHON" "$MODEL_DIR"
 python3 -IB experiments/pii-semantic/switch.py holdout "$PYTHON" "$MODEL_DIR"
 ```

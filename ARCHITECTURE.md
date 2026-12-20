@@ -54,7 +54,7 @@
 - `bin/dotfiles doctor` 透過 [diagnose](lib/doctor/__init__.py) 統整診斷結果與結束碼。個別檢查放在 `lib/doctor/`，版本判定與供應鏈檢查共用 [tool_versions.py](lib/tool_versions.py)。
 - GitNexus 與 PII 模組分別放在 `lib/gitnexus/` 和 `lib/pii/`。實驗可引用共用實作。日常命令應能在缺少 `experiments/` 時運作，例如語意掃描與評測共用[推論模組](lib/pii/semantic.py)，合成案例只供評測使用。
 
-測試依功能放在 `tests/<領域>/`，跨領域測試與共用輔助程式留在 `tests/`。離線測試與主機檢查的命名及執行方式見 [Python 開發環境](README.md#python-開發環境)。
+測試依功能放在 `tests/<領域>/`，跨領域測試與共用輔助程式留在 `tests/`。`tests/pii/` 驗證正式掃描、推論與文字處理，不依賴實驗目錄。`tests/experiments/` 驗證[語意評測](experiments/pii-semantic/README.md#離線重跑)程式與合成語料。離線測試與主機檢查的命名及執行方式見 [Python 開發環境](README.md#python-開發環境)。
 
 ### 系統套件與使用者設定
 
