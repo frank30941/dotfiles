@@ -14,6 +14,13 @@ in {
   system.primaryUser = account.username;
   system.stateVersion = 6;
 
+  users.users.${account.username}.home = account.homeDirectory;
+  home-manager = {
+    useGlobalPkgs = true;
+    useUserPackages = false;
+    users.${account.username} = import ../home.nix;
+  };
+
   launchd.user.agents.dotfiles-omlx.serviceConfig = {
     Label = "org.nixos.dotfiles-omlx";
     RunAtLoad = true;
@@ -56,7 +63,7 @@ in {
   environment.defaultPackages = [ ];
   documentation.enable = false;
 
-  # 首期只承接 Homebrew，不接管既有認證、信任憑證或 SSH 設定。
+  # 不接管既有認證、信任憑證或 SSH 設定。
   security.pam.services.sudo_local.enable = false;
   security.pki.installCACerts = false;
   services.openssh.hostKeys = [ ];

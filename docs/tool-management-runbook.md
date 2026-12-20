@@ -9,23 +9,12 @@
 
 1. **確認分工與範圍。** 先看 `git status` 與 [設計文件](tool-management-design.md)。Home Manager 管理 shell 模組，nix-darwin 宣告 Homebrew 系統工具，mise 固定開發工具版本；不要重複安裝或順便升級。
 2. **修改來源與必要的防護。** 只改本次需要的檔案；修正可重複發生的問題時，優先擴充既有檢查並補上正反案例測試。純文件修改不需新增測試或 hook。
-3. **檢查並保存版本。** 設定變更執行 `bin/lint` 與相關測試。直接在 `main` 提交；依 repo 規範，提交前逐檔核對差異，以明確檔案清單暫存，不使用 `git add .`。既有 pre-commit hook 自動檢查提交內容，不另設人工核准關卡。Home Manager 入口要求來源已提交且工作樹乾淨。
+3. **檢查並保存版本。** 設定變更執行 `bin/lint` 與相關測試。直接在 `main` 提交；依 repo 規範，提交前逐檔核對差異，以明確檔案清單暫存，不使用 `git add .`。既有 pre-commit hook 自動檢查提交內容，不另設人工核准關卡。Darwin 建置入口要求來源已提交且工作樹乾淨。
 4. **依授權推送。** 本機提交與遠端推送分開；取得明確授權後才 `git push`。推送不會啟用設定。
-5. **依變更類型套用。** 文件、`.editorconfig`、`.gitattributes` 與 pre-commit 配置不需 Nix activation。Home Manager 變更先完成下方流程；Darwin 與 mise 依 [操作指南](tool-management-guide.md) 處理。repo 直接被 shell 或 mise 引用的檔案可能在下次載入時生效，不能以「尚未 activation」判定未生效。
+5. **依變更類型套用。** 文件、`.editorconfig`、`.gitattributes` 與 pre-commit 配置不需 Nix activation。Home Manager、Darwin 與 mise 依 [操作指南](tool-management-guide.md) 處理。repo 直接被 shell 或 mise 引用的檔案可能在下次載入時生效，不能以「尚未 activation」判定未生效。
 6. **驗證與保留回復方式。** 確認實際使用中的設定符合預期，再記錄結果；備份與診斷 log 留在 repo 外。若有失敗，停止並依本文件回復，不以升級或清理掩蓋問題。
 
-Home Manager 使用既有入口，工作樹須乾淨：
-
-```sh
-bin/dotfiles preflight
-bin/dotfiles build
-# 比較建置產物與目前 generation，確認差異及前一版可供回復。
-# 取得啟用授權後：
-bin/dotfiles activate
-bin/dotfiles check
-```
-
-`check` 確認目前 generation 符合來源；相關 shell 行為仍需以受控 shell 驗證，不載入私人 `.zshrc`。需要回復時執行 `bin/dotfiles rollback`；適用條件與限制見下方 [Home Manager 回復條件](#home-manager-回復條件)。
+Home Manager 與 Darwin 一起[求值與建置](tool-management-guide.md#darwin-求值與建置)。啟用前後核對[受管連結](tool-management-guide.md#home-manager-與-mise)，以受控 shell 驗證，不載入私人 `.zshrc`。
 
 ## OpenSSL 3 版本驗證
 
@@ -52,25 +41,13 @@ mise current
 | --- | --- |
 | 僅 Brew 宣告 | 逐檔 diff 還原，再 render/check；不使用 `git reset --hard` |
 | 已安裝套件 | 先查依賴與使用者，再另議移除／降版；回復清單不回復版本，舊 bottle 不保證可取得 |
-| mise／HM | 依 mise 指南使用實際備份和 generation；不回復整個 HOME，不連帶套用既有 alias drift |
+| mise | 依 mise 指南使用實際備份，不回復整個 HOME |
 | Yaak 自行編譯 App | 關閉 Yaak，保留故障版本與目前資料，再依 [Yaak 指南](tools/yaak.md) 還原配對的舊 App／資料；Nix rollback 不處理此安裝 |
 | 空間不足 | 停止新增安裝／建置，確認可用空間；此入口不清 cache，不繞過其他系統的容量防護 |
 
-### Home Manager 回復條件
+### Home Manager 移轉異常
 
-`bin/dotfiles activate` 在產物與目前 generation 相同時不重複啟用。不同時，先將前後 generation 寫入 `~/.local/state/dotfiles/last-switch.json`，再執行 HM activation。失敗會留下 pending 紀錄。
-
-若要沿用舊紀錄，將 `DOTFILES_STATE_DIR` 設為原狀態目錄的絕對路徑。`activate` 和 `rollback` 必須使用相同的私人目錄，才能共用鎖與紀錄。目錄須由本人持有，群組及其他使用者不可寫入。目錄、鎖和紀錄都不可為符號連結。[建置入口](../bin/dotfiles)不會搜尋或搬移舊資料。
-
-經此入口 activation 後，且目前 generation 仍吻合紀錄時，可執行：
-
-```sh
-bin/dotfiles rollback
-```
-
-若紀錄 pending、目前狀態改變或前一個 store generation 已遭清理，入口會停止。回復只處理 HM 管理的內容，不還原外部啟動檔或 Git 原始碼；回復後 `check` 可能仍與目前來源不同，須另行審閱來源回復。紀錄只保留最近一次切換；長期回復依賴所需 generation 仍存在，不得自行垃圾回收。
-
-建置與啟用仍須通過 clean-source 檢查：`nix/` 檔案符合 `bin/dotfiles` 的審閱清單，且無軟連結。新增 Nix 模組時同步審閱清單，不能只靠 `.gitignore` 防止秘密被帶入 store。`build` 不產生 result 連結，只輸出 generation 路徑；離線模式會停用 substituters，缺少產物仍可能觸發大量本機建置。
+停止套用，核對 Darwin generation、使用者 profile 和三個 zsh 連結。保留既有 generation，修正來源後重新建置並審閱。此次移轉不切回舊版本，也不單獨執行 Home Manager activation。
 
 ## Shell 診斷與驗證限制
 
@@ -92,11 +69,11 @@ zsh -fic 'source ~/.dotfiles/shell/mise-interactive.zsh; whence -p go node; star
 
 Starship 的 `command_timeout` 由 TOML 設定。回復樣式時核對 Git 中的前版，遷移前的外部檔案另依私人備份還原。
 
-Ghostty 新機確認目標不存在後，將 `~/.config/ghostty/config.ghostty` 連到 repo 的 `config/ghostty/config.ghostty`。用 `ghostty +validate-config` 驗證；已開啟的 Ghostty 可按 ⌘⇧, 重新載入。回復時只移除仍指向該來源的連結，不覆蓋其他設定，也不用 Home Manager rollback。
+Ghostty 新機確認目標不存在後，將 `~/.config/ghostty/config.ghostty` 連到 repo 的 `config/ghostty/config.ghostty`。用 `ghostty +validate-config` 驗證；已開啟的 Ghostty 可按 ⌘⇧, 重新載入。回復時只移除仍指向該來源的連結，不覆蓋其他設定，也不用切換 Darwin generation。
 
 ## Shell 遷移與回復
 
-Shell 模組可逐檔比對 Git 差異。外部啟動檔與私人環境不受 Git 管理，shell-only 變更不使用 Home Manager rollback。
+Shell 模組可逐檔比對 Git 差異。外部啟動檔與私人環境不受 Git 管理，shell-only 變更不切換 Darwin generation。
 
 ### 外部備份索引
 
@@ -137,7 +114,7 @@ Shell 模組可逐檔比對 Git 差異。外部啟動檔與私人環境不受 Gi
 1. **建置。** 從已提交的乾淨 checkout 執行 `.venv/bin/python -IB -m pytest tests/nix/test_disk_watch.py`。依 [Darwin 求值與建置](tool-management-guide.md#darwin-求值與建置)依序預檢、預覽、離線測試及建置，保留回傳的 store 路徑。
 2. **比對。** 核對 `system.primaryUser` 指定的帳號。已有 Darwin 時，記錄 `/run/current-system` 的目標與 `darwin-rebuild --list-generations` 的結果。比較新舊產物的 `activate`、`etc`、生成的 Brewfile，以及 `user/Library/LaunchAgents/org.nixos.dotfiles-disk-watch.plist`。首次啟用時，依下節審閱產物和備份會被管理的系統檔。若 HOME 下已有同名 plist，先備份它並記錄 GUI domain 的註冊狀態，因為 activation 可能更新這個檔案。
 3. **啟用。** 確認比對與回復準備後，另獲授權再啟用已審閱的產物。已啟用過 Darwin 的 Mac 可沿用指南中的既有產物啟用方式，由 `nix-env` 設定 system profile，再執行該產物的 `darwin-rebuild activate`。登入主使用者後執行 `bin/dotfiles doctor`，分別核對 generation、生成及部署的 plist、GUI 註冊來源與 HOME 載入器。等排程自然執行後再以報告的時間確認盤點成功。[既有產物啟用方式](tool-management-guide.md#備份實際套用與驗收)
-4. **回復。** 若有可用的上一代，先確認其編號與 store 路徑，再以管理員權限執行 `darwin-rebuild --switch-generation "$previous_generation"`，其中 `previous_generation` 為已核對的 generation 編號。回到沒有盤點宣告的 generation 時，Darwin 會移除它管理的 user plist。如果啟用前已有手動安裝的同名服務，需依第 2 步的備份另行還原已審閱的 plist 與原本的註冊狀態。首次啟用沒有上一代，依下節的外部備份復原。Darwin generation 回復只處理其管理的系統設定，Homebrew 套件版本、App 資料及盤點報告的回復需另外處理。
+4. **回復。** 若有可用的上一代，先確認其編號與 store 路徑，再以管理員權限執行 `darwin-rebuild --switch-generation "$previous_generation"`，其中 `previous_generation` 為已核對的 generation 編號。回到沒有盤點宣告的 generation 時，Darwin 會移除它管理的 user plist。如果啟用前已有手動安裝的同名服務，需依第 2 步的備份另行還原已審閱的 plist 與原本的註冊狀態。首次啟用沒有上一代，依下節的外部備份復原。Darwin generation 回復只處理該版本宣告的設定，Homebrew 套件版本、App 資料及盤點報告的回復需另外處理。
 
 ## nix-darwin 第一期回復
 

@@ -41,22 +41,12 @@ def synthetic_host() -> None:
 @pytest.mark.parametrize(
     "argv",
     [
-        [
-            NIX,
-            "build",
-            "--offline",
-            "--no-link",
-            "--print-out-paths",
-            *LOCKS,
-            SOURCE + HOME,
-        ],
         *(
-            [NIX, "build", *flags, *LOCKS, SOURCE + target]
+            [NIX, "build", *flags, *LOCKS, SOURCE + DARWIN]
             for flags in (
                 ["--dry-run", "--no-link"],
                 ["--no-link", "--print-out-paths"],
             )
-            for target in (HOME, DARWIN)
         ),
         [
             NIX,
@@ -72,7 +62,6 @@ def synthetic_host() -> None:
             "--json",
             str(ROOT / "nix/homebrew-manifest.nix"),
         ],
-        [ACTIVATE],
         [BREW, "bundle", "check", "--no-upgrade", BREWFILE],
         [BREW, "bundle", "install", "--no-upgrade", BREWFILE],
         ["/bin/launchctl", "print", "gui/501/org.nixos.dotfiles-disk-watch"],
@@ -119,6 +108,8 @@ def test_permitted_commands(argv: list[str]) -> None:
             SOURCE.replace("abcde123", "../abcde123") + HOME,
         ],
         [NIX + "-instantiate", "--eval", "--strict", "--json", "/other/manifest.nix"],
+        [NIX, "build", "--dry-run", "--no-link", *LOCKS, SOURCE + HOME],
+        [ACTIVATE],
         [ACTIVATE, "--extra"],
         [ACTIVATE.replace("generation", "unknown")],
         [ACTIVATE.replace("a" * 32, "..")],

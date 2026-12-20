@@ -11,7 +11,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -188,7 +187,7 @@ class SourceBoundaryTests(unittest.TestCase):
                     assert_that("--no-update-lock-file", is_in(args))
                     assert_that("--no-write-lock-file", is_in(args))
                     assert_that("--impure", not_(is_in(args)))
-                    assert_that("--offline" in args, equal_to(mode == "build"))
+                    assert_that("--offline" in args, equal_to(obj=False))
                     assert_that(
                         "--dry-run" in args,
                         equal_to(mode.endswith("-preview")),
@@ -230,25 +229,30 @@ class SourceBoundaryTests(unittest.TestCase):
                 side_effect=stop_at_nix,
             ):
                 for mode, expected in {
-                    "build": "homeConfigurations.local.activationPackage",
-                    "home-preview": "homeConfigurations.local.activationPackage",
-                    "home-build": "homeConfigurations.local.activationPackage",
                     "darwin-preview": "darwinConfigurations.local.system",
                     "darwin-build": "darwinConfigurations.local.system",
                     "darwin-brewfile": (
                         "darwinConfigurations.local.config.homebrew.brewfile"
                     ),
                 }.items():
-                    operation = (
-                        manager.build
-                        if mode == "build"
-                        else partial(manager.nix_output, mode)
-                    )
                     with (
                         self.subTest(mode=mode, target=expected),
                         pytest.raises(RuntimeError, match="stopped before Nix"),
                     ):
-                        operation()
+                        manager.nix_output(mode)
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["build", "home-preview", "home-build", "check", "activate", "rollback"],
+)
+def test_reject_standalone_commands(command: str) -> None:
+    """Reject retired Home Manager commands before any tool runs."""
+    with (
+        patch.object(sys, "argv", ["dotfiles", command]),
+        pytest.raises(SystemExit, match="Usage: dotfiles"),
+    ):
+        manager.main()
 
 
 class ShellBoundaryTests(unittest.TestCase):

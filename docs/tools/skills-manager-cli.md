@@ -51,11 +51,11 @@ nix build 'path:'"$HOME"'/.dotfiles/nix#skills-manager-cli' --dry-run --no-updat
 nix profile install --profile "$HOME/.local/state/nix/profiles/skills-manager-cli" /nix/store/<verified-cli-output>
 ```
 
-首次啟用時確認 `~/.local/bin/skills-manager-cli` 不存在，才建立指向該 profile 下 `bin/skills-manager-cli` 的 symlink；若已有命令，先確認原管理來源，不覆寫。這些步驟不執行 `bin/dotfiles activate`，不切換 Home Manager、不更新 `flake.lock`、不建立 Git 遠端同步。
+首次啟用時確認 `~/.local/bin/skills-manager-cli` 不存在，才建立指向該 profile 下 `bin/skills-manager-cli` 的 symlink；若已有命令，先確認原管理來源，不覆寫。這些步驟不啟用 Darwin 或 Home Manager、不更新 `flake.lock`、不建立 Git 遠端同步。
 
 ## 回復與更新
 
-首次安裝前兩個位置皆不存在時，可先移除本次建立且目標吻合的命令 symlink，再用 `nix profile remove --profile ~/.local/state/nix/profiles/skills-manager-cli <entry-name>` 移除該 profile 的 CLI 項目。既有安裝更新前須記錄確切 generation；remove／install 可能產生中間空 profile，因此回復到記錄的原 generation，不能盲目只退一代；勿執行 Home Manager rollback 或整批清除 Nix profiles。來源檔另以本機 Git 還原，資料庫與 skills 使用獨立備份處理。
+首次安裝前兩個位置皆不存在時，可先移除本次建立且目標吻合的命令 symlink，再用 `nix profile remove --profile ~/.local/state/nix/profiles/skills-manager-cli <entry-name>` 移除該 profile 的 CLI 項目。既有安裝更新前須記錄確切 generation；remove／install 可能產生中間空 profile，因此回復到記錄的原 generation，不能盲目只退一代；勿整批清除 Nix profiles。來源檔另以本機 Git 還原，資料庫與 skills 使用獨立備份處理。
 
 後續更新先檢查官方 release、checksum、簽章及資料庫相容性，經當次授權後才建置與啟用；不自動改版或同步 skills。更新前須正常停止舊 App、建立最後一致性資料備份，保留舊 App、原 Nix generation 和來源差異。不要只降級執行檔；需還原與舊版相容的資料庫。實際備份與逐步回復說明存放於 repo 外，不提交備份或診斷產物。
 

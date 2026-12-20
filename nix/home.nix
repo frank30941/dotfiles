@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, ... }:
 {
   imports = [ ./modules/zsh ];
   home.stateVersion = "24.05";
@@ -12,4 +12,10 @@
 
   home.file."${config.xdg.cacheHome}/.keep".enable = false;
   home.file."${config.xdg.stateHome}/.keep".enable = false;
+
+  targets.darwin.linkApps.enable = false;
+  targets.darwin.copyApps.enable = false;
+  home.file."Library/Fonts/.home-manager-fonts-version".enable = false;
+  launchd.enable = false;
+  home.activation.setupLaunchAgents = lib.mkForce (lib.hm.dag.entryAfter [ ] "");
 }

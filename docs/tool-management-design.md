@@ -43,7 +43,7 @@
     └── 工具安裝產物、技能內容、使用者資料與備份
 ```
 
-這棵樹表示管理責任，不代表 shell 載入順序，也不表示子項全部由同一次 activation 套用。Home Manager 保持 standalone；`shell/` 與 Starship 的直接載入／連結不依賴 HM rebuild。實際優先順序見 [README 的 PATH 說明](../README.md#path-與工具優先順序)。
+這棵樹表示管理責任，不代表 shell 載入順序，也不表示子項全部由同一次 activation 套用。`shell/` 與 Starship 的直接載入／連結不依賴 Darwin rebuild。實際優先順序見 [README 的 PATH 說明](../README.md#path-與工具優先順序)。
 
 ### 套件管理器的分工
 
@@ -66,11 +66,11 @@ Yarn 入口透過 mise 的 Corepack 選版，pnpm 宣告優先於 Corepack，避
 
 ## Darwin 第一期設計
 
-nix-darwin 承接 Homebrew 清單，保留 standalone Home Manager 與 mise 分工。版本以 repo 宣告為準，不引用舊 nix-darwin repo 或私人設定。
+nix-darwin 統一套用 Homebrew 清單與 Home Manager 設定。mise 繼續管理開發工具版本。
 
 ## 分工與範圍
 
-管理者與元件歸屬統一以上方[管理樹](#管理樹)為準。Darwin 使用 `nix.enable = false`，保留既有 daemon；`homeConfigurations.local` 與原有三個 shell 模組維持 standalone，不匯入 Darwin configuration。
+Darwin 使用 `nix.enable = false`，保留既有 daemon。Home Manager 透過 `home-manager.darwinModules.home-manager` 載入，僅為主使用者管理原有三個 zsh 模組。
 
 第一階段不新增 GUI、字型、tap 或套件，不接管 Homebrew 安裝本身，不引入 nix-homebrew，不改 macOS 偏好、PAM、企業服務或私人 `.zshrc`。既有 Homebrew 工具不因這次遷移改由 Nix 安裝。
 
@@ -84,17 +84,17 @@ API 請求統一由 Yaak 管理，每個專案使用一個工作區，環境與 
 
 原方案由 Python 入口生成 Brewfile，優點是可獨立 check／apply，但須自行維護套用邏輯。採用 nix-darwin 官方 Homebrew 模組後，由它生成 Brewfile 與套用命令；代價是首次系統 activation 具有 Homebrew 以外的框架行為，不能僅憑套件清單相同就直接 switch。
 
-本階段採用獨立 Darwin configuration，暫不整合 Home Manager。未來需要統一系統與使用者設定時，再評估 Home Manager module 與 nix-homebrew；不在本階段一次遷移。
+Home Manager 使用 Darwin 的 pkgs（`useGlobalPkgs = true`），保留使用者套件管理方式（`useUserPackages = false`）。Darwin 在 postActivation 階段以目標使用者身分執行 Home Manager。
 
 ## 來源與版本
 
-- `nix/flake.nix` 新增 `darwinConfigurations.local`，保留既有 HM 與獨立 CLI 輸出。
+- `nix/flake.nix` 匯出 `darwinConfigurations.local` 和獨立 CLI 套件。
 - 新增相容的 nix-darwin 26.05 input，跟隨既有 nixpkgs。只新增 lock 節點，不更新原 nixpkgs／Home Manager 節點。
 - 清單唯一來源是 `nix/homebrew-manifest.nix`。
 - `bin/dotfiles-homebrew render/check/apply` 在切換前維持可用；Darwin 啟用後，以 Darwin 為主要套用入口，舊入口只供檢查與回復期間使用。
-- `bin/dotfiles` 的 `build/check/activate/rollback` 只管理 standalone Home Manager。Darwin 另用[專用預覽與建置命令](tool-management-guide.md#darwin-求值與建置)，不會自動啟用。
+- `bin/dotfiles` 提供[Darwin 預覽與建置命令](tool-management-guide.md#darwin-求值與建置)，不會自動啟用。
 
-`bin/dotfiles` 依執行者的 UID 查詢系統帳號，拒絕 root 或與帳號不符的 HOME。建置時只將 `nix/` 白名單檔案與產生的 `account.json` 放入暫存 flake。Home Manager 與 Darwin 透過模組參數共用 `username` 和 `homeDirectory`，不讀私人設定，也不需要 `--impure`。這兩個值會進入本機 Nix store，不可加入密碼、金鑰或其他秘密。不要在 repo 建立 `account.json`。
+`bin/dotfiles` 依執行者的 UID 查詢系統帳號，拒絕 root 或與帳號不符的 HOME。建置時只將 `nix/` 白名單檔案與產生的 `account.json` 放入暫存 flake。Darwin 依 `username` 和 `homeDirectory` 宣告使用者，Home Manager 沿用該帳號，不讀私人設定，也不需要 `--impure`。這兩個值會進入本機 Nix store，不可加入密碼、金鑰或其他秘密。不要在 repo 建立 `account.json`。
 
 ## 保留版本的策略
 

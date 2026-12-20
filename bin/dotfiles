@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 frank30941
-"""Manage the standalone configuration and inspect tool selection."""
+"""Build the Darwin configuration and inspect tool selection."""
 
-import fcntl
 import json
 import os
 import pwd
@@ -28,7 +27,6 @@ FILES = {
     "flake.nix",
     "flake.lock",
     "home.nix",
-    "hosts/home.nix",
     "hosts/darwin.nix",
     "homebrew-manifest.nix",
     "modules/darwin/homebrew.nix",
@@ -40,34 +38,6 @@ FILES = {
     "modules/zsh/path.zsh",
     "modules/zsh/completion.zsh",
 }
-LIVE = Path.home() / ".local/state/nix/profiles/home-manager"
-STATE = Path.home() / ".local/state/dotfiles"
-
-
-def state_directory() -> Path:
-    """Resolve the state directory without creating it."""
-    override = os.environ.get("DOTFILES_STATE_DIR")
-    if override is None:
-        return STATE
-    directory = Path(override)
-    if not directory.is_absolute() or ".." in directory.parts:
-        msg = "DOTFILES_STATE_DIR must be an absolute path without .."
-        raise ValueError(msg)
-    return directory
-
-
-def prepare_state() -> Path:
-    """Create the state directory and validate its ownership."""
-    state = state_directory()
-    state.mkdir(mode=0o700, parents=True, exist_ok=True)
-    info = state.stat()
-    if state.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o022:
-        msg = "Unsafe dotfiles state directory"
-        raise RuntimeError(msg)
-    if any((state / name).is_symlink() for name in ("lock", "last-switch.json")):
-        msg = "Unexpected link in dotfiles state"
-        raise RuntimeError(msg)
-    return state
 
 
 def _tool_origins(home: Path) -> Iterator[tuple[str, Path | None, str]]:
@@ -258,12 +228,8 @@ def nix_source() -> Iterator[Path]:
         yield source
 
 
-HOME_TARGET = "homeConfigurations.local.activationPackage"
 DARWIN_TARGET = "darwinConfigurations.local.system"
 NIX_COMMANDS = {
-    "build": (HOME_TARGET, "build", "--offline", "--no-link", "--print-out-paths"),
-    "home-preview": (HOME_TARGET, "build", "--dry-run", "--no-link"),
-    "home-build": (HOME_TARGET, "build", "--no-link", "--print-out-paths"),
     "darwin-preview": (DARWIN_TARGET, "build", "--dry-run", "--no-link"),
     "darwin-build": (DARWIN_TARGET, "build", "--no-link", "--print-out-paths"),
     "darwin-brewfile": (
@@ -291,69 +257,6 @@ def nix_output(mode: str) -> str:
         )
 
 
-def build() -> Path:
-    """Return the validated Home Manager output path."""
-    output = nix_output("build").strip()
-    p = Path(output)
-    if p.parent != Path("/nix/store") or not (p / "activate").is_file():
-        msg = "Unexpected build output"
-        raise RuntimeError(msg)
-    return p
-
-
-def activate(target: Path) -> None:
-    """Run the selected generation's activation script."""
-    run_process([str(target / "activate")], check=True)
-    if LIVE.resolve() != target:
-        msg = "Activation did not select expected generation"
-        raise RuntimeError(msg)
-
-
-def _switch_generation(mode: str) -> None:
-    state = prepare_state()
-    with (state / "lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        record = state / "last-switch.json"
-        if mode == "rollback":
-            data = json.loads(record.read_text())
-            if data["status"] != "applied" or str(LIVE.resolve()) != data["target"]:
-                msg = "Rollback state drift; inspect before proceeding"
-                raise RuntimeError(msg)
-            target = Path(data["previous"])
-            if (
-                target.parent != Path("/nix/store")
-                or not (target / "activate").is_file()
-            ):
-                msg = "Previous generation unavailable"
-                raise RuntimeError(msg)
-            activate(target)
-            data["status"] = "rolled-back"
-        else:
-            target = build()
-            previous = LIVE.resolve(strict=True)
-            if target == previous:
-                sys.stdout.write("Already active; no changes" + "\n")
-                return
-            data = {
-                "previous": str(previous),
-                "target": str(target),
-                "status": "pending",
-            }
-            record.write_text(json.dumps(data, indent=2) + "\n")
-            activate(target)
-            data["status"] = "applied"
-        record.write_text(json.dumps(data, indent=2) + "\n")
-        sys.stdout.write(f"{data['status']}: {target}" + "\n")
-
-
-def _check_build(mode: str) -> None:
-    target = build()
-    if mode == "check" and LIVE.resolve() != target:
-        msg = "Live generation differs from committed source"
-        raise RuntimeError(msg)
-    sys.stdout.write(("PASS " if mode == "check" else "") + str(target) + "\n")
-
-
 def main() -> None:
     """Run the command with the supplied arguments."""
     if sys.argv[1:2] in (["secrets"], ["pii"]):
@@ -370,15 +273,12 @@ def main() -> None:
         "context",
         "doctor",
         "preflight",
-        "check",
-        "activate",
-        "rollback",
         *NIX_COMMANDS,
     ]
     if len(sys.argv) != COMMAND_LENGTH or sys.argv[1] not in modes:
         raise SystemExit("Usage: dotfiles {" + "|".join(modes) + "|secrets|pii}")
     mode = sys.argv[1]
-    if mode in NIX_COMMANDS and mode != "build":
+    if mode in NIX_COMMANDS:
         sys.stdout.write(nix_output(mode))
         return
     if mode == "context":
@@ -393,11 +293,6 @@ def main() -> None:
         sys.stdout.write(
             "PASS: clean reviewed source; no build or activation performed" + "\n",
         )
-        return
-    if mode in ["build", "check"]:
-        _check_build(mode)
-        return
-    _switch_generation(mode)
 
 
 if __name__ == "__main__":

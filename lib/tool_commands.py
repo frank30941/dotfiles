@@ -8,17 +8,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 NIX = "/nix/var/nix/profiles/default/bin/nix"
-HOME = "homeConfigurations.local.activationPackage"
 DARWIN = "darwinConfigurations.local.system"
 OUTPUTS = {
-    ("build", "--offline", "--no-link", "--print-out-paths"): {HOME},
-    ("build", "--dry-run", "--no-link"): {HOME, DARWIN},
-    ("build", "--no-link", "--print-out-paths"): {HOME, DARWIN},
+    ("build", "--dry-run", "--no-link"): {DARWIN},
+    ("build", "--no-link", "--print-out-paths"): {DARWIN},
     ("eval", "--raw"): {"darwinConfigurations.local.config.homebrew.brewfile"},
 }
-ACTIVATE = re.compile(
-    r"/nix/store/[0-9abcdfghijklmnpqrsvwxyz]{32}-home-manager-generation/activate",
-)
 
 
 def _nix(args: list[str]) -> bool:
@@ -104,7 +99,7 @@ def _allowed(executable: str, args: list[str]) -> bool:
         return _brew(args)
     if executable == str(Path.home().resolve() / ".local/bin/skills-manager-cli"):
         return _skills(args)
-    return not args and bool(ACTIVATE.fullmatch(executable))
+    return False
 
 
 def validate_command(argv: list[str]) -> None:

@@ -6,7 +6,7 @@
 
 | 範圍 | 來源與驗證入口 |
 | --- | --- |
-| Home Manager | `nix/` 與 `bin/dotfiles` 管理 standalone shell 模組，套用後用 `bin/dotfiles check` 比對 generation |
+| Home Manager | nix-darwin 載入既有 zsh 模組，套用後核對三個連結與內容 |
 | Shell 與終端 | `shell/` 提供啟動與互動模組，`config/starship/`、`config/ghostty/` 提供外觀設定。依 [README](../README.md#日常驗證) 分模式測試 PATH |
 | 系統工具與排程 | `nix/homebrew-manifest.nix` 與 Darwin 模組宣告安裝範圍及 LaunchAgent。分別核對套件、註冊與[執行結果](reference/local-schedules.md) |
 | 開發工具 | `config/mise/config.toml` 與 `config/mise/development-tools.toml` 管理全域預設。依 [mise 指南](tools/mise-tools.md) 驗證入口與專案 override |

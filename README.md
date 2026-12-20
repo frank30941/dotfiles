@@ -33,7 +33,7 @@
 | Pi GPUI Bridge | [通用程式與部署工具](integrations/pi-gpui-bridge/) | [先預演再套用](docs/tools/pi-gpui-bridge.md)，專案設定與任務留在本機 |
 | zsh 啟動與 PATH | `shell/` | `~/.zshenv`、`~/.zprofile` 引用來源，下次載入生效。私人設定與 `.zshrc` 留在 repo 外 |
 | 開發工具與 Python | `config/mise/config.toml`、`config/mise/development-tools.toml`、`config/uv/uv.toml` | 保留全域 Node 24.24.0、專案 override 和 uv 的 `only-managed`，不改寫 shell 的 `python3` |
-| Home Manager | `nix/home.nix`、`nix/modules/zsh/` | 維持 standalone，管理既有連結、aliases 與補全 |
+| Home Manager | `nix/home.nix`、`nix/modules/zsh/` | 由 nix-darwin 載入，管理既有連結、aliases 與補全 |
 | Homebrew 與系統排程 | `nix/homebrew-manifest.nix`、`nix/modules/darwin/` | 由 nix-darwin 套用。保留 `bin/dotfiles-homebrew` 相容入口，不自行升級、清理或信任 tap |
 | 終端外觀與 Git 身分 | `config/starship/starship.toml`、`config/ghostty/config.ghostty`、`config/git/` | 修改來源，保留各 repo 的 Git 身分 |
 | 本機工具設定驗證 | [GitNexus](lib/gitnexus/local.py)、[OpenViking](integrations/openviking-mcp-readonly/bridge.mjs) | `~/.config/dotfiles-local-tools/`（`0700`）與其中的 `gitnexus.json`、[`gitnexus-runtime.json`](docs/setup/macos-migration.md#本機工具設定)、`openviking.json`（`0600`）須由目前使用者擁有，勿納入 Git |
@@ -94,7 +94,7 @@ pytest 只自動收集 `tests/` 下的 `test_*.py`，包含既有的 unittest �
 Python 程式透過 [checked_process.py](lib/checked_process.py) 依各工具的白名單驗證執行檔與完整參數序列。共用入口先檢查執行檔絕對路徑、參數中的 NUL 與啟動選項。通過白名單驗證後，才依固定格式設定工作目錄或將單一路徑改由標準輸入傳送。所有呼叫都經過同一個 `subprocess.run`，固定使用 `shell=False`，禁止覆寫執行檔。操作人員仍須確認執行檔來源可信，尤其是自行指定的語意掃描用 Python。
 
 - [Git 查詢](lib/git_commands.py) 限定子命令、選項與物件 ID 格式。掃描器透過固定的 `git cat-file --batch` 讀取物件，標準輸入每行只接受一個完整的 SHA-1 或 SHA-256 物件 ID。[推送檢查](lib/pii/push.py) 先用 Python 驗證 ref 名稱，再以 `git rev-list --stdin --` 逐一查詢各 ref 的提交範圍。
-- [系統工具](lib/tool_commands.py) 分別限制 Nix、Home Manager、Homebrew、launchctl 與 Skills Manager 的操作和目標。
+- [系統工具](lib/tool_commands.py) 分別限制 Nix、Homebrew、launchctl 與 Skills Manager 的操作和目標。
 - GitNexus 的手動更新與排程共用[更新流程](lib/gitnexus/updater.py)，各自套用[命令白名單](lib/gitnexus/commands.py)。只有排程允許強制重建索引與全文搜尋檢查。調整工具版本時也要核對執行檔路徑。
 - Gitleaks 僅接受指定的標準輸入掃描模式。語意掃描只允許指定的 Python 以 `-IB` 執行專案的 worker。
 - [測試入口](tests/fixture_process.py) 另行允許建立測試用 Git repo 等操作。新增命令時，請在對應的白名單補上允許與拒絕的測試案例。
@@ -126,13 +126,13 @@ prek 會依 [Ruff 設定](ruff.toml) 檢查每個暫存的 Python 檔案全文�
 
 ## 建置與套用
 
-只修改 `shell/` 不需 Nix rebuild。Home Manager 來源經審閱、授權提交且工作樹乾淨後，依序執行 `bin/dotfiles preflight`、`bin/dotfiles build`、`bin/dotfiles check`。缺少 store 產物時，即使使用離線模式，建置仍可能連網。
+只修改 `shell/` 不需 Nix rebuild。Home Manager 隨 nix-darwin 建置。來源經審閱、授權提交且工作樹乾淨後，依序執行 `bin/dotfiles preflight`、`bin/dotfiles darwin-preview`，確認建置範圍後執行 `bin/dotfiles darwin-build`。
 
-確認差異、備妥回復方案並取得授權後，才執行 `bin/dotfiles activate`。Darwin 另依[操作指南](docs/tool-management-guide.md)建置與審閱，不手改生成連結或 `/nix/store`。
+依[操作指南](docs/tool-management-guide.md)審閱產物與差異，完成備份並取得授權後才啟用。不要手改生成連結或 `/nix/store`。
 
 ## 回復
 
-依 [Runbook](docs/tool-management-runbook.md#回復) 判斷回復範圍。`bin/dotfiles rollback` 僅適用於[符合條件的 Home Manager activation](docs/tool-management-runbook.md#home-manager-回復條件)，不會還原 Git、私人 shell 檔案或 Homebrew 套件。
+依 [Runbook](docs/tool-management-runbook.md#回復) 判斷影響範圍。Home Manager 移轉若有異常，停止套用，修正來源後重新建置。
 
 ## 授權
 

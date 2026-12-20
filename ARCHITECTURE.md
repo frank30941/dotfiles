@@ -46,7 +46,7 @@
 
 nix-darwin 透過 Homebrew 管理系統套件。套件清單只維護在 `nix/homebrew-manifest.nix`。
 
-Home Manager 獨立管理使用者設定的連結、aliases 與補全。家目錄的 `.zshenv` 和 `.zprofile` 引用 `shell/` 的啟動模組，私人設定留在 repo 外。
+nix-darwin 載入 Home Manager，管理使用者設定的連結、aliases 與補全。家目錄的 `.zshenv` 和 `.zprofile` 引用 `shell/` 的啟動模組，私人設定留在 repo 外。
 
 ### 工具版本與命令入口
 

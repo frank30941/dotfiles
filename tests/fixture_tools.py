@@ -9,7 +9,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-HOME_EXPRESSION = "c: { inherit (c.home) username homeDirectory; }"
 NIX = "/nix/var/nix/profiles/default/bin/nix"
 CODEX = (
     "/Applications/ChatGPT.app/Contents/Resources/codex-cli/"
@@ -200,14 +199,8 @@ def _darwin(args: list[str]) -> bool:
             return (
                 path.startswith("path:")
                 and _temporary(path.removeprefix("path:"), "dotfiles-nix-[a-z0-9_]+")
-                and expr
-                == {
-                    "darwinConfigurations.local.config": _assigned(
-                        "nix/darwin",
-                        "EXPRESSION",
-                    ),
-                    "homeConfigurations.local.config": HOME_EXPRESSION,
-                }.get(target)
+                and target == "darwinConfigurations.local.config"
+                and expr == _assigned("nix/darwin", "EXPRESSION")
             )
         case _:
             return False

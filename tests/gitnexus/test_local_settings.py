@@ -39,34 +39,6 @@ class LocalSettings(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def test_state_directory(self) -> None:
-        """Verify state directory."""
-        state = runpy.run_path(str(ROOT / "bin/dotfiles"))["state_directory"]
-        assert_that(state(), equal_to(self.home / ".local/state/dotfiles"))
-        os.environ["DOTFILES_STATE_DIR"] = str(self.home / "old state")
-        assert_that(state(), equal_to(self.home / "old state"))
-        assert_that(bool(state().exists()), equal_to(obj=False))
-        for invalid in ("", "relative", "/some/../other"):
-            os.environ["DOTFILES_STATE_DIR"] = invalid
-            with pytest.raises(ValueError, match="DOTFILES_STATE_DIR"):
-                state()
-
-    def test_state_lock_and_record(self) -> None:
-        """Verify state lock and record."""
-        prepare = runpy.run_path(str(ROOT / "bin/dotfiles"))["prepare_state"]
-        state = prepare()
-        assert_that(state.stat().st_mode & 0o777, equal_to(0o700))
-        state.chmod(0o777)
-        with pytest.raises(RuntimeError):
-            prepare()
-        state.chmod(0o700)
-        for name in ("lock", "last-switch.json"):
-            link = state / name
-            link.symlink_to(self.home / "unrelated")
-            with pytest.raises(RuntimeError):
-                prepare()
-            link.unlink()
-
     def test_gitnexus_runtime(self) -> None:
         """Verify gitnexus runtime."""
         load = runpy.run_path(str(ROOT / "lib/gitnexus/local.py"))["load_runtime"]

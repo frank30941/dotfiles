@@ -30,14 +30,20 @@ EXPRESSION = """c: {
     bashEnabled = c.programs.bash.enable;
     zshEnabled = c.programs.zsh.enable;
     primaryUser = c.system.primaryUser;
-    hmIntegrated = c ? home-manager;
+    hmUsers = builtins.mapAttrs (_: user: {
+        inherit (user.home) username homeDirectory;
+        files = map (name: builtins.readFile
+            user.home.file.".zsh/${name}.zsh".source)
+            [ "aliases" "path" "completion" ];
+    }) c.home-manager.users;
+    inherit (c.home-manager) useGlobalPkgs useUserPackages;
     packages = map (p: p.pname or p.name) c.environment.systemPackages;
     omlx = c.launchd.user.agents.dotfiles-omlx.serviceConfig.ProgramArguments;
     diskWatch = c.launchd.user.agents.dotfiles-disk-watch.serviceConfig;
 }"""
 
 
-def evaluate(source: Path, target: str, expression: str) -> dict:
+def evaluate(source: Path) -> dict:
     """Evaluate the selected Nix expression for a synthetic account."""
     return json.loads(
         check_output(
@@ -48,9 +54,9 @@ def evaluate(source: Path, target: str, expression: str) -> dict:
                 "--json",
                 "--no-update-lock-file",
                 "--no-write-lock-file",
-                f"path:{source}#{target}.config",
+                f"path:{source}#darwinConfigurations.local.config",
                 "--apply",
-                expression,
+                EXPRESSION,
             ],
             text=True,
         ),
@@ -59,17 +65,17 @@ def evaluate(source: Path, target: str, expression: str) -> dict:
 
 def check_account(source: Path, account: dict) -> dict:
     """Verify the evaluated configuration for a synthetic account."""
-    hm = evaluate(
-        source,
-        "homeConfigurations.local",
-        "c: { inherit (c.home) username homeDirectory; }",
-    )
-    if hm != account:
-        msg = "Home Manager account mismatch"
-        raise AssertionError(msg)
-    config = evaluate(source, "darwinConfigurations.local", EXPRESSION)
+    config = evaluate(source)
     if config["primaryUser"] != account["username"]:
         msg = "Darwin primary user mismatch"
+        raise AssertionError(msg)
+    files = [
+        (source / "modules/zsh" / f"{name}.zsh").read_text()
+        for name in ("aliases", "path", "completion")
+    ]
+    user = {**account, "files": files}
+    if config["hmUsers"] != {account["username"]: user}:
+        msg = "Darwin Home Manager account or zsh sources mismatch"
         raise AssertionError(msg)
     args = config["omlx"]
     base = account["homeDirectory"] + "/.omlx"
@@ -135,7 +141,7 @@ if sorted(entries) != sorted(expected):
 if not (c["enable"]):
     msg = "Homebrew module disabled"
     raise AssertionError(msg)
-if not (not c["nixEnabled"] and (not c["hmIntegrated"])):
+if c["nixEnabled"] or not c["useGlobalPkgs"] or c["useUserPackages"]:
     msg = "Unexpected Nix or Home Manager integration"
     raise AssertionError(msg)
 if not (not c["pamEnabled"] and (not c["caCertsEnabled"]) and (not c["hostKeys"])):
@@ -176,7 +182,7 @@ if any(re.match("^(nodejs|go|uv|pnpm)(-|$)", p) for p in c["packages"]):
     raise AssertionError(msg)
 sys.stdout.write(
     f"PASS: Darwin Brewfile matches all {len(expected)} declared entries; "
-    "no upgrade, cleanup, extra taps, HM or Nix daemon management"
+    "no upgrade, cleanup, extra taps or Nix daemon management"
     "\n",
 )
 job = c["diskWatch"]

@@ -22,7 +22,7 @@ doctor 以安裝指南的單行載入器核對 `~/.zshenv` 與 `~/.zprofile`。�
 
 ## 狀態與分工
 
-`darwinConfigurations.local` 宣告 Homebrew 清單與磁碟盤點。驗收順序見 [Runbook](tool-management-runbook.md#新-mac-的-darwin-建置與磁碟盤點)。Home Manager 保持 standalone，mise 管理開發工具版本與專案 override。
+`darwinConfigurations.local` 宣告 Homebrew 清單、磁碟盤點與 Home Manager。驗收順序見 [Runbook](tool-management-runbook.md#新-mac-的-darwin-建置與磁碟盤點)。mise 管理開發工具版本與專案 override。
 
 清單唯一來源是 `nix/homebrew-manifest.nix`。可用以下命令檢查或套用清單。
 
@@ -83,7 +83,7 @@ PYTHON
 
 ## Home Manager 與 mise
 
-`bin/dotfiles build/check/activate/rollback` 仍只處理 HM，要求已審閱且乾淨的 Git 工作樹。Darwin 未匯入 Home Manager module，也不移動既有 profile。開發工具在 `config/mise/` 管理，版本及回復見 [mise 指南](tools/mise-tools.md)。
+Home Manager 隨 Darwin 啟用。首次整合前，記錄原有使用者 profile、Home Manager generation 和 `~/.zsh/` 下的 `aliases.zsh`、`path.zsh`、`completion.zsh` 連結。先比對內容，遇到未受管的同名檔案就停止，不覆寫。啟用後核對三個連結及內容。開發工具版本見 [mise 指南](tools/mise-tools.md)。
 
 ## 驗證
 

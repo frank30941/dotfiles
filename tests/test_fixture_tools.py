@@ -49,7 +49,6 @@ PATH_CHECK = f"\nset -eu\npath=()\nsource '{ROOT}/shell/managed-path.zsh'\n"
         ["/bin/zsh", "-fic", 'source "$1"', "test", INTERACTIVE],
         [str(ROOT / "bin/mise-cli/node"), "a b", "", "--version"],
         [str(MISE / "pnpm/12.30.1/bin/pnpx"), "--version"],
-        [*NIX, "c: { inherit (c.home) username homeDirectory; }"],
     ],
 )
 def test_fixture_forms(argv: list[str]) -> None:
@@ -82,6 +81,7 @@ def test_fixture_forms(argv: list[str]) -> None:
         [str(ROOT / "bin/mise-cli/pm"), "--version"],
         [str(ROOT / "bin/mise-cli/shims")],
         [str(ROOT / "bin/mise-cli/node"), "-e", "other"],
+        [*NIX, "c: { inherit (c.home) username homeDirectory; }"],
         [*NIX, "c: { }"],
         ["/opt/homebrew/bin/mise", "install", "node"],
         [str(MISE / "pnpm/12.30.1/bin/pnpm"), "install"],

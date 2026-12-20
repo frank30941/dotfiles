@@ -2,12 +2,12 @@
 
 > uv／pnpm 由 mise 管理，nix-darwin 承接 Homebrew 清單。每台機器須個別備份、建置與驗收。最新分工、建置與回復見[設計](../tool-management-design.md)、[指南](../tool-management-guide.md)、[runbook](../tool-management-runbook.md)。
 
-這是個人設定來源，不是整台 Mac 的安裝器。先選 **A：shell-only**；需要原有三個 shell 模組時，再評估 **B：standalone Home Manager**。Darwin 的第一階段流程另外依工具管理指南執行；不要把 HM activation 當成 Darwin switch。
+先完成 **A：shell-only**。要讓 nix-darwin 一併管理系統與三個 zsh 模組時，再評估 **B：nix-darwin**。
 
 ## 管理方向
 
 - nix-darwin 第一階段承接既有 Homebrew 清單；不搬移 CLI 的安裝來源、不新增 macOS 偏好設定。
-- Home Manager 保持 standalone，管理原有 shell 模組；日後整合到 Darwin module 屬於後續階段。
+- Home Manager 由 nix-darwin 載入，管理原有 shell 模組。
 - mise 管理開發工具，包含 Node 24.24.0、uv 與 pnpm；專案 override 保留。
 - Homebrew 繼續供應現有系統工具、GUI 與字型；不自動移除未列項。
 
@@ -28,7 +28,7 @@ command -v git zsh python3 brew mise nix
 | Homebrew | 既有工具來源；目前 PATH 假設 `/opt/homebrew`，clone 不會安裝它 |
 | mise | Go／Node／Bazel 等工具由使用者另行安裝與管理；shims 存在不代表工具已可執行 |
 | Node | PATH 保留 Node **24.24.0** 的既有優先順序；不替新機安裝，也不改 mise 全域 Node 版本 |
-| Nix | B 與 Darwin 流程需要；須已有可用 Nix、`nix-command` 與 `flakes` |
+| Nix | B 需要；須已有可用 Nix、`nix-command` 與 `flakes` |
 | Home Manager | B 使用 flake 鎖定的函式庫；不必先裝獨立 CLI。本 repo 設 `programs.home-manager.enable = false`，不會提供 `home-manager` 命令 |
 | Python 3 | `bin/dotfiles` 所需；shell-only 本身不需要 |
 | uv／pnpm | 由 mise 管理；依 [mise 指南](../tools/mise-tools.md) 安裝，pnpm 使用呼叫端 Node |
@@ -89,8 +89,8 @@ GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o IdentityAgent=none -o AddKeysToAge
 | --- | --- |
 | `shell/zshenv`、`shell/zprofile` | 來源固定為 `$HOME/.dotfiles`；改 clone 位置需同步調整載入路徑 |
 | `shell/startup-path.zsh` | Homebrew `/opt/homebrew`、Node 24.24.0、mise／SDK 路徑；不存在的目錄會略過，不會安裝工具 |
-| `nix/hosts/home.nix`、`nix/hosts/darwin.nix` | 共用本機帳號及家目錄。核對 oMLX 的 App 與模型位置，無須修改帳號字串 |
-| `bin/dotfiles`、`nix/flake.nix` | 以目標使用者執行，透過暫存 flake 選取 `homeConfigurations.local` 或 `darwinConfigurations.local`。平台仍為 `aarch64-darwin`，Nix 入口為 `/nix/var/nix/profiles/default/bin/nix` |
+| `nix/hosts/darwin.nix` | 共用本機帳號及家目錄。核對 oMLX 的 App 與模型位置，無須修改帳號字串 |
+| `bin/dotfiles`、`nix/flake.nix` | 以目標使用者執行，透過暫存 flake 選取 `darwinConfigurations.local`。平台仍為 `aarch64-darwin`，Nix 入口為 `/nix/var/nix/profiles/default/bin/nix` |
 | `nix/modules/zsh/aliases.zsh` | `cbp`、`cpr`、`laphone` 使用[本機工具設定](#本機工具設定)或個別環境變數 |
 | `tests/shell/shell-path.zsh` | 假設所需工具齊全及 Apple Silicon 路徑，不能把新機缺工具視為 shell 語法故障 |
 
@@ -134,41 +134,13 @@ fi
 
 不要直接複製原機 `.zshrc`。若原來有其他必要初始化，先在 repo 外保留並明確安排載入順序；不要為了讓非互動 shell 找到工具而無條件 source `.zshrc`。
 
-## B：完整 standalone Home Manager 路徑
+## B：nix-darwin 與 Home Manager
 
-先完成帳號／平台審閱與備份。此路徑只管理三個 `.zsh/` 模組；uv／uvx／pnpm／pnpx 由 mise 提供。Home Manager 不管理 `.zshenv`／`.zprofile` 載入器，所以仍需 A 的步驟。把上述三個目標檔逐一備份至同一個 repo 外目錄，記錄原本不存在的檔案；不論是否已有 Home Manager，都先記錄 `~/.nix-profile`、使用者 Nix package profile 與 Home Manager profile 的原始連結／generation，並用該機現行 profile 管理方式記錄套件清單。若已有 Home Manager，也記錄其 generation 的實際 store 路徑。activation 除了三個檔案，也會改動這些 profile／套件狀態；無法準備對應回復方式時，先留在 A。
+先完成帳號／平台審閱與備份。Home Manager 管理 `~/.zsh/` 下的 `aliases.zsh`、`path.zsh` 和 `completion.zsh`；uv／uvx／pnpm／pnpx 由 mise 提供。Home Manager 不管理 `.zshenv`／`.zprofile` 載入器，所以仍需 A 的步驟。把上述三個目標檔逐一備份至同一個 repo 外目錄，記錄原本不存在的檔案；不論是否已有 Home Manager，都先記錄 `~/.nix-profile`、使用者 Nix package profile 與 Home Manager profile 的原始連結／generation，並用該機現行 profile 管理方式記錄套件清單。若已有 Home Manager，也記錄其 generation 的實際 store 路徑。activation 除了三個檔案，也可能改動這些 profile／套件狀態；無法準備對應回復方式時，先留在 A。
 
 `path:` flake 會把來源目錄帶入 Nix store；**不要把秘密、備份或額外私人檔案放進 `nix/`**。先檢查工作樹與來源清單。`bin/dotfiles` 另外要求工作樹乾淨及 Nix 檔案清單吻合；新機必要修改要逐檔審查並做本機提交，不使用 `git add .`。
 
-先透過 dotfiles 傳入[本機帳號參數](../tool-management-design.md#來源與版本)並預覽建置需求。直接對 repo 的 `nix/` 建置這兩個 configuration 會缺少帳號參數。
-
-```zsh
-~/.dotfiles/bin/dotfiles home-preview
-```
-
-解析 flake 可能取得鎖定 inputs。缺少 cache 時可能下載或建置大量相依套件。先評估清單與資源需求，無法接受時停在預覽階段。
-
-`bin/dotfiles build` 預設 `--offline`，它會停用 substituters，**不等於保證無網路、無建置或只處理幾個檔案**；缺少 store 產物可能轉成本機大量建置。[Nix 官方參數說明](https://nix.dev/manual/nix/2.32/command-ref/new-cli/nix3-build)
-
-確認可接受下載／建置後，才執行這個不更新 lock、也不啟用的建置：
-
-```zsh
-hm_generation=$(~/.dotfiles/bin/dotfiles home-build)
-[[ -x "$hm_generation/activate" ]] && printf '%s\n' "$hm_generation"
-```
-
-只有建置成功、輸出為單一 `/nix/store/` 路徑且 `activate` 存在時才繼續。審閱產物 `home-files` 的連結與 `activate`，比較前代；檢查目標帳號、home 路徑、三個管理檔案與套件範圍。以產物支援的 `DRY_RUN` 預覽 activation（原機鎖定版本的腳本已確認支援）：
-
-```zsh
-DRY_RUN=1 "$hm_generation/activate"
-```
-
-遇到既有檔案衝突先停止，審閱並備份後才移開衝突檔；不使用 force、不刪除既有使用者資料。確認預覽符合預期，再選適用方式：
-
-- **新機沒有前代 generation：** `bin/dotfiles activate` 目前會在讀取前代時失敗，不能當首次安裝器。經上述檢查後，直接執行已建置的 `"$hm_generation/activate"`；這次不會建立 repo 工具的 `last-switch.json` 回復紀錄。
-- **已有 generation 且 wrapper 的路徑與 configuration 相符：** 使用 `~/.dotfiles/bin/dotfiles activate`，讓它記錄前後代與回復狀態；它會再次建置／比對。先確認目標仍是剛才審閱的來源。
-
-直接 activation 是 Home Manager 的標準產物入口；本段只處理 HM；另有 Darwin configuration，但不可在此步驟執行 `darwin-rebuild switch`。[Home Manager activation 說明](https://home-manager.dev/manual/unstable/internals/activation.html)
+透過 `bin/dotfiles` 傳入[本機帳號參數](../tool-management-design.md#來源與版本)，依[操作指南](../tool-management-guide.md#darwin-求值與建置)預覽與建置。審閱系統變更和使用者連結後，另取得授權才啟用。
 
 ## 本機值與未納管內容
 
@@ -247,14 +219,12 @@ done
 ### 回復
 
 - **A：** 用仍開著的 Terminal，將備份的 `.zshenv`／`.zprofile` 還原；原本不存在的檔案只移除此次建立的載入器。若 shell 無法正常啟動，先使用 `/bin/zsh -f`。還原前核對備份時間與目前檔案，不覆蓋後來新增的修改。
-- **B，經 wrapper 套用且已有成功紀錄：** `~/.dotfiles/bin/dotfiles rollback`；僅在目前 generation 仍吻合紀錄時可用，不會回復 shell-only 載入器或 Git 原始碼。
-- **B，直接啟用且有前代：** 執行事先記錄、仍存在的前代 store 路徑下的 `activate`，再比對受管檔案。
-- **B，首次啟用且無前代：** 沒有可用 generation rollback。依三個目標的備份清單還原檔案只算部分回復；activation 也會建立 Home Manager profile，並在使用者 package profile 安裝 `home-manager-path`。須對照啟用前記錄，按該機原有 profile 管理方式逐項回復套件／profile 狀態；不能只移除三個連結就宣稱已完整還原。不要刪 `/nix/store` 或整批清除 profiles，無法確認原始狀態時停止並個別檢查。
+- **B：** 移轉發生異常時，依[移轉異常處理](../tool-management-runbook.md#home-manager-移轉異常)核對差異，修正來源後重新建置。
 
 Git 回復只改來源，不等於回復已啟用的 Home Manager。先保留備份與必要 generation，未驗收前不做 garbage collection。
 
 ## 官方參考
 
 - [chezmoi：機器差異](https://www.chezmoi.io/user-guide/manage-machine-to-machine-differences/)與[設定原則](https://www.chezmoi.io/user-guide/setup/)：借用機器資料與秘密分層的原則，本 repo 不新增 chezmoi。
-- [NixOS 手冊](https://nixos.org/manual/nixos/stable/index.html)：Nix store 不是秘密儲存空間；本 repo 仍是 macOS standalone Home Manager，不改為 NixOS。
+- [Home Manager 的 nix-darwin 整合](https://nix-community.github.io/home-manager/nix-flakes/nix-darwin.html)
 - [Git config](https://git-scm.com/docs/git-config)：repo-local／include 可分開個人與公司身分；不以全域作者環境變數覆蓋所有 repo。

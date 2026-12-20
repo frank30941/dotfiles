@@ -1,5 +1,5 @@
 {
-  description = "Standalone Home Manager and staged nix-darwin configuration";
+  description = "nix-darwin with Home Manager";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
@@ -18,20 +18,17 @@
     account =
       if builtins.pathExists ./account.json
       then builtins.fromJSON (builtins.readFile ./account.json)
-      else throw "Use bin/dotfiles home-preview or darwin-preview to supply the local account";
+      else throw "Use bin/dotfiles darwin-preview to supply the local account";
   in {
     darwinConfigurations.local = nix-darwin.lib.darwinSystem {
       specialArgs = { inherit account; };
-      modules = [ ./hosts/darwin.nix ];
+      modules = [
+        home-manager.darwinModules.home-manager
+        ./hosts/darwin.nix
+      ];
     };
 
     packages.aarch64-darwin.skills-manager-cli =
       nixpkgs.legacyPackages.aarch64-darwin.callPackage ./skills-manager-cli.nix { };
-
-    homeConfigurations.local = home-manager.lib.homeManagerConfiguration {
-      pkgs = nixpkgs.legacyPackages.aarch64-darwin;
-      extraSpecialArgs = { inherit account; };
-      modules = [ ./hosts/home.nix ];
-    };
   };
 }

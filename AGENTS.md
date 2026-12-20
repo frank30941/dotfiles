@@ -12,7 +12,7 @@
 - 遵守 [.editorconfig](.editorconfig)，避免重排無關內容。用 `bin/lint --editorconfig` 驗證。
 - 保留現有命令、全域 Node 24.24.0 與專案 mise override。`uv`、`pnpm` 僅用 mise。勿擅自升級 inputs 或工具，也勿自動移除相依套件。
 - `.zshenv`、`.zprofile` 維持一般檔案，引用 `shell/`。勿複製私人 `.zshrc`，驗證時避免完整載入。私人設定與外部 hook 須另行審閱。
-- Home Manager 維持 standalone，僅管理既有模組。nix-darwin 接管 Homebrew 前保留 `bin/dotfiles-homebrew check/apply`。新增 nix-darwin input 時保留 nixpkgs 與 Home Manager 的 lock 節點。
+- Home Manager 由 nix-darwin 載入，僅管理既有模組。nix-darwin 接管 Homebrew 前保留 `bin/dotfiles-homebrew check/apply`。新增 nix-darwin input 時保留 nixpkgs 與 Home Manager 的 lock 節點。
 
 ## 驗證與授權
 
