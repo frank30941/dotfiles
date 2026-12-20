@@ -1,6 +1,6 @@
 # Yaak 自行編譯與更新
 
-Yaak 從原始碼自行編譯。dotfiles 保留版本範例與操作約定，不提供自動安裝入口。nix-darwin 與 Home Manager activation 不會更新 Yaak。
+Yaak 從原始碼自行編譯。dotfiles 保留版本範例與操作約定，不提供自動安裝入口。nix-darwin activation 不會更新 Yaak。
 
 Insomnia 遷移、工作區整併、環境命名與 Cookie 維護見 [Yaak 資料管理](yaak-data.md)。建置、回復與資料遷移紀錄分開保存在 repo 外。
 
@@ -83,7 +83,7 @@ codesign --verify --deep --strict target/release/bundle/macos/Yaak.app
 1. 關閉 Yaak 及子程序，先另存目前 App 與目前資料，避免遺失升級後的新修改。
 2. 將備份的舊 App 還原至 `/Applications/Yaak.app`，核對備份中的版本與雜湊。
 3. 新版若已啟動，先移開目前的相關資料，再還原同一次備份的對應 Library 路徑；不要把兩版資料合併覆蓋。重新啟動舊版前確認還原完成。
-4. 啟動並驗證舊版。回復舊資料會回到備份時間點；升級後資料另留副本供後續處理。Nix／Home Manager rollback 不會回復此 App 或資料。
+4. 啟動並驗證舊版。回復舊資料會回到備份時間點；升級後資料另留副本供後續處理。Nix rollback 不會回復此 App 或資料。
 
 建議在私人備份目錄保留下列項目。
 

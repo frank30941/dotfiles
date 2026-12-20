@@ -30,9 +30,6 @@ def check_repo(root: Path, alint_version: str | None = None) -> None:
     ):
         msg = "settings.shims.exclude must be an array of strings"
         raise AssertionError(msg)
-    if "uv" in (root / "nix/home.nix").read_text():
-        msg = "HM still owns uv"
-        raise AssertionError(msg)
 
 
 def check_host(home: Path) -> None:
@@ -66,7 +63,7 @@ if __name__ == "__main__":
     parser.add_argument("--alint-version", help="expected alint release in CI")
     options = parser.parse_args()
     check_repo(ROOT, options.alint_version)
-    sys.stdout.write("PASS: checkout mise declarations and HM ownership\n")
+    sys.stdout.write("PASS: checkout mise declarations\n")
     if not options.repo:
         check_host(Path.home())
         sys.stdout.write("PASS: mise host links and shim layout\n")

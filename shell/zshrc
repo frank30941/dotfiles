@@ -23,12 +23,12 @@ autoload -Uz compaudit
     print -u2 'dotfiles: package completions skipped; use compaudit to review'
   fi
   if compaudit >/dev/null 2>&1; then
-    [[ ! -r "$HOME/.zsh/completion.zsh" ]] || source "$HOME/.zsh/completion.zsh"
+    source "$HOME/.dotfiles/shell/completion.zsh"
   else
     print -u2 'dotfiles: native completion skipped; use compaudit to review'
   fi
 }
-[[ ! -r "$HOME/.zsh/aliases.zsh" ]] || source "$HOME/.zsh/aliases.zsh"
+source "$HOME/.dotfiles/shell/aliases.zsh"
 [[ ! -x /opt/homebrew/bin/mise ]] || source "$HOME/.dotfiles/shell/mise-interactive.zsh"
 source "$HOME/.dotfiles/shell/starship-init.zsh"
 source "$HOME/.dotfiles/shell/autosuggestions.zsh"

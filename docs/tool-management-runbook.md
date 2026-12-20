@@ -7,14 +7,12 @@
 
 依下列順序處理變更，分開確認提交、推送與套用權限。
 
-1. **確認分工與範圍。** 先看 `git status` 與 [設計文件](tool-management-design.md)。Home Manager 管理 shell 模組，nix-darwin 宣告 Homebrew 系統工具，mise 固定開發工具版本；不要重複安裝或順便升級。
+1. **確認分工與範圍。** 先看 `git status` 與 [設計文件](tool-management-design.md)。nix-darwin 宣告 Homebrew 系統工具，mise 固定開發工具版本；不要重複安裝或順便升級。
 2. **修改來源與必要的防護。** 只改本次需要的檔案；修正可重複發生的問題時，優先擴充既有檢查並補上正反案例測試。純文件修改不需新增測試或 hook。
 3. **檢查並保存版本。** 設定變更執行 `bin/lint` 與相關測試。直接在 `main` 提交；依 repo 規範，提交前逐檔核對差異，以明確檔案清單暫存，不使用 `git add .`。既有 pre-commit hook 自動檢查提交內容，不另設人工核准關卡。Darwin 建置入口要求來源已提交且工作樹乾淨。
 4. **依授權推送。** 本機提交與遠端推送分開；取得明確授權後才 `git push`。推送不會啟用設定。
-5. **依變更類型套用。** 文件、`.editorconfig`、`.gitattributes` 與 pre-commit 配置不需 Nix activation。Home Manager、Darwin 與 mise 依 [操作指南](tool-management-guide.md) 處理。repo 直接被 shell 或 mise 引用的檔案可能在下次載入時生效，不能以「尚未 activation」判定未生效。
+5. **依變更類型套用。** 文件、`.editorconfig`、`.gitattributes` 與 pre-commit 配置不需 Nix activation。Darwin 與 mise 依 [操作指南](tool-management-guide.md) 處理。repo 直接被 shell 或 mise 引用的檔案可能在下次載入時生效，不能以「尚未 activation」判定未生效。
 6. **驗證與保留回復方式。** 確認實際使用中的設定符合預期，再記錄結果；備份與診斷 log 留在 repo 外。若有失敗，停止並依本文件回復，不以升級或清理掩蓋問題。
-
-Home Manager 與 Darwin 一起[求值與建置](tool-management-guide.md#darwin-求值與建置)。啟用前後核對[受管連結](tool-management-guide.md#home-manager-與-mise)，以受控 shell 驗證，不載入私人 `.zshrc`。
 
 ## OpenSSL 3 版本驗證
 
@@ -45,10 +43,6 @@ mise current
 | Yaak 自行編譯 App | 關閉 Yaak，保留故障版本與目前資料，再依 [Yaak 指南](tools/yaak.md) 還原配對的舊 App／資料；Nix rollback 不處理此安裝 |
 | 空間不足 | 停止新增安裝／建置，確認可用空間；此入口不清 cache，不繞過其他系統的容量防護 |
 
-### Home Manager 移轉異常
-
-停止套用，核對 Darwin generation、使用者 profile 和三個 zsh 連結。保留既有 generation，修正來源後重新建置並審閱。此次移轉不切回舊版本，也不單獨執行 Home Manager activation。
-
 ## Shell 診斷與驗證限制
 
 先執行 `bin/dotfiles doctor` 查看版本宣告、指定工具的 metadata、入口與 PATH 遮蔽，結果限制見 [唯讀診斷](tool-management-guide.md#唯讀診斷)。它不測試 hooks、工具執行或連線。
@@ -61,11 +55,11 @@ mise current
 zsh -fic 'source ~/.dotfiles/shell/mise-interactive.zsh; whence -p go node; starship module golang'
 ```
 
-互動式 mise 要求解析到 `/opt/homebrew/bin/mise`；被其他可執行檔遮蔽時會停止並提示。不要以移除檢查、清 cache、更新工具或直接載入整份 `.zshrc` 掩蓋原因。補全仍由 HM 模組管理 `compinit` 與 Google Cloud 補全；SDK 路徑入口在它之前，Mage／AsyncAPI 在後，不應因抽檔而重新排序。
+互動式 mise 要求解析到 `/opt/homebrew/bin/mise`；被其他可執行檔遮蔽時會停止並提示。不要以移除檢查、清 cache、更新工具或直接載入整份 `.zshrc` 掩蓋原因。`shell/completion.zsh` 管理 `compinit` 與 Google Cloud 補全；SDK 路徑入口在它之前，Mage／AsyncAPI 在後，不應因抽檔而重新排序。
 
 ## 終端外觀設定與回復
 
-`~/.config/starship.toml` 連結至 `~/.dotfiles/config/starship/starship.toml`。只管理 TOML 設定；`~/.zsh/starship.zsh`、初始化入口與載入順序不變，不需 Home Manager activation。
+`~/.config/starship.toml` 連結至 `~/.dotfiles/config/starship/starship.toml`。只管理 TOML 設定；`~/.zsh/starship.zsh`、初始化入口與載入順序不變，不需 Darwin activation。
 
 Starship 的 `command_timeout` 由 TOML 設定。回復樣式時核對 Git 中的前版，遷移前的外部檔案另依私人備份還原。
 
@@ -152,7 +146,7 @@ PAM、舊 builder、hosts 與 SSH 相關條件若和備份時不同，停止並�
 2. 若確須回復 Node，先審閱固定版本來源與安全風險，再使用隔離設定重新安裝指定版本；不要直接執行全域 install 或 upgrade。
 3. 調整唯一版本宣告，驗證轉接入口、測試及現行文件；CLI 仍由各自 mise 宣告管理，勿重新建立舊全域 npm 混合目錄。
 4. 單一 CLI 有問題時保留其他入口，先核對該工具固定版本、原生依賴與 Node ABI。
-5. 從乾淨環境跑 doctor、PATH、mise 選版測試。不需要 Home Manager／Darwin rollback，不修改專案 override，也不執行 `corepack enable pnpm`。若回到舊 Node，安全更新仍未完成。
+5. 從乾淨環境跑 doctor、PATH、mise 選版測試。不需要 Darwin rollback，不修改專案 override，也不執行 `corepack enable pnpm`。若回到舊 Node，安全更新仍未完成。
 
 ## 去重副本清理後的回復限制
 

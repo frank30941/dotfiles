@@ -1,6 +1,6 @@
 # Pi 安裝與維護
 
-Pi 本體由 mise 的 npm backend 管理，`bin/mise-cli/pi` 轉交 shim，保留專案 override；Home Manager 不管理 Pi。版本以 `config/mise/development-tools.toml` 為準。直接依賴固定後，仍要核對間接依賴。
+Pi 本體由 mise 的 npm backend 管理，`bin/mise-cli/pi` 轉交 shim，保留專案 override。版本以 `config/mise/development-tools.toml` 為準。直接依賴固定後，仍要核對間接依賴。
 
 全域規則與自建技能入口見 [Codex 與 Pi 共用設定](agent-config.md)。
 

@@ -1,4 +1,3 @@
 # Preserve Toolbox integration and reapply tool precedence after path_helper.
 export PATH="$PATH:$HOME/Library/Application Support/JetBrains/Toolbox/scripts"
-[[ -r "$HOME/.zsh/path.zsh" ]] && source "$HOME/.zsh/path.zsh"
 [[ -r "$HOME/.dotfiles/shell/startup-path.zsh" ]] && source "$HOME/.dotfiles/shell/startup-path.zsh"

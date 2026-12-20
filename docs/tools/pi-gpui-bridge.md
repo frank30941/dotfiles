@@ -1,7 +1,7 @@
 # Pi GPUI Bridge
 
 [通用程式](../../integrations/pi-gpui-bridge/bridge.py) 以本機 Unix Socket 連接命令列與 Pi GPUI 的外掛協定。
-[部署工具](../../integrations/pi-gpui-bridge/deploy.py) 只複製指定檔案，獨立於 Home Manager。
+[部署工具](../../integrations/pi-gpui-bridge/deploy.py) 只複製指定檔案。
 修改來源後須重新預演和套用。新機還需要從私有範圍還原下列來源。
 
 ## 私有來源

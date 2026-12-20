@@ -70,7 +70,7 @@ def _shell_vectors() -> set[tuple[str, str, str]]:
         (
             "-fc",
             _assigned("gitnexus/test_local_settings", "script"),
-            str(ROOT / "nix/modules/zsh/aliases.zsh"),
+            str(ROOT / "shell/aliases.zsh"),
         ),
     )
     for node in ast.walk(_source("governance/test_supply_chain")):

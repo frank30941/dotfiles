@@ -1,13 +1,13 @@
 # 供應鏈來源與更新規則
 
-沿用 Nix／Home Manager／Homebrew／mise 的分工，讓引入來源、更新差異及回復範圍可審閱。本文件記錄原始碼可證明的防線與待補證據；不代表已驗證整台 Mac、已安裝執行檔或私人 agent 設定。
+沿用 Nix／Homebrew／mise 的分工，讓引入來源、更新差異及回復範圍可審閱。本文件記錄原始碼可證明的防線與待補證據；不代表已驗證整台 Mac、已安裝執行檔或私人 agent 設定。
 
 ## 管理責任與證據
 
 | 管理範圍 | 已知來源與鎖定 | 邊界與待補證據 |
 | --- | --- | --- |
-| Nix inputs | [flake.lock](../nix/flake.lock)記錄 nixpkgs、Home Manager、nix-darwin 的 revision 與內容雜湊 | 鎖定來源不能證明上游無惡意程式；Determinate daemon 的 cache、簽章及 trusted users 設定不由本 repo 管理 |
-| Home Manager | [shell 模組](../nix/modules/zsh/default.nix)及 [建置入口](../bin/dotfiles) | 只管理原有三個模組；外部 SDK 補全、私人 hooks、可寫 PATH 目錄不受 generation 鎖定 |
+| Nix inputs | [flake.lock](../nix/flake.lock)記錄 nixpkgs、nix-darwin 的 revision 與內容雜湊 | 鎖定來源不能證明上游無惡意程式；Determinate daemon 的 cache、簽章及 trusted users 設定不由本 repo 管理 |
+| Zsh | [shell 模組](../shell/) | 直接載入工作樹內容。外部 SDK 補全、私人 hooks 與可寫 PATH 目錄須分開審閱 |
 | Homebrew | [單一清單](../nix/homebrew-manifest.nix)與 [Darwin 模組](../nix/modules/darwin/homebrew.nix) | 清單是安裝責任範圍，不是版本鎖；實際版本、來源 tap、未列項目與相依套件另行盤點 |
 | mise | [工具宣告](../config/mise/development-tools.toml)及 [設定](../config/mise/config.toml) | 版本 pin、下載驗證、間接依賴鎖定是不同證據；本 repo 未提供完整安裝內容與 npm 依賴圖的驗證資料 |
 | Skills Manager CLI | [獨立 Nix 封裝](../nix/skills-manager-cli.nix)固定版本、網址及 SHA-256 | 技能內容不包含在 CLI 雜湊中；技能來源 revision 缺漏見[維護指南](tools/skills-manager-cli.md) |

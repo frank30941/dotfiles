@@ -14,13 +14,6 @@ in {
   system.primaryUser = account.username;
   system.stateVersion = 6;
 
-  users.users.${account.username}.home = account.homeDirectory;
-  home-manager = {
-    useGlobalPkgs = true;
-    useUserPackages = false;
-    users.${account.username} = import ../home.nix;
-  };
-
   launchd.user.agents.dotfiles-omlx.serviceConfig = {
     Label = "org.nixos.dotfiles-omlx";
     RunAtLoad = true;

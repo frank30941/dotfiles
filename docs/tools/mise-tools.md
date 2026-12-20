@@ -120,12 +120,12 @@ mise where yq@4.55.1
 
 互動式模組只接受 `/opt/homebrew/bin/mise`；PATH 若先找到其他同名程式，停止 activation 並提示檢查 PATH。這是提供者路徑檢查，不是對 Homebrew 執行檔的簽章驗證。此檢查不限制日常轉接入口與專案 override。
 
-HM 的 `bazel` alias 仍使用 Bazelisk，但傳入 `USE_BAZEL_FALLBACK_VERSION=error:`。專案 `.bazelversion`、`.bazeliskrc` 或明確的 `USE_BAZEL_VERSION` 繼續選版；沒有指定版本時停止，避免退回最新版。這項 alias 變更要經 HM 建置、比較及 activation 才會套用；直接執行 `bazelisk` 不受此 alias 限制。專案若明確指定浮動版本或其他下載來源，仍需在該專案審閱，不由 dotfiles 覆寫。詳見 [Bazelisk 1.30.0 選版規則](https://github.com/bazelbuild/bazelisk/blob/v1.30.0/README.md#how-does-bazelisk-know-which-bazel-version-to-run)。
+`shell/aliases.zsh` 的 `bazel` alias 仍使用 Bazelisk，但傳入 `USE_BAZEL_FALLBACK_VERSION=error:`。專案 `.bazelversion`、`.bazeliskrc` 或明確的 `USE_BAZEL_VERSION` 繼續選版；沒有指定版本時停止，避免退回最新版。載入新版 aliases 後生效；直接執行 `bazelisk` 不受此 alias 限制。專案若明確指定浮動版本或其他下載來源，仍需在該專案審閱，不由 dotfiles 覆寫。詳見 [Bazelisk 1.30.0 選版規則](https://github.com/bazelbuild/bazelisk/blob/v1.30.0/README.md#how-does-bazelisk-know-which-bazel-version-to-run)。
 
 `mise lock --global` 即使加 `--dry-run` 仍可能下載產物計算雜湊。使用前確認版本支援，審閱下載來源、npm 依賴圖及鎖檔連結。不要手寫未知 checksum 或直接啟用 `locked` 影響專案 override。
 
 ## 備份與回復
 
-在 repo 外保存原設定、連結及目標、版本與安裝 metadata。回復前核對後續修改，僅還原對應項目。若涉及 Home Manager，另記錄前後 generation、建置來源與 lock，確認前代仍可用。
+在 repo 外保存原設定、連結及目標、版本與安裝 metadata。回復前核對後續修改，僅還原對應項目。
 
 舊 Corepack 連結依賴特定 Node 安裝，還原前須確認目標存在且不會遮蔽 mise。依 [Runbook](../tool-management-runbook.md#mise-指定副本回復)重建入口，再以乾淨環境重新驗證。

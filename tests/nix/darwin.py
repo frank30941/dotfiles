@@ -30,13 +30,7 @@ EXPRESSION = """c: {
     bashEnabled = c.programs.bash.enable;
     zshEnabled = c.programs.zsh.enable;
     primaryUser = c.system.primaryUser;
-    hmUsers = builtins.mapAttrs (_: user: {
-        inherit (user.home) username homeDirectory;
-        files = map (name: builtins.readFile
-            user.home.file.".zsh/${name}.zsh".source)
-            [ "aliases" "path" "completion" ];
-    }) c.home-manager.users;
-    inherit (c.home-manager) useGlobalPkgs useUserPackages;
+    hmIntegrated = c ? home-manager;
     packages = map (p: p.pname or p.name) c.environment.systemPackages;
     omlx = c.launchd.user.agents.dotfiles-omlx.serviceConfig.ProgramArguments;
     diskWatch = c.launchd.user.agents.dotfiles-disk-watch.serviceConfig;
@@ -68,14 +62,6 @@ def check_account(source: Path, account: dict) -> dict:
     config = evaluate(source)
     if config["primaryUser"] != account["username"]:
         msg = "Darwin primary user mismatch"
-        raise AssertionError(msg)
-    files = [
-        (source / "modules/zsh" / f"{name}.zsh").read_text()
-        for name in ("aliases", "path", "completion")
-    ]
-    user = {**account, "files": files}
-    if config["hmUsers"] != {account["username"]: user}:
-        msg = "Darwin Home Manager account or zsh sources mismatch"
         raise AssertionError(msg)
     args = config["omlx"]
     base = account["homeDirectory"] + "/.omlx"
@@ -109,7 +95,7 @@ with manager["nix_source"]() as source:
     (source / "account.json").write_text(json.dumps(other))
     check_account(source, other)
 sys.stdout.write(
-    "PASS: Home Manager, Darwin and oMLX use the same local or synthetic account\n",
+    "PASS: Darwin and oMLX use the same local or synthetic account\n",
 )
 manifest = json.loads(
     check_output(
@@ -141,7 +127,7 @@ if sorted(entries) != sorted(expected):
 if not (c["enable"]):
     msg = "Homebrew module disabled"
     raise AssertionError(msg)
-if c["nixEnabled"] or not c["useGlobalPkgs"] or c["useUserPackages"]:
+if c["nixEnabled"] or c["hmIntegrated"]:
     msg = "Unexpected Nix or Home Manager integration"
     raise AssertionError(msg)
 if not (not c["pamEnabled"] and (not c["caCertsEnabled"]) and (not c["hostKeys"])):

@@ -227,7 +227,6 @@ class HookTests(unittest.TestCase):
         for name in (
             "shell/test",
             "bin/mise-cli/test",
-            "nix/modules/zsh/test",
             "tests/shell/test_late_shell_path.py",
         ):
             (self.repo / name).parent.mkdir(parents=True, exist_ok=True)

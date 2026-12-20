@@ -50,14 +50,18 @@ class LocalModulesTests(unittest.TestCase):
 
     def test_module_order_missing_files_and_caller_scope(self) -> None:
         """Verify module order missing files and caller scope."""
-        fixture = self.base / "modules"
+        fixture = self.base / ".zsh"
         fixture.mkdir()
         names = ["aliases", "functions", "starship", "nvm"]
-        module = self.module("local-modules.zsh", "$HOME/.zsh", fixture)
+        module = self.module("local-modules.zsh", "$HOME", self.base)
+        shared = self.base / ".dotfiles/shell"
+        shared.mkdir(parents=True)
+        (fixture / "aliases.zsh").write_text("events+=(legacy)\n")
         for missing in (None, "functions", "all"):
             with self.subTest(missing=missing):
                 for name in names:
-                    file = fixture / (name + ".zsh")
+                    directory = shared if name == "aliases" else fixture
+                    file = directory / (name + ".zsh")
                     file.unlink(missing_ok=True)
                     if missing not in (name, "all"):
                         file.write_text(f"events+=({name})\nFIXTURE_LAST={name}\n")

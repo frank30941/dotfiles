@@ -18,4 +18,4 @@ dotfiles 尚未記錄這份 server 的上游 revision、依賴鎖定檔與對應
 codex mcp add "${MCP_NAME:?}" -- ~/.dotfiles/bin/cortex-mcp
 ```
 
-在私人終端用 `codex mcp list` 確認註冊，勿分享完整輸出。另開工作階段驗證載入，服務端各項權限須分別確認。移除註冊用 `codex mcp remove "${MCP_NAME:?}"`，保留啟動器、外部 server 和認證。無須 Home Manager activation。
+在私人終端用 `codex mcp list` 確認註冊，勿分享完整輸出。另開工作階段驗證載入，服務端各項權限須分別確認。移除註冊用 `codex mcp remove "${MCP_NAME:?}"`，保留啟動器、外部 server 和認證。

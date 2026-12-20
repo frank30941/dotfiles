@@ -13,8 +13,7 @@
 │   │   └── 相容檢查／回復入口：bin/dotfiles-homebrew
 │   ├── 唯讀磁碟盤點：nix-darwin user LaunchAgent
 │   ├── 使用者設定
-│   │   ├── Home Manager：nix/home.nix、nix/modules/zsh/
-│   │   ├── Shell 載入模組與 PATH：shell/
+│   │   ├── Zsh 啟動、PATH、aliases 與補全：shell/
 │   │   ├── Prompt 外觀：config/starship/starship.toml
 │   │   └── Git 身分範本：config/git/
 │   ├── 開發工具：mise（由上層 Homebrew 安裝管理器本體）
@@ -58,7 +57,7 @@ Yarn 入口透過 mise 的 Corepack 選版，pnpm 宣告優先於 Corepack，避
 | 系統工具或指定 GUI | Nix 的 Homebrew 清單 | 比較清單與 Darwin 產物；套件降版另行處理 |
 | 全域開發 runtime／CLI | mise 宣告；需要時才加指定轉接入口 | doctor、選版與 PATH 受控測試；依當次回復方案處理 |
 | 尚不適合搬移的 CLI | 保留安裝清單與工具指南 | 只核對版本及入口；先審閱原生建置或下載行為 |
-| 共用非機密 shell 設定 | shell／Starship 或原有 HM 模組 | 保留載入位置，驗證後按來源類型回復 |
+| 共用非機密 shell 設定 | shell／Starship | 保留載入位置，驗證後按來源類型回復 |
 | 專案工具與依賴 | 該專案的設定與 lockfile | 由專案驗證，不改成全域預設 |
 | 秘密、私人連線與使用者資料 | repo 外 | 依私人備份與應用程式流程回復 |
 
@@ -66,15 +65,15 @@ Yarn 入口透過 mise 的 Corepack 選版，pnpm 宣告優先於 Corepack，避
 
 ## Darwin 第一期設計
 
-nix-darwin 統一套用 Homebrew 清單與 Home Manager 設定。mise 繼續管理開發工具版本。
+nix-darwin 套用 Homebrew 清單，mise 管理開發工具版本。
 
 ## 分工與範圍
 
-Darwin 使用 `nix.enable = false`，保留既有 daemon。Home Manager 透過 `home-manager.darwinModules.home-manager` 載入，僅為主使用者管理原有三個 zsh 模組。
+Darwin 使用 `nix.enable = false`，保留既有 daemon。Zsh 直接從 `shell/` 載入設定，變更時不需重建 Darwin。
 
 第一階段不新增 GUI、字型、tap 或套件，不接管 Homebrew 安裝本身，不引入 nix-homebrew，不改 macOS 偏好、PAM、企業服務或私人 `.zshrc`。既有 Homebrew 工具不因這次遷移改由 Nix 安裝。
 
-開發環境使用 uv 安裝的 Python，避免 Homebrew 更新或 cleanup 移除虛擬環境引用的直譯器。Homebrew formula 的 Python 相依套件仍由 Homebrew 管理；移除前須同時檢查 formula 相依關係與外部虛擬環境，不能只依賴 autoremove 的判斷。uv 設定由使用者設定連結至 repo，不納入 Darwin／Home Manager activation，也不改 shell 的 Python PATH。設定與遷移步驟見 [Python 管理](tools/python-management.md)。
+開發環境使用 uv 安裝的 Python，避免 Homebrew 更新或 cleanup 移除虛擬環境引用的直譯器。Homebrew formula 的 Python 相依套件仍由 Homebrew 管理；移除前須同時檢查 formula 相依關係與外部虛擬環境，不能只依賴 autoremove 的判斷。uv 設定由使用者設定連結至 repo，不納入 Darwin activation，也不改 shell 的 Python PATH。設定與遷移步驟見 [Python 管理](tools/python-management.md)。
 
 Yaak 採自行編譯的獨立更新流程，dotfiles 僅記錄來源版本、建置方式及回復程序。原始碼 checkout、App 產物、使用者資料與備份留在 repo 外，不匯入 Nix store，也不新增 Homebrew `yaak` cask。編譯沿用既有 mise 工具；App 內附的 Node 依上游版本與雜湊取得，不改全域 Node。建置採上游預設功能，不啟用官方發行設定的 `license`／`updater`；保留 MIT 聲明，不修改授權檢查。版本與操作細節見 [Yaak 自行編譯](tools/yaak.md)。
 
@@ -84,17 +83,15 @@ API 請求統一由 Yaak 管理，每個專案使用一個工作區，環境與 
 
 原方案由 Python 入口生成 Brewfile，優點是可獨立 check／apply，但須自行維護套用邏輯。採用 nix-darwin 官方 Homebrew 模組後，由它生成 Brewfile 與套用命令；代價是首次系統 activation 具有 Homebrew 以外的框架行為，不能僅憑套件清單相同就直接 switch。
 
-Home Manager 使用 Darwin 的 pkgs（`useGlobalPkgs = true`），保留使用者套件管理方式（`useUserPackages = false`）。Darwin 在 postActivation 階段以目標使用者身分執行 Home Manager。
-
 ## 來源與版本
 
 - `nix/flake.nix` 匯出 `darwinConfigurations.local` 和獨立 CLI 套件。
-- 新增相容的 nix-darwin 26.05 input，跟隨既有 nixpkgs。只新增 lock 節點，不更新原 nixpkgs／Home Manager 節點。
+- nix-darwin 26.05 跟隨 flake 的 nixpkgs，由 `flake.lock` 固定版本。
 - 清單唯一來源是 `nix/homebrew-manifest.nix`。
 - `bin/dotfiles-homebrew render/check/apply` 在切換前維持可用；Darwin 啟用後，以 Darwin 為主要套用入口，舊入口只供檢查與回復期間使用。
 - `bin/dotfiles` 提供[Darwin 預覽與建置命令](tool-management-guide.md#darwin-求值與建置)，不會自動啟用。
 
-`bin/dotfiles` 依執行者的 UID 查詢系統帳號，拒絕 root 或與帳號不符的 HOME。建置時只將 `nix/` 白名單檔案與產生的 `account.json` 放入暫存 flake。Darwin 依 `username` 和 `homeDirectory` 宣告使用者，Home Manager 沿用該帳號，不讀私人設定，也不需要 `--impure`。這兩個值會進入本機 Nix store，不可加入密碼、金鑰或其他秘密。不要在 repo 建立 `account.json`。
+`bin/dotfiles` 依執行者的 UID 查詢系統帳號，拒絕 root 或與帳號不符的 HOME。建置時只將 `nix/` 白名單檔案與產生的 `account.json` 放入暫存 flake。Darwin 依 `username` 和 `homeDirectory` 設定主使用者與服務路徑，不讀私人設定，也不需要 `--impure`。這兩個值會進入本機 Nix store，不可加入密碼、金鑰或其他秘密。不要在 repo 建立 `account.json`。
 
 ## 保留版本的策略
 
@@ -106,7 +103,7 @@ mise 宣告及現有工具版本保持不變；不執行 mise install、brew upg
 
 ## 驗證與啟用條件
 
-1. 比較新舊清單、既有 lock 節點、mise 宣告與 HM 輸出，確認責任未擴張。
+1. 比較新舊清單、既有 lock 節點與 mise 宣告，確認責任未擴張。
 2. 執行語法、Homebrew 行為、受控 shell、mise 與 Darwin 求值測試；不執行完整私人 `.zshrc` 或企業工具。
 3. 先預覽建置，再建置 Darwin 產物，審閱官方生成的 Brewfile、activation 與 `/etc`、服務、profile 變更。
 4. 記錄既有系統狀態及可回復範圍，才可 activation。首次沒有 Darwin generation 時，不能宣稱可用上一代 rollback；若產物會改動未授權的系統檔案，先交付具體差異並確認範圍。
@@ -116,5 +113,4 @@ mise 宣告及現有工具版本保持不變；不執行 mise install、brew upg
 ## 官方依據
 
 - [nix-darwin Homebrew 選項](https://nix-darwin.github.io/nix-darwin/manual/#opt-homebrew.enable)
-- [Home Manager 的 nix-darwin 整合](https://nix-community.github.io/home-manager/nix-flakes/nix-darwin.html)
 - [Determinate 與 nix-darwin 分工](https://determinate.systems/blog/nix-darwin-updates/)

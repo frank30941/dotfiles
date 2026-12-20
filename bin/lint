@@ -70,7 +70,7 @@ if (( ! $# )); then
   (cd "$root" && check_editorconfig)
 fi
 
-for file in "$root/config/mise/gitleaks/install.zsh" "$root/bin/lint" "$root/bin/cortex-mcp" "$root/bin/mise-only-exec" "$root"/shell/*(N.) "$root"/nix/modules/zsh/*.zsh(N.) "$root"/tests/**/*.zsh(N.); do
+for file in "$root/config/mise/gitleaks/install.zsh" "$root/bin/lint" "$root/bin/cortex-mcp" "$root/bin/mise-only-exec" "$root"/shell/*(N.) "$root"/tests/**/*.zsh(N.); do
   /bin/zsh -n "$file"
 done
 print 'PASS: zsh syntax'

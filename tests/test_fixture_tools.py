@@ -74,7 +74,7 @@ def test_fixture_forms(argv: list[str]) -> None:
             "-fic",
             'source "$1"',
             "test",
-            str(ROOT / "nix/modules/zsh/aliases.zsh"),
+            str(ROOT / "shell/aliases.zsh"),
         ],
         ["/bin/zsh", "-fic", 'source "$1"', "test", "/untrusted"],
         ["/bin/zsh", "-fic", "source '/untrusted'"],

@@ -2,12 +2,12 @@
 
 > uv／pnpm 由 mise 管理，nix-darwin 承接 Homebrew 清單。每台機器須個別備份、建置與驗收。最新分工、建置與回復見[設計](../tool-management-design.md)、[指南](../tool-management-guide.md)、[runbook](../tool-management-runbook.md)。
 
-先完成 **A：shell-only**。要讓 nix-darwin 一併管理系統與三個 zsh 模組時，再評估 **B：nix-darwin**。
+先完成 **A：shell-only**。若要用 nix-darwin 管理系統套件和排程，再評估 **B：nix-darwin**。
 
 ## 管理方向
 
 - nix-darwin 第一階段承接既有 Homebrew 清單；不搬移 CLI 的安裝來源、不新增 macOS 偏好設定。
-- Home Manager 由 nix-darwin 載入，管理原有 shell 模組。
+- Zsh 直接載入 `shell/`，不需要 Nix。
 - mise 管理開發工具，包含 Node 24.24.0、uv 與 pnpm；專案 override 保留。
 - Homebrew 繼續供應現有系統工具、GUI 與字型；不自動移除未列項。
 
@@ -29,7 +29,6 @@ command -v git zsh python3 brew mise nix
 | mise | Go／Node／Bazel 等工具由使用者另行安裝與管理；shims 存在不代表工具已可執行 |
 | Node | PATH 保留 Node **24.24.0** 的既有優先順序；不替新機安裝，也不改 mise 全域 Node 版本 |
 | Nix | B 需要；須已有可用 Nix、`nix-command` 與 `flakes` |
-| Home Manager | B 使用 flake 鎖定的函式庫；不必先裝獨立 CLI。本 repo 設 `programs.home-manager.enable = false`，不會提供 `home-manager` 命令 |
 | Python 3 | `bin/dotfiles` 所需；shell-only 本身不需要 |
 | uv／pnpm | 由 mise 管理；依 [mise 指南](../tools/mise-tools.md) 安裝，pnpm 使用呼叫端 Node |
 
@@ -91,14 +90,14 @@ GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o IdentityAgent=none -o AddKeysToAge
 | `shell/startup-path.zsh` | Homebrew `/opt/homebrew`、Node 24.24.0、mise／SDK 路徑；不存在的目錄會略過，不會安裝工具 |
 | `nix/hosts/darwin.nix` | 共用本機帳號及家目錄。核對 oMLX 的 App 與模型位置，無須修改帳號字串 |
 | `bin/dotfiles`、`nix/flake.nix` | 以目標使用者執行，透過暫存 flake 選取 `darwinConfigurations.local`。平台仍為 `aarch64-darwin`，Nix 入口為 `/nix/var/nix/profiles/default/bin/nix` |
-| `nix/modules/zsh/aliases.zsh` | `cbp`、`cpr`、`laphone` 使用[本機工具設定](#本機工具設定)或個別環境變數 |
+| `shell/aliases.zsh` | `cbp`、`cpr`、`laphone` 使用[本機工具設定](#本機工具設定)或個別環境變數 |
 | `tests/shell/shell-path.zsh` | 假設所需工具齊全及 Apple Silicon 路徑，不能把新機缺工具視為 shell 語法故障 |
 
-**Intel 不能只改 flake 為 `x86_64-darwin` 就套用 B。** 還需審閱套件 platforms、mise 工具來源、Homebrew `/usr/local` 路徑與測試。這些變更不包含在本指南，須另案驗證。`home.stateVersion = "24.05"` 是相容性設定，不因換機或更新日期而自行升版；保留 `flake.lock`。
+**Intel 不能只改 flake 為 `x86_64-darwin` 就套用 B。** 還需審閱套件 platforms、mise 工具來源、Homebrew `/usr/local` 路徑與測試。這些變更不包含在本指南，須另案驗證。保留 `flake.lock`。
 
 ## A：最小 shell-only 路徑
 
-此路徑只設定 PATH 與安全 exports，不部署 aliases、補全或 uv／pnpm，不需要 Nix。已存在的 `~/.zsh/path.zsh` 仍可能被載入，先審閱它的內容與來源。
+`shell/zshenv` 與 `shell/zprofile` 直接載入 `shell/startup-path.zsh`。互動式設定另由 `shell/zshrc` 載入 `aliases.zsh` 與 `completion.zsh`。先審閱私人 `.zshrc` 與外部 hooks，避免重複載入舊的 `~/.zsh/` 連結。不要直接刪除舊連結或 profile。
 
 1. 開著目前可用的 Terminal，先備份，不直接覆寫。下面在新機同一個 zsh 視窗執行；備份留在 repo 外並保留符號連結。
 
@@ -134,9 +133,9 @@ fi
 
 不要直接複製原機 `.zshrc`。若原來有其他必要初始化，先在 repo 外保留並明確安排載入順序；不要為了讓非互動 shell 找到工具而無條件 source `.zshrc`。
 
-## B：nix-darwin 與 Home Manager
+## B：nix-darwin
 
-先完成帳號／平台審閱與備份。Home Manager 管理 `~/.zsh/` 下的 `aliases.zsh`、`path.zsh` 和 `completion.zsh`；uv／uvx／pnpm／pnpx 由 mise 提供。Home Manager 不管理 `.zshenv`／`.zprofile` 載入器，所以仍需 A 的步驟。把上述三個目標檔逐一備份至同一個 repo 外目錄，記錄原本不存在的檔案；不論是否已有 Home Manager，都先記錄 `~/.nix-profile`、使用者 Nix package profile 與 Home Manager profile 的原始連結／generation，並用該機現行 profile 管理方式記錄套件清單。若已有 Home Manager，也記錄其 generation 的實際 store 路徑。activation 除了三個檔案，也可能改動這些 profile／套件狀態；無法準備對應回復方式時，先留在 A。
+先完成帳號、平台與備份檢查。Darwin 不管理家目錄的 Zsh 啟動檔。
 
 `path:` flake 會把來源目錄帶入 Nix store；**不要把秘密、備份或額外私人檔案放進 `nix/`**。先檢查工作樹與來源清單。`bin/dotfiles` 另外要求工作樹乾淨及 Nix 檔案清單吻合；新機必要修改要逐檔審查並做本機提交，不使用 `git add .`。
 
@@ -219,12 +218,11 @@ done
 ### 回復
 
 - **A：** 用仍開著的 Terminal，將備份的 `.zshenv`／`.zprofile` 還原；原本不存在的檔案只移除此次建立的載入器。若 shell 無法正常啟動，先使用 `/bin/zsh -f`。還原前核對備份時間與目前檔案，不覆蓋後來新增的修改。
-- **B：** 移轉發生異常時，依[移轉異常處理](../tool-management-runbook.md#home-manager-移轉異常)核對差異，修正來源後重新建置。
+- **B：** 依 [Runbook](../tool-management-runbook.md#回復) 核對實際變更與備份。
 
-Git 回復只改來源，不等於回復已啟用的 Home Manager。先保留備份與必要 generation，未驗收前不做 garbage collection。
+Git 回復只改來源，不影響已啟用的 Darwin generation。未驗收前保留備份與必要 generation。
 
 ## 官方參考
 
 - [chezmoi：機器差異](https://www.chezmoi.io/user-guide/manage-machine-to-machine-differences/)與[設定原則](https://www.chezmoi.io/user-guide/setup/)：借用機器資料與秘密分層的原則，本 repo 不新增 chezmoi。
-- [Home Manager 的 nix-darwin 整合](https://nix-community.github.io/home-manager/nix-flakes/nix-darwin.html)
 - [Git config](https://git-scm.com/docs/git-config)：repo-local／include 可分開個人與公司身分；不以全域作者環境變數覆蓋所有 repo。

@@ -24,8 +24,6 @@ def test_checkout_policy(tmp_path: Path) -> None:
     check = runpy.run_path(str(ROOT / "tests/mise/mise-tools.py"))["check_repo"]
     mise = tmp_path / "config/mise"
     mise.mkdir(parents=True)
-    (tmp_path / "nix").mkdir()
-    (tmp_path / "nix/home.nix").write_text("{}")
     (mise / "development-tools.toml").write_text(
         'tools.node = "1.2.3"\ntools."github:asamarts/alint".version = "4.5.6"\n',
     )

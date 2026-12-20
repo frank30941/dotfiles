@@ -6,7 +6,7 @@
 
 | 用途 | 根目錄下的資料夾與分工 |
 | --- | --- |
-| 環境設定 | [config/](config/) 工具設定與版本、[shell/](shell/) zsh 啟動與 PATH、[nix/](nix/) 系統套件與 Home Manager 設定 |
+| 環境設定 | [config/](config/) 工具設定與版本、[shell/](shell/) zsh 啟動與 PATH、[nix/](nix/) 系統套件與排程 |
 | Agent 設定 | [AGENTS.md](AGENTS.md) 專案指令、[agent-config/](agent-config/) 共用指令與技能 |
 | 工具與整合 | [bin/](bin/) 命令入口、[lib/](lib/) 共用 Python 模組、[integrations/](integrations/) 可獨立部署的整合工具 |
 | 規範與範本 | [governance/](governance/) 跨 repo 檢查基準、[.github/](.github/) GitHub Actions 工作流程、[templates/](templates/) 新專案範本 |
@@ -31,9 +31,8 @@
 | --- | --- | --- |
 | Agent 規則與環境查詢 | `AGENTS.md`、`agent-config/AGENTS.md`、[Skills Manager 部署](docs/tools/agent-config.md#檢查套用與回復)、`bin/dotfiles` | [共用設定](docs/tools/agent-config.md)與專案指令分開驗證 |
 | Pi GPUI Bridge | [通用程式與部署工具](integrations/pi-gpui-bridge/) | [先預演再套用](docs/tools/pi-gpui-bridge.md)，專案設定與任務留在本機 |
-| zsh 啟動與 PATH | `shell/` | `~/.zshenv`、`~/.zprofile` 引用來源，下次載入生效。私人設定與 `.zshrc` 留在 repo 外 |
+| zsh 啟動、PATH、aliases 與補全 | `shell/` | `~/.zshenv`、`~/.zprofile` 引用來源，下次載入生效。私人設定與 `.zshrc` 留在 repo 外 |
 | 開發工具與 Python | `config/mise/config.toml`、`config/mise/development-tools.toml`、`config/uv/uv.toml` | 保留全域 Node 24.24.0、專案 override 和 uv 的 `only-managed`，不改寫 shell 的 `python3` |
-| Home Manager | `nix/home.nix`、`nix/modules/zsh/` | 由 nix-darwin 載入，管理既有連結、aliases 與補全 |
 | Homebrew 與系統排程 | `nix/homebrew-manifest.nix`、`nix/modules/darwin/` | 由 nix-darwin 套用。保留 `bin/dotfiles-homebrew` 相容入口，不自行升級、清理或信任 tap |
 | 終端外觀與 Git 身分 | `config/starship/starship.toml`、`config/ghostty/config.ghostty`、`config/git/` | 修改來源，保留各 repo 的 Git 身分 |
 | 本機工具設定驗證 | [GitNexus](lib/gitnexus/local.py)、[OpenViking](integrations/openviking-mcp-readonly/bridge.mjs) | `~/.config/dotfiles-local-tools/`（`0700`）與其中的 `gitnexus.json`、[`gitnexus-runtime.json`](docs/setup/macos-migration.md#本機工具設定)、`openviking.json`（`0600`）須由目前使用者擁有，勿納入 Git |
@@ -107,7 +106,7 @@ Python 程式透過 [checked_process.py](lib/checked_process.py) 依各工具的
 | --- | --- |
 | Git `cat-file blob`、`ls-tree`、`diff-tree` | 供應鏈檢查保留 Git 原始錯誤訊息。推送掃描需要明確的父提交與目標提交，`diff-tree --stdin` 在目標不存在時可能仍回傳成功。 |
 | GitNexus 更新與索引 | Git 共用停用 hooks 和 LFS 的 `-c` 設定。切換版本須指定已核對的 SHA。索引操作須指定本機工具、別名及隔離目錄。 |
-| Nix、Home Manager、Homebrew | 建置來源與 Brewfile 位於各次執行的暫存目錄。啟用命令使用建置結果的 Nix store 路徑。 |
+| Nix、Homebrew | 建置來源與 Brewfile 位於各次執行的暫存目錄。啟用命令使用建置結果的 Nix store 路徑。 |
 | launchctl、Skills Manager | 查詢目標包含目前使用者的 UID。部署命令使用本機工具路徑與選定的技能清單。 |
 | Gitleaks、語意掃描 | 掃描器使用已核對雜湊的安裝路徑。語意掃描須保留操作人員指定的 Python 與模型目錄。 |
 | 整合測試 | 測試需啟動實際 CLI、wrapper 和隔離環境中的腳本。Git 單一路徑操作可用 NUL 分隔的標準輸入，`check-ignore` 則保留原本的輸出格式。 |
@@ -126,13 +125,13 @@ prek 會依 [Ruff 設定](ruff.toml) 檢查每個暫存的 Python 檔案全文�
 
 ## 建置與套用
 
-只修改 `shell/` 不需 Nix rebuild。Home Manager 隨 nix-darwin 建置。來源經審閱、授權提交且工作樹乾淨後，依序執行 `bin/dotfiles preflight`、`bin/dotfiles darwin-preview`，確認建置範圍後執行 `bin/dotfiles darwin-build`。
+只修改 `shell/` 不需 Nix rebuild。Darwin 來源經審閱、授權提交且工作樹乾淨後，依序執行 `bin/dotfiles preflight`、`bin/dotfiles darwin-preview`，確認建置範圍後執行 `bin/dotfiles darwin-build`。
 
 依[操作指南](docs/tool-management-guide.md)審閱產物與差異，完成備份並取得授權後才啟用。不要手改生成連結或 `/nix/store`。
 
 ## 回復
 
-依 [Runbook](docs/tool-management-runbook.md#回復) 判斷影響範圍。Home Manager 移轉若有異常，停止套用，修正來源後重新建置。
+依 [Runbook](docs/tool-management-runbook.md#回復) 判斷影響範圍。Darwin 建置若有異常，停止套用，修正來源後重新建置。
 
 ## 授權
 

@@ -183,7 +183,7 @@ ANDROID_AVD=override
 eval laphone
 """
         result = run_process(
-            ["/bin/zsh", "-fc", script, "test", ROOT / "nix/modules/zsh/aliases.zsh"],
+            ["/bin/zsh", "-fc", script, "test", ROOT / "shell/aliases.zsh"],
             check=False,
             capture_output=True,
             text=True,
@@ -191,7 +191,7 @@ eval laphone
         assert_that(result.returncode, equal_to(0), str(result.stderr))
         (self.config / "obsidian-vault.path").chmod(0o644)
         rejected = run_process(
-            ["/bin/zsh", "-fc", script, "test", ROOT / "nix/modules/zsh/aliases.zsh"],
+            ["/bin/zsh", "-fc", script, "test", ROOT / "shell/aliases.zsh"],
             check=False,
             capture_output=True,
             text=True,

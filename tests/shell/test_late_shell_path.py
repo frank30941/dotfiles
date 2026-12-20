@@ -73,6 +73,17 @@ source '{self.base}/node-path.zsh'
 [[ $PATH == "$before" ]]
 """)
 
+    def test_dotnet_path_at_startup(self) -> None:
+        """Expand the literal tools entry and keep PATH unique."""
+        self.run_shell(f"""
+path=('~/.dotnet/tools' "$HOME/.dotnet/tools" /usr/bin /bin)
+source '{ROOT}/shell/startup-path.zsh'
+[[ :$PATH: == *":$HOME/.dotnet/tools:"* ]] || exit 1
+[[ $PATH != *'~/.dotnet/tools'* ]] || exit 1
+typeset -aU unique=("$path[@]")
+(( $#unique == $#path ))
+""")
+
     def test_empty_path_with_unset_checks(self) -> None:
         """Verify empty path with unset checks."""
         self.run_shell(f"""
@@ -261,7 +272,7 @@ for hook in $chpwd_functions; do "$hook"; done
             [("$HOME/google-cloud-sdk/path.zsh.inc", sdk_path)],
         )
         completion = self.module(
-            "nix/modules/zsh/completion.zsh",
+            "shell/completion.zsh",
             [("$HOME/google-cloud-sdk/completion.zsh.inc", sdk_completion)],
         )
         mage_module = self.module("shell/mage-completion.zsh")

@@ -22,7 +22,7 @@ doctor 以安裝指南的單行載入器核對 `~/.zshenv` 與 `~/.zprofile`。�
 
 ## 狀態與分工
 
-`darwinConfigurations.local` 宣告 Homebrew 清單、磁碟盤點與 Home Manager。驗收順序見 [Runbook](tool-management-runbook.md#新-mac-的-darwin-建置與磁碟盤點)。mise 管理開發工具版本與專案 override。
+`darwinConfigurations.local` 宣告 Homebrew 清單與磁碟盤點。驗收順序見 [Runbook](tool-management-runbook.md#新-mac-的-darwin-建置與磁碟盤點)。mise 管理開發工具版本與專案 override。
 
 清單唯一來源是 `nix/homebrew-manifest.nix`。可用以下命令檢查或套用清單。
 
@@ -37,7 +37,7 @@ Darwin 啟用後，套件變更以 Darwin 為主要入口，避免交替套用�
 
 ## Darwin 求值與建置
 
-以目標使用者執行，先審閱並提交變更。Home Manager 與 Darwin 共用[本機帳號參數](tool-management-design.md#來源與版本)。`preflight` 檢查乾淨工作樹、來源白名單與 symlink，不建置或啟用。
+以目標使用者執行，先審閱並提交變更。Darwin 使用[本機帳號參數](tool-management-design.md#來源與版本)。`preflight` 檢查乾淨工作樹、來源白名單與 symlink，不建置或啟用。
 
 `darwin-preview` 可能連網取得鎖定的 inputs。新機先確認可下載，再執行預覽，讓後續的 `tests/nix/darwin.py` 能離線求值。以下命令都不更新 lock。
 
@@ -81,9 +81,9 @@ PYTHON
 
 本文件不提供可直接貼上的首次 switch 指令，避免將尚未審閱的系統變更當成套件清單遷移。不要覆寫 activation 檢查、手改生成連結或對 `/nix/store` 動手。回復限制見 [runbook](tool-management-runbook.md)。
 
-## Home Manager 與 mise
+## Shell 與 mise
 
-Home Manager 隨 Darwin 啟用。首次整合前，記錄原有使用者 profile、Home Manager generation 和 `~/.zsh/` 下的 `aliases.zsh`、`path.zsh`、`completion.zsh` 連結。先比對內容，遇到未受管的同名檔案就停止，不覆寫。啟用後核對三個連結及內容。開發工具版本見 [mise 指南](tools/mise-tools.md)。
+Zsh 直接載入 `shell/`，新開的 shell 即可讀到修改。開發工具版本見 [mise 指南](tools/mise-tools.md)。
 
 ## 驗證
 
@@ -103,7 +103,7 @@ python3 -B ~/.dotfiles/tests/mise/mise-shells.py
 
 ## 首次啟用審閱範圍
 
-比對 lock 節點、Home Manager derivation、生成的 Brewfile 與預期套件清單。每次來源變更後重新建置，審閱新產物的 `activate` 與 `etc`。官方 `checkActivation` 分支前仍可能清理舊 builder 或檢查 App Management，勿當作唯讀入口。
+比對 lock 節點、生成的 Brewfile 與預期套件清單。每次來源變更後重新建置，審閱新產物的 `activate` 與 `etc`。官方 `checkActivation` 分支前仍可能清理舊 builder 或檢查 App Management，勿當作唯讀入口。
 
 | 位置或行為 | 啟用前確認 |
 | --- | --- |
@@ -120,6 +120,6 @@ python3 -B ~/.dotfiles/tests/mise/mise-shells.py
 
 入口使用官方 `nix-env --profile /nix/var/nix/profiles/system --set <已審閱產物>`，再執行該產物的 `darwin-rebuild activate`；這與官方 switch 的 profile／activation 步驟一致，不在 root 階段重新解析可變來源。
 
-套用後核對 system profile 與 `/run/current-system` 是否指向已審閱產物。比對 Homebrew 版本、mise 來源、HM generation、PAM 與 `/etc/profile`，依範圍執行受控測試。發現未預期差異時先停止，勿直接依警告更新或移除套件。
+套用後核對 system profile 與 `/run/current-system` 是否指向已審閱產物。比對 Homebrew 版本、mise 來源、PAM 與 `/etc/profile`，依範圍執行受控測試。發現未預期差異時先停止，勿直接依警告更新或移除套件。
 
 `org.nixos.activate-system` 是一次性工作，核對載入狀態與最近退出碼。重開機、GUI 與私人 shell 需另行驗證。紀錄留在 repo 外，回復條件見 [Runbook](tool-management-runbook.md#nix-darwin-第一期回復)。

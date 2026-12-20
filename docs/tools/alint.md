@@ -54,7 +54,7 @@
 
 驗證 mise 時依序執行 `bin/lint --repo` 和 `python3 -IB tests/mise/mise-tools.py`。前者檢查 Skaffold、uv、pnpm 的指定版本、pnpm backend，以及必要的 shim 是否遭排除。調整這些指定值時，請一併審閱工具清單、規則和合成案例。
 
-[Python 測試](../../tests/mise/mise-tools.py)從腳本所在的 checkout 比對 Node 與 Corepack 清單、排除清單型別與 Home Manager 歸屬。`--repo` 只做這些檢查。省略該參數會另查本機全域設定連結、include、shim 與命令遮蔽。
+[Python 測試](../../tests/mise/mise-tools.py)從腳本所在的 checkout 比對 Node 與 Corepack 清單與排除清單型別。`--repo` 只做這些檢查。省略該參數會另查本機全域設定連結、include、shim 與命令遮蔽。
 
 ## GitHub Actions
 

@@ -1,5 +1,5 @@
 for zsh_config in \
-  "$HOME/.zsh/aliases.zsh" \
+  "$HOME/.dotfiles/shell/aliases.zsh" \
   "$HOME/.zsh/functions.zsh" \
   "$HOME/.zsh/starship.zsh" \
   "$HOME/.zsh/nvm.zsh"

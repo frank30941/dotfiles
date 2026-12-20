@@ -109,7 +109,7 @@ class SourceBoundaryTests(unittest.TestCase):
 
     def test_preflight_rejects_uncommitted_source(self) -> None:
         """Verify preflight rejects uncommitted source."""
-        with (self.root / "nix/home.nix").open("a") as f:
+        with (self.root / "nix/flake.nix").open("a") as f:
             f.write("\n# unreviewed change\n")
         result = self.preflight()
         assert_that(result.returncode, not_(equal_to(0)))
@@ -124,9 +124,9 @@ class SourceBoundaryTests(unittest.TestCase):
 
     def test_preflight_rejects_source_symlink(self) -> None:
         """Verify preflight rejects source symlink."""
-        target = self.root / "nix/home.nix"
+        target = self.root / "nix/flake.nix"
         target.unlink()
-        target.symlink_to(ROOT / "nix/home.nix")
+        target.symlink_to(ROOT / "nix/flake.nix")
         result = self.preflight()
         assert_that(result.returncode, not_(equal_to(0)))
         assert_that("Symlink", is_in(result.stderr))
@@ -272,7 +272,7 @@ OBSIDIAN_VAULT="/custom vault"
 eval cpr
 """,
                 "test",
-                str(ROOT / "nix/modules/zsh/aliases.zsh"),
+                str(ROOT / "shell/aliases.zsh"),
             ],
             env={"HOME": "/example home", "PATH": "/usr/bin:/bin"},
             capture_output=True,
@@ -330,7 +330,7 @@ eval cpr
                     "-fc",
                     'source "$1"\neval \'bazel query "two words"\'',
                     "test",
-                    str(ROOT / "nix/modules/zsh/aliases.zsh"),
+                    str(ROOT / "shell/aliases.zsh"),
                 ],
                 check=False,
                 env={

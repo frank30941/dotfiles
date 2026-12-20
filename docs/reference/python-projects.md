@@ -11,7 +11,7 @@
 - 每個專案以 `.python-version` 固定選用版本，`pyproject.toml` 描述相容範圍，`uv.lock` 鎖定依賴。三者一起審閱；`.venv/` 不提交。
 - 不在 shell 啟動、排程或背景檢查中自動安裝 Python、同步依賴或更新 lock。
 
-新專案可參考 [`templates/python-project/`](../../templates/python-project/README.md)。這是手動採用的範本，不會由 Home Manager 部署到 HOME，也不自動改造既有專案。
+新專案可參考 [`templates/python-project/`](../../templates/python-project/README.md)。這是手動採用的範本，不會自動部署到 HOME，也不自動改造既有專案。
 
 ## 互動開發
 

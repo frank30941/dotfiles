@@ -1,6 +1,12 @@
 # Shared by zshenv and zprofile; no external commands or interactive hooks.
 typeset -gU path PATH
 () {
+  local -i i
+  for (( i = 1; i <= ${#path}; i++ )); do
+    if [[ "${path[i]}" == '~/.dotnet/tools' ]]; then
+      path[i]="$HOME/.dotnet/tools"
+    fi
+  done
   local entry active_venv protected="$HOME/.dotfiles/bin/mise-only"
   # Keep only a currently active environment; never activate one from its variable alone.
   if [[ -n ${VIRTUAL_ENV:-} ]] && (( ${path[(Ie)$VIRTUAL_ENV/bin]} )); then

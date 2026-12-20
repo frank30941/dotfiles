@@ -2,7 +2,7 @@
 
 CLI 依本 repo「Nix 為主」的原則管理。`nix/skills-manager-cli.nix` 固定官方 v1.46.0 macOS arm64 binary、來源與 SHA-256；`dontFixup` 保留原始程式碼簽章。GUI、skill 內容、資料庫與憑證均不放進 Nix store。
 
-此套件透過 flake 的 `packages.aarch64-darwin.skills-manager-cli` 匯出，不加入 Home Manager 的 `home.packages`。它使用獨立 profile `~/.local/state/nix/profiles/skills-manager-cli`，由一般 symlink `~/.local/bin/skills-manager-cli` 指向 profile 內的命令；沿用既有 PATH。這個新連結不由 Home Manager 管理，不修改既有生成連結。
+此套件透過 flake 的 `packages.aarch64-darwin.skills-manager-cli` 匯出。它使用獨立 profile `~/.local/state/nix/profiles/skills-manager-cli`，由一般 symlink `~/.local/bin/skills-manager-cli` 指向 profile 內的命令；沿用既有 PATH。
 
 ## 配套版本與相容性
 
@@ -36,7 +36,7 @@ CLI 依本 repo「Nix 為主」的原則管理。`nix/skills-manager-cli.nix` �
 
 ## 建置與選擇性啟用
 
-先備份將修改的檔案、現有命令連結與 profile 狀態；若要驗證資料，先建立一致性 SQLite 備份與 skill 副本，備份放在 repo 外。逐檔審閱並完成經授權的本機 Git 提交後，先通過共用來源預檢，再預覽此獨立套件的建置範圍。預檢要求乾淨工作樹及來源白名單，但不建置或啟用 Home Manager：
+先備份將修改的檔案、現有命令連結與 profile 狀態；若要驗證資料，先建立一致性 SQLite 備份與 skill 副本，備份放在 repo 外。逐檔審閱並完成經授權的本機 Git 提交後，先通過共用來源預檢，再預覽此獨立套件的建置範圍。預檢要求乾淨工作樹及來源白名單，但不建置或啟用 Darwin：
 
 ```sh
 ~/.dotfiles/bin/dotfiles preflight && \
@@ -51,7 +51,7 @@ nix build 'path:'"$HOME"'/.dotfiles/nix#skills-manager-cli' --dry-run --no-updat
 nix profile install --profile "$HOME/.local/state/nix/profiles/skills-manager-cli" /nix/store/<verified-cli-output>
 ```
 
-首次啟用時確認 `~/.local/bin/skills-manager-cli` 不存在，才建立指向該 profile 下 `bin/skills-manager-cli` 的 symlink；若已有命令，先確認原管理來源，不覆寫。這些步驟不啟用 Darwin 或 Home Manager、不更新 `flake.lock`、不建立 Git 遠端同步。
+首次啟用時確認 `~/.local/bin/skills-manager-cli` 不存在，才建立指向該 profile 下 `bin/skills-manager-cli` 的 symlink；若已有命令，先確認原管理來源，不覆寫。這些步驟不啟用 Darwin、不更新 `flake.lock`、不建立 Git 遠端同步。
 
 ## 回復與更新
 

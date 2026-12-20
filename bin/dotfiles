@@ -26,17 +26,12 @@ NIX = "/nix/var/nix/profiles/default/bin/nix"
 FILES = {
     "flake.nix",
     "flake.lock",
-    "home.nix",
     "hosts/darwin.nix",
     "homebrew-manifest.nix",
     "modules/darwin/homebrew.nix",
     "modules/darwin/disk-watch.nix",
     "modules/darwin/disk-watch.pl",
     "skills-manager-cli.nix",
-    "modules/zsh/default.nix",
-    "modules/zsh/aliases.zsh",
-    "modules/zsh/path.zsh",
-    "modules/zsh/completion.zsh",
 }
 
 
