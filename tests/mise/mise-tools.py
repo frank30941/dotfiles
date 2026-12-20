@@ -2,6 +2,8 @@
 """Check checkout declarations offline, then optionally verify the installed host."""
 
 import argparse
+import os
+import runpy
 import sys
 import tomllib
 from pathlib import Path
@@ -48,11 +50,13 @@ def check_host(home: Path) -> None:
     ]:
         msg = "Unexpected mise include paths"
         raise AssertionError(msg)
+    mise_data_dir = runpy.run_path(str(ROOT / "lib/mise_paths.py"))["mise_data_dir"]
+    data = mise_data_dir(home, os.environ)
     for name in ("uv", "uvx", "pnpm", "pnpx"):
         if (home / ".local/bin" / name).exists():
             msg = f"old local wrapper shadows mise: {name}"
             raise AssertionError(msg)
-        if not (home / ".local/share/mise/shims" / name).exists():
+        if not (data / "shims" / name).exists():
             msg = f"missing shim: {name}"
             raise AssertionError(msg)
 

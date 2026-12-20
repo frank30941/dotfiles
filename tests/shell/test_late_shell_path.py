@@ -73,6 +73,157 @@ source '{self.base}/refresh-path.zsh'
 [[ $PATH == "$before" ]]
 """)
 
+    def test_xdg_shims(self) -> None:
+        """Use XDG for both shim discovery and inherited Bazel paths."""
+        data = self.base / "xdg data/mise"
+        (data / "shims").mkdir(parents=True)
+        (data / "shims/bazel").touch(mode=0o700)
+        self.run_shell(f"""
+set -eu
+XDG_DATA_HOME='{data.parent}///'
+PATH='{data}/installs/bazel/9.3.2:/usr/bin:/bin'
+source '{ROOT}/shell/startup-path.zsh'
+[[ $(whence -p bazel) == '{data}/shims/bazel' && $PATH != *'/installs/bazel/'* ]]
+""")
+
+    def test_inherited_repeated_slashes(self) -> None:
+        """Filter direct installs without rewriting unrelated caller paths."""
+        data = self.base / "custom mise"
+        for file in (
+            data / "shims/bazel",
+            data / "shims/pnpx",
+            data / "installs/bazel/9.3.2/bazel",
+            data / "installs/pnpm/10.34.9/node_modules/.bin/pnpx",
+            data / "installs/pnpm/12.30.1/bin/pnpx",
+            self.base / ".dotfiles/bin/mise-only/pnpm",
+        ):
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.touch(mode=0o700)
+        self.run_shell(f"""
+set -eu
+export MISE_DATA_DIR='{data}///'
+old="$MISE_DATA_DIR/installs/pnpm/10.34.9/node_modules/.bin"
+new="$MISE_DATA_DIR/installs/pnpm/12.30.1/bin"
+bazel="$MISE_DATA_DIR/installs/bazel/9.3.2"
+first="$HOME/project//bin/"
+second="$HOME/another///bin"
+PATH="$first:$bazel:$old:$second:/usr/bin:/bin"
+check_paths() {{
+    [[ $(whence -p bazel) == '{data}/shims/bazel' ]]
+    [[ $(whence -p pnpm) == "$HOME/.dotfiles/bin/mise-only/pnpm" ]]
+    [[ $(whence -p pnpx) == '{data}/shims/pnpx' ]]
+    [[ $PATH != *'/installs/'* && $PATH == *"$first:$second:"* ]]
+}}
+source '{ROOT}/shell/startup-path.zsh'
+check_paths
+path=("$new" "$bazel" "$old" $path)
+source '{ROOT}/shell/refresh-path.zsh'
+check_paths
+""")
+
+    def test_inherited_shims_stay_behind_node_wrapper(self) -> None:
+        """Keep caller spelling and wrapper priority across login and refresh."""
+        data = self.base / "custom mise"
+        wrapper = self.base / ".dotfiles/bin/mise-cli/node"
+        for file in (wrapper, data / "shims/node", data / "shims/go"):
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.touch(mode=0o700)
+        self.run_shell(f"""
+set -eu
+export MISE_DATA_DIR='{data}///'
+caller="$HOME/project//bin/"
+inherited="$MISE_DATA_DIR/shims"
+PATH="$caller:$inherited:/usr/bin:/bin"
+check_lookup() {{
+    [[ $path[1] == "$caller" ]]
+    [[ $(whence -p node) == '{wrapper}' ]]
+    [[ $(whence -p go) -ef '{data}/shims/go' ]]
+}}
+source '{ROOT}/shell/startup-path.zsh'
+check_lookup
+path=(/usr/bin /bin "$inherited" $path)
+source '{ROOT}/shell/startup-path.zsh'
+check_lookup
+path=("$inherited" $path)
+source '{ROOT}/shell/refresh-path.zsh'
+check_lookup
+""")
+
+    def test_relative_xdg_across_directories(self) -> None:
+        """Changing directories must never switch to a project-local shim."""
+        for prefix in (".local/share", "first/local", "second/local"):
+            shims = self.base / prefix / "mise/shims"
+            shims.mkdir(parents=True)
+            (shims / "bazel").touch(mode=0o700)
+        self.run_shell(f"""
+set -eu
+XDG_DATA_HOME=local
+cd "$HOME/first"
+source '{ROOT}/shell/startup-path.zsh'
+cd "$HOME/second"
+source '{ROOT}/shell/refresh-path.zsh'
+[[ $(whence -p bazel) == "$HOME/.local/share/mise/shims/bazel" ]]
+""")
+
+    def test_exported_data_paths_during_activation_and_refresh(self) -> None:
+        """Keep activation, directory changes and prompt refresh on the same shims."""
+        brew = self.base / "brew"
+        brew.mkdir()
+        mise = brew / "mise"
+        mise.write_text(
+            """#!/bin/sh
+data=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
+echo "$1|$data|$XDG_DATA_HOME" >> "$HOME/calls"
+case "$1" in
+    activate) echo 'add-zsh-hook chpwd _mise_hook; add-zsh-hook precmd _mise_hook' ;;
+    hook-env) echo "$data/installs/bazel/9.3.2" ;;
+    *) exit 99 ;;
+esac
+""",
+        )
+        mise.chmod(0o700)
+        for prefix in (".local/share/mise", "xdg data/mise", "custom mise"):
+            shims = self.base / prefix / "shims"
+            shims.mkdir(parents=True)
+            (shims / "bazel").touch(mode=0o700)
+        modules = ("startup-path", "mise-interactive", "refresh-path", "managed-path")
+        for name in modules:
+            self.module(f"shell/{name}.zsh", [("/opt/homebrew/bin", brew)])
+        self.run_shell(f"""
+set -eu
+add-zsh-hook() {{
+    case $1 in
+        precmd) precmd_functions+=($2);;
+        chpwd) chpwd_functions+=($2);;
+    esac
+}}
+_mise_hook() {{ path=("$("$HOME/brew/mise" hook-env)" $path); }}
+check_selection() (
+    export XDG_DATA_HOME="$1"
+    if [[ -n $2 ]]; then export MISE_DATA_DIR="$2"; fi
+    local expected_data=$3
+    [[ $2 != /* ]] || expected_data=$2
+    cd "$HOME"
+    : > "$HOME/calls"
+    source '{self.base}/startup-path.zsh'
+    [[ $(whence -p bazel) == "$3/shims/bazel" ]]
+    source '{self.base}/mise-interactive.zsh'
+    cd "$HOME/brew"
+    for hook in $precmd_functions; do "$hook"; done
+    if [[ $1 == /* && -z $2 ]]; then (( ! $+MISE_DATA_DIR )); fi
+    [[ $(< "$HOME/calls") == "activate|$expected_data|$1
+hook-env|$expected_data|$1
+hook-env|$expected_data|$1" ]]
+    [[ $(whence -p bazel) == "$3/shims/bazel" && $PATH != *'/installs/bazel/'* ]]
+)
+check_selection local '' "$HOME/.local/share/mise"
+check_selection "$HOME/xdg data" '' "$HOME/xdg data/mise"
+check_selection local relative "$HOME/.local/share/mise"
+check_selection "$HOME/xdg data" relative "$HOME/xdg data/mise"
+check_selection local "$HOME/custom mise" "$HOME/custom mise"
+check_selection "$HOME/xdg data" "$HOME/custom mise///" "$HOME/custom mise"
+""")
+
     def test_shared_startup_environment(self) -> None:
         """Start with a clean HOME and no inherited tool settings."""
         root = self.base / ".dotfiles"
@@ -121,7 +272,7 @@ source '{ROOT}/shell/managed-path.zsh'
                 (directory / "pnpx").touch(mode=0o700)
         self.run_shell(f"""
 set -eu
-MISE_DATA_DIR='{data}'
+MISE_DATA_DIR='{data}///'
 PATH='{project}:/usr/bin:/bin:{old}'
 source '{ROOT}/shell/startup-path.zsh'
 [[ $PATH != *'{old}'* && $PATH == *'{project}:'* ]]

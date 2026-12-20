@@ -18,7 +18,9 @@
 
 `openapi` 與 `redocly` 由同一套件提供。檢查來源時須同時核對套件與命令入口。
 
-啟動、後段與 mise 回呼均保留呼叫端前綴、已啟用的虛擬環境及 `.local/bin`，再放入此目錄；不前置固定 Node bin，也不把整個 mise shims 提前影響其他工具。入口沿用 `MISE_DATA_DIR`，未指定時使用 `$HOME/.local/share/mise`。這些入口不額外限制正常使用時的 mise 行為；受控驗證才停用 hooks、env 與自動安裝。
+啟動、後段與 mise 回呼均保留呼叫端前綴、已啟用的虛擬環境及 `.local/bin`，再放入此目錄；不前置固定 Node bin，也不把整個 mise shims 提前影響其他工具。
+
+Shell、命令入口、`context` 和 `doctor` 依序採用 `MISE_DATA_DIR`、`$XDG_DATA_HOME/mise`、`$HOME/.local/share/mise`。前兩個變數只有絕對路徑有效，未設定、空值或相對路徑均跳過。目錄末尾的斜線不影響選版。這些入口不額外限制正常使用時的 mise 行為；受控驗證才停用 hooks、env 與自動安裝。
 
 `python3 -B tests/mise/test_mise_cli.py` 以替身檢查轉交行為與三階段命令解析，不啟動實際 CLI。實際 mise 選版另以隔離設定與暫存專案驗證，不讀業務專案。回復單一工具時依下方各工具指引處理，不移除整段 `bin/mise-cli` PATH；舊副本已移除且備份已清除者，須另行審閱重新安裝方案。既有 shell 需以乾淨環境重新確認來源。
 
@@ -73,16 +75,15 @@ Pi 的一般 `--help` 路徑會先建立 runtime 並取得擴充資訊，不能�
 
 ## 建立與驗證
 
-新機先安裝 mise，核對 `config/mise/config.toml` 展開的 HOME 路徑，再備份原全域設定、建立上述連結。執行 `mise install` 會安裝宣告版本；尚未鎖定的下載來源與間接依賴仍須依[供應鏈指南](../supply-chain-security.md)審閱，不代表完整還原本機安裝內容。已有工具的本機不用重裝。 先審閱啟動檔再選用下列測試。禁止外部 hooks 時跳過 `tests/mise/mise-shells.py`。
+新機先安裝 mise，核對 `config/mise/config.toml` 展開的 HOME 路徑，再備份原全域設定、建立上述連結。執行 `mise install` 會安裝宣告版本；尚未鎖定的下載來源與間接依賴仍須依[供應鏈指南](../supply-chain-security.md)審閱，不代表完整還原本機安裝內容。已有工具的本機不用重裝。
+
+依 [README 日常驗證](../../README.md#日常驗證)檢查 repo、PATH、mise 宣告與選版。核對本機設定時，執行 `mise-tools.py` 要省略 `--repo`。從 repo 根目錄另驗證版本與提交規則。
 
 ```sh
-~/.dotfiles/bin/lint --repo
-python3 ~/.dotfiles/tests/mise/mise-tools.py
-~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/governance/test_tool_versions.py
-~/.dotfiles/.venv/bin/python -IB -m pytest ~/.dotfiles/tests/governance/test_commit_policy.py
-python3 ~/.dotfiles/tests/mise/mise-shells.py
-~/.dotfiles/bin/lint --path-test
+.venv/bin/python -IB -m pytest tests/governance/test_tool_versions.py tests/governance/test_commit_policy.py
 ```
+
+`python3 -B tests/mise/mise-shells.py` 會執行真實 mise activation，部分模式載入 HOME 啟動檔。先審閱啟動檔，禁止外部 hooks 時跳過此測試。
 
 doctor 與 `bin/lint` 共用 `bin/check-tool-versions` 的固定版本規則，不另維護人工版本檢查清單；完整數字版本或完整 commit 才能通過。特殊版本格式須先調整規則與測試，不新增跳過檢查的開關，亦不改專案 override。
 

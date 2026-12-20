@@ -25,6 +25,7 @@ REQUIRED = (
     "lib/checked_process.py",
     "lib/context.py",
     "lib/git_commands.py",
+    "lib/mise_paths.py",
     "lib/shell_loaders.py",
     "shell/context.zsh",
     "shell/managed-path.zsh",

@@ -110,6 +110,38 @@ command {name} 'a b' ''
                 assert_that(result.returncode, equal_to(0), str(result.stderr))
                 assert_that(result.stdout.strip(), equal_to(expected))
 
+    def test_relative_xdg_uses_home(self) -> None:
+        """Match the resolver and wrapper on the default installation."""
+        self.env.update(XDG_DATA_HOME="local", MISE_DATA_DIR="")
+        for base in (self.home / ".local/share", self.home / "local"):
+            self.stub(
+                base / "mise/installs/pnpm" / self.pnpm / "bin/pnpm",
+                f"echo '{base}'",
+            )
+        result = self.invoke("pnpm")
+        assert_that(result.returncode, equal_to(0), str(result.stderr))
+        assert_that(result.stdout.strip(), equal_to(str(self.home / ".local/share")))
+
+    def test_relative_data_uses_xdg_and_preserves_environment(self) -> None:
+        """Reject project-relative installs without replacing caller variables."""
+        xdg = self.home / "xdg data"
+        self.env.update(
+            XDG_DATA_HOME=f"{xdg}///",
+            MISE_DATA_DIR="local/mise",
+            base="a",
+            data="b",
+            tool="c",
+            target="d",
+        )
+        for base in (xdg, self.home / "local"):
+            self.stub(
+                base / "mise/installs/pnpm" / self.pnpm / "bin/pnpm",
+                f'echo "{base}:$base:$data:$tool:$target"',
+            )
+        result = self.invoke("pnpm")
+        assert_that(result.returncode, equal_to(0), str(result.stderr))
+        assert_that(result.stdout.strip(), equal_to(f"{xdg}:a:b:c:d"))
+
     def test_missing_tools_never_use_caller_or_corepack(self) -> None:
         """Verify missing tools never use caller or corepack."""
         for name in ("uv", "pnpm"):

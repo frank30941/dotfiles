@@ -70,6 +70,7 @@ class DoctorTests(unittest.TestCase):
             "dotfiles",
             "dotfiles-doctor",
             "tool_versions.py",
+            "mise_paths.py",
             "__init__.py",
             "dotfiles-pii",
             "dotfiles-secrets",
@@ -405,6 +406,30 @@ class DoctorTests(unittest.TestCase):
             response.returncode = 113
             response.stderr = "Could not find domain for"
             check(0, "UNKNOWN disk-watch launchd:")
+
+    def test_relative_xdg_uses_home_shims(self) -> None:
+        """A relative XDG directory must not make lookup depend on the checkout."""
+        self.env.update(XDG_DATA_HOME="relative", MISE_DATA_DIR="")
+        assert_that(self.run_doctor()[0], equal_to(0))
+        self.env["MISE_DATA_DIR"] = "relative/mise"
+        assert_that(self.run_doctor()[0], equal_to(0))
+
+    def test_xdg_mise_data(self) -> None:
+        """An empty override falls back to XDG, an explicit override wins."""
+        xdg = self.home / "xdg data"
+        xdg.mkdir()
+        data = xdg / "mise"
+        self.data.rename(data)
+        self.env.update(
+            PATH=f"{self.wrapper.parent}:{data}/shims",
+            XDG_DATA_HOME=f"{xdg}///",
+            MISE_DATA_DIR="",
+        )
+        assert_that(self.run_doctor()[0], equal_to(0))
+        self.env["MISE_DATA_DIR"] = "relative/mise"
+        assert_that(self.run_doctor()[0], equal_to(0))
+        self.env.update(MISE_DATA_DIR=str(data), XDG_DATA_HOME=str(self.home))
+        assert_that(self.run_doctor()[0], equal_to(0))
 
     def test_read_only_success_and_unknown_scope(self) -> None:
         """Verify read only success and unknown scope."""

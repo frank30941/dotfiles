@@ -45,17 +45,22 @@ class RoutingTests(unittest.TestCase):
                 self.fail(f"Unexpected wrapper target for {name}")
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            for custom in (False, True):
-                data = home / ("custom" if custom else ".local/share/mise")
+            xdg = home / "xdg data"
+            for data, overrides in (
+                (home / ".local/share/mise", {}),
+                (xdg / "mise", {"XDG_DATA_HOME": f"{xdg}///", "MISE_DATA_DIR": ""}),
+                (
+                    home / "custom",
+                    {"XDG_DATA_HOME": str(xdg), "MISE_DATA_DIR": f"{home}/custom///"},
+                ),
+            ):
                 shims = data / "shims"
                 shims.mkdir(parents=True)
-                env = {"HOME": tmp, "PATH": "/usr/bin:/bin"}
-                if custom:
-                    env["MISE_DATA_DIR"] = str(data)
+                env = {"HOME": tmp, "PATH": "/usr/bin:/bin", **overrides}
                 for name in NAMES:
                     shim = shims / name
                     shim.write_text(
-                        '#!/bin/sh\nprintf "%s\\n" "$PWD" "$@"\n'
+                        '#!/bin/sh\nprintf "%s\\n" "$0" "$PWD" "$@"\n'
                         f"cat\nexit {SHIM_EXIT_CODE}\n",
                     )
                     shim.chmod(0o700)
@@ -71,6 +76,7 @@ class RoutingTests(unittest.TestCase):
                     if result.returncode != SHIM_EXIT_CODE:
                         self.fail(f"Unexpected exit status: {result.returncode}")
                     if result.stdout.splitlines() != [
+                        str(shim),
                         str(home.resolve()),
                         "a b",
                         "",
@@ -89,6 +95,48 @@ class RoutingTests(unittest.TestCase):
                     )
                     if result.returncode == 0:
                         self.fail(f"Unexpected exit status: {result.returncode}")
+
+    def test_shim_environment(self) -> None:
+        """Pass through caller variables and reject project-relative data roots."""
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            project = home / "project"
+            default = home / ".local/share"
+            xdg = home / "xdg"
+            for base in (default, xdg, project / "local"):
+                shim = base / "mise/shims/node"
+                shim.parent.mkdir(parents=True)
+                shim.write_text(
+                    '#!/bin/sh\nprintf "%s\\n" "$0" "$base:$data:$tool:$target" '
+                    '"${MISE_DATA_DIR-unset}"\n',
+                )
+                shim.chmod(0o700)
+            env = {"HOME": tmp, "PATH": "/usr/bin:/bin"}
+            env.update(base="a", data="b", tool="c", target="d")
+            for overrides, expected, forwarded in (
+                ({}, default, "unset"),
+                ({"XDG_DATA_HOME": str(xdg)}, xdg, "unset"),
+                ({"XDG_DATA_HOME": "local"}, default, str(default / "mise")),
+                (
+                    {"XDG_DATA_HOME": str(xdg), "MISE_DATA_DIR": "local/mise"},
+                    xdg,
+                    str(xdg / "mise"),
+                ),
+            ):
+                result = run_process(
+                    [str(ROOT / "bin/mise-cli/node")],
+                    cwd=project,
+                    env=env | overrides,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                )
+                if result.stdout.splitlines() != [
+                    str(expected / "mise/shims/node"),
+                    "a:b:c:d",
+                    forwarded,
+                ]:
+                    self.fail(f"Unexpected shim environment: {result.stdout!r}")
 
     def test_startup_late_and_mise_callback_lookup(self) -> None:
         """Verify startup late and mise callback lookup."""

@@ -11,10 +11,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 run_process = runpy.run_path(str(ROOT / "lib/checked_process.py"))["run_process"]
+mise_data_dir = runpy.run_path(str(ROOT / "lib/mise_paths.py"))["mise_data_dir"]
 
 
 def _tool_origins(home: Path) -> Iterator[tuple[str, Path | None, str]]:
-    mise = Path(os.environ.get("MISE_DATA_DIR") or home / ".local/share/mise")
+    mise = mise_data_dir(home, os.environ)
     directories = {
         ROOT / "bin/mise-cli": "mise-wrapper",
         mise / "shims": "mise-shim",

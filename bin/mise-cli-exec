@@ -1,2 +1,22 @@
 #!/bin/sh
-exec "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims/${0##*/}" "$@"
+case ${MISE_DATA_DIR:-} in
+  /*) _dotfiles_data=$MISE_DATA_DIR ;;
+  *)
+    case ${XDG_DATA_HOME:-} in
+      /*) _dotfiles_data=$XDG_DATA_HOME ;;
+      *) _dotfiles_data=$HOME/.local/share ;;
+    esac
+    while [ "${_dotfiles_data%/}" != "$_dotfiles_data" ]; do
+      _dotfiles_data=${_dotfiles_data%/}
+    done
+    _dotfiles_data=$_dotfiles_data/mise
+    # Pin only invalid overrides so normal child processes can change HOME or XDG.
+    case ${MISE_DATA_DIR+x}:${XDG_DATA_HOME-/} in
+      :/*) ;;
+      *) export MISE_DATA_DIR=$_dotfiles_data ;;
+    esac ;;
+esac
+while [ "${_dotfiles_data%/}" != "$_dotfiles_data" ]; do
+  _dotfiles_data=${_dotfiles_data%/}
+done
+exec "$_dotfiles_data/shims/${0##*/}" "$@"

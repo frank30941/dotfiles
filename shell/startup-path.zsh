@@ -13,20 +13,31 @@ typeset -gU path PATH
     active_venv=$VIRTUAL_ENV/bin
   fi
   local -a managed available
+  local base=${XDG_DATA_HOME:-} data
+  [[ $base == /* ]] || base=$HOME/.local/share
+  while [[ $base == */ ]]; do base=${base%/}; done
+  data=${MISE_DATA_DIR:-}
+  [[ $data == /* ]] || data=$base/mise
+  while [[ $data == */ ]]; do data=${data%/}; done
   managed=(
     "$HOME/.local/bin"
     "$HOME/.dotfiles/bin/mise-cli"
-    "${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims"
+    "$data/shims"
     /opt/homebrew/bin /opt/homebrew/sbin
     "$HOME/.nix-profile/bin" /nix/var/nix/profiles/default/bin
   )
   # Remember caller overrides before macOS path_helper reorders login PATH.
   if (( ! ${+_DOTFILES_STARTUP_PATH_PREFIX} )); then
+    setopt localoptions extendedglob
+    # Match inherited shims without rewriting caller paths or resolving symlinks.
+    local shims=${data//\/##//}/shims dir
     typeset -ga _DOTFILES_STARTUP_PATH_PREFIX=()
     for entry in "${path[@]}"; do
       [[ $entry == "$protected" ]] && continue
       [[ -n $active_venv && $entry == $active_venv ]] && continue
       (( ${managed[(Ie)$entry]} )) && break
+      dir=${entry//\/##//}
+      [[ ${dir%/} == "$shims" ]] && break
       case "$entry" in
         /usr/bin|/bin|/usr/sbin|/sbin|/usr/local/bin|/System/*|/var/run/*) break ;;
       esac

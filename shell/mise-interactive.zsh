@@ -7,6 +7,13 @@ fi
 
 () {
   local activation
+  # The generated hooks invoke mise again after cd, so keep the fallback exported.
+  if [[ ${MISE_DATA_DIR:-${XDG_DATA_HOME:-/}} != /* ]]; then
+    local base=${XDG_DATA_HOME:-}
+    [[ $base == /* ]] || base=$HOME/.local/share
+    while [[ $base == */ ]]; do base=${base%/}; done
+    export MISE_DATA_DIR=$base/mise
+  fi
   activation=$(/opt/homebrew/bin/mise activate zsh) || return $?
   eval "$activation"
 } || return $?

@@ -1,10 +1,18 @@
 # Apply after startup ordering and after mise refreshes. Preserve unrelated entries.
 () {
-  local data=${MISE_DATA_DIR:-$HOME/.local/share/mise}
-  local app=$HOME/.omlx/bin brew=/opt/homebrew/bin entry
-  local -a keep=()
-  local -i via_shim=0 defer_app=0
-  if (( ${path[(Ie)$data/shims]} )) && [[ -f "$data/shims/bazel" && -x "$data/shims/bazel" ]]; then
+  setopt localoptions extendedglob
+  local base=${XDG_DATA_HOME:-} data
+  [[ $base == /* ]] || base=$HOME/.local/share
+  data=${MISE_DATA_DIR:-}
+  [[ $data == /* ]] || data=$base/mise
+  # Collapse separators only for mise comparisons. Keep PATH spelling and symlinks.
+  data=${data//\/##//}
+  data=${data%/}
+  local app=$HOME/.omlx/bin brew=/opt/homebrew/bin entry dir
+  local -a keep=() dirs=("${(@)path//\/##//}")
+  dirs=("${(@)dirs%/}")
+  local -i via_shim=0 defer_app=0 has_shims=${dirs[(Ie)$data/shims]}
+  if (( has_shims )) && [[ -f "$data/shims/bazel" && -x "$data/shims/bazel" ]]; then
     via_shim=1
   fi
   if (( ${path[(Ie)$app]} && ${path[(Ie)$app]} < ${path[(Ie)$brew]} )) &&
@@ -12,12 +20,13 @@
     defer_app=1
   fi
   for entry in "${path[@]}"; do
+    if (( via_shim )); then
+      dir=${entry//\/##//}
+      [[ ${dir%/} == "$data/installs/bazel/"<->.<->.<-> ]] && continue
+    fi
     case "$entry" in
       "$HOME/.cargo/bin"|"$HOME/.nix-profile/bin")
         [[ -d $entry ]] || continue ;;
-      "$data/installs/bazel/"<->.<->.<->)
-        # The shim selects the project version, even in an inherited shell.
-        (( via_shim )) && continue ;;
       "$app")
         (( defer_app )) && continue ;;
     esac
@@ -31,17 +40,20 @@
   # Keep project selection dynamic without exposing Corepack in place of pnpx.
   local protected="$HOME/.dotfiles/bin/mise-only"
   if [[ ${path[1]:-} == "$protected" && -f "$protected/pnpm" && -x "$protected/pnpm" ]] &&
-      (( ${path[(Ie)$data/shims]} )); then
+      (( has_shims )); then
     local -a filtered=()
     for entry in "${path[@]}"; do
-      case "$entry" in
+      dir=${entry//\/##//}
+      case "${dir%/}" in
         "$data/installs/pnpm/"<->.<->.<->/(bin|node_modules/.bin)) continue ;;
       esac
       filtered+=("$entry")
     done
     if (( ${#filtered} < ${#path} )); then
       path=("${filtered[@]}")
-      [[ $(builtin whence -p pnpx) == "$data/shims/pnpx" ]] || path=("${keep[@]}")
+      local pnpx
+      pnpx=$(builtin whence -p pnpx) || pnpx=''
+      [[ ${pnpx//\/##//} == "$data/shims/pnpx" ]] || path=("${keep[@]}")
     fi
   fi
   return 0

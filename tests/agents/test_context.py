@@ -68,6 +68,18 @@ class ContextTests(unittest.TestCase):
                 data["tools"]["python3"],
                 equal_to({"path": None, "source": "missing"}),
             )
+            env["XDG_DATA_HOME"] = "relative"
+            assert_that(report(home)["tools"]["node"]["source"], equal_to("mise-shim"))
+            xdg = home / "xdg data"
+            xdg.mkdir()
+            shims.parent.rename(xdg / "mise")
+            env.update(XDG_DATA_HOME=xdg.name, PATH=str(xdg / "mise/shims"))
+            assert_that(report(home)["tools"]["node"]["source"], equal_to("other"))
+            env["MISE_DATA_DIR"] = "xdg data/mise"
+            assert_that(report(home)["tools"]["node"]["source"], equal_to("other"))
+            env["XDG_DATA_HOME"] = f"{xdg}///"
+            assert_that(report(home)["tools"]["node"]["source"], equal_to("mise-shim"))
+            assert_that(report(ROOT)["tools"]["node"]["source"], equal_to("mise-shim"))
             assert_that(bool((home / "executed").exists()), equal_to(obj=False))
             run_process(
                 ["/usr/bin/git", "init", "-q", "--template=", home],

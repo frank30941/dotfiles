@@ -4,21 +4,28 @@ module=${0:A:h:h:h}/shell/startup-path.zsh
 [[ -r $module ]] || { print -u2 'FAIL: shared startup PATH is missing'; exit 1; }
 # Exercise lookup only: never invoke tools, shims, downloads, or private hooks.
 check_tools() {
+  local base=${XDG_DATA_HOME:-} data
+  [[ $base == /* ]] || base=$HOME/.local/share
+  while [[ $base == */ ]]; do base=${base%/}; done
+  data=${MISE_DATA_DIR:-}
+  [[ $data == /* ]] || data=$base/mise
+  while [[ $data == */ ]]; do data=${data%/}; done
+  local shims=$data/shims
   [[ $(whence -p uv) == $HOME/.dotfiles/bin/mise-only/uv ]]
   [[ $(whence -p pnpm) == $HOME/.dotfiles/bin/mise-only/pnpm ]]
-  [[ $(whence -p pnpx) == $HOME/.local/share/mise/shims/pnpx ]]
-  [[ $(whence -p uvx) == $HOME/.local/share/mise/shims/uvx ]]
+  [[ $(whence -p pnpx) == $shims/pnpx ]]
+  [[ $(whence -p uvx) == $shims/uvx ]]
   [[ $(whence -p brew) == /opt/homebrew/bin/brew ]]
   [[ $(whence -p git) == /opt/homebrew/bin/git ]]
   [[ $(whence -p python3) == /opt/homebrew/bin/python3 ]]
-  [[ $(whence -p corepack) == $HOME/.local/share/mise/shims/corepack ]]
+  [[ $(whence -p corepack) == $shims/corepack ]]
   local cli
   for cli in "$HOME"/.dotfiles/bin/mise-cli/*(:t); do
     [[ $(whence -p "$cli") == $HOME/.dotfiles/bin/mise-cli/$cli ]]
   done
-  [[ $(whence -p go) == $HOME/.local/share/mise/shims/go ]]
-  [[ $(whence -p bazelisk) == $HOME/.local/share/mise/shims/bazelisk ]]
-  [[ $(whence -p bazel) == $HOME/.local/share/mise/shims/bazel ]]
+  [[ $(whence -p go) == $shims/go ]]
+  [[ $(whence -p bazelisk) == $shims/bazelisk ]]
+  [[ $(whence -p bazel) == $shims/bazel ]]
 }
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 source $module

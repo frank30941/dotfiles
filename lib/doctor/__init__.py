@@ -9,6 +9,7 @@ from pathlib import Path
 from lib.doctor import darwin, mise
 from lib.doctor.paths import check_home_loaders
 from lib.doctor.privacy import check_pii
+from lib.mise_paths import mise_data_dir
 
 
 def diagnose(
@@ -57,7 +58,7 @@ def diagnose(
         check_home_loaders(root, home, env, report)
         check_pii(root, home, report)
 
-        data = Path(env.get("MISE_DATA_DIR") or home / ".local/share/mise").absolute()
+        data = mise_data_dir(home, env)
         checks = mise.ToolChecks(root, data, env, report, check_version)
         checks.inspect(tools, emit)
         report(
