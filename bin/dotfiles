@@ -2,133 +2,13 @@
 # Copyright (c) 2026 frank30941
 """Manage shell loaders, inspect tool selection and build Darwin."""
 
-import json
 import os
-import pwd
 import runpy
-import shutil
 import sys
-import tempfile
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 COMMAND_LENGTH = 2
-
 ROOT = Path(__file__).resolve().parents[1]
-NIX = "/nix/var/nix/profiles/default/bin/nix"
-FILES = {
-    "flake.nix",
-    "flake.lock",
-    "hosts/darwin.nix",
-    "homebrew-manifest.nix",
-    "modules/darwin/homebrew.nix",
-    "modules/darwin/disk-watch.nix",
-    "modules/darwin/disk-watch.pl",
-    "skills-manager-cli.nix",
-}
-
-
-def check_output(argv: list[str], **options: object) -> bytes | str:
-    """Load the checked process API only for commands that need it."""
-    return runpy.run_path(str(ROOT / "lib/checked_process.py"))["check_output"](
-        argv,
-        **options,
-    )
-
-
-def check_files() -> None:
-    """Verify the Nix input allowlist and reject links."""
-    if (ROOT / "nix").is_symlink():
-        msg = "Symlink at nix source root"
-        raise RuntimeError(msg)
-    paths = list((ROOT / "nix").rglob("*"))
-    if any(p.is_symlink() for p in paths):
-        msg = "Symlink inside nix source; review before building"
-        raise RuntimeError(msg)
-    actual = {str(p.relative_to(ROOT / "nix")) for p in paths if p.is_file()}
-    if actual != FILES:
-        msg = "Nix input file list changed; review before building"
-        raise RuntimeError(msg)
-
-
-def clean_source() -> None:
-    """Require a clean checkout before building."""
-    check_files()
-    status = check_output(
-        ["/usr/bin/git", "-C", str(ROOT), "status", "--porcelain=v1"],
-        text=True,
-    )
-    if status:
-        msg = (
-            "Commit reviewed changes locally before building; working tree is not clean"
-        )
-        raise RuntimeError(msg)
-
-
-def local_account() -> dict:
-    """Resolve the current non-root account from the system database."""
-    uid = os.getuid()
-    msg = "Run as the target non-root account with its own HOME"
-    try:
-        user = pwd.getpwuid(uid)
-        account = Path(user.pw_dir)
-        home = Path(os.environ["HOME"])
-        valid = (
-            account.is_absolute()
-            and home.is_absolute()
-            and home.is_dir()
-            and home.samefile(account)
-        )
-    except (KeyError, OSError, ValueError) as exc:
-        raise RuntimeError(msg) from exc
-    if not uid or not user.pw_name or not valid:
-        raise RuntimeError(msg)
-    return {"username": user.pw_name, "homeDirectory": user.pw_dir}
-
-
-@contextmanager
-def nix_source() -> Iterator[Path]:
-    """Stage reviewed inputs and public account fields for pure evaluation."""
-    check_files()
-    account = local_account()
-    with tempfile.TemporaryDirectory(prefix="dotfiles-nix-") as tmp:
-        source = Path(tmp).resolve()
-        for name in sorted(FILES):
-            target = source / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy(ROOT / "nix" / name, target)
-        (source / "account.json").write_text(json.dumps(account))
-        yield source
-
-
-DARWIN_TARGET = "darwinConfigurations.local.system"
-NIX_COMMANDS = {
-    "darwin-preview": (DARWIN_TARGET, "build", "--dry-run", "--no-link"),
-    "darwin-build": (DARWIN_TARGET, "build", "--no-link", "--print-out-paths"),
-    "darwin-brewfile": (
-        "darwinConfigurations.local.config.homebrew.brewfile",
-        "eval",
-        "--raw",
-    ),
-}
-
-
-def nix_output(mode: str) -> str:
-    """Capture the selected Nix operation on a temporary source tree."""
-    clean_source()
-    target, *args = NIX_COMMANDS[mode]
-    with nix_source() as source:
-        return check_output(
-            [
-                NIX,
-                *args,
-                "--no-update-lock-file",
-                "--no-write-lock-file",
-                f"path:{source}#{target}",
-            ],
-            text=True,
-        )
 
 
 def main() -> None:
@@ -151,37 +31,34 @@ def main() -> None:
         and args[1] in ("--check", "--plan", "--apply")
     ):
         bootstrap = runpy.run_path(str(ROOT / "lib/bootstrap.py"))["bootstrap"]
+        local_account = runpy.run_path(str(ROOT / "lib/local_account.py"))[
+            "local_account"
+        ]
         try:
             home = Path(local_account()["homeDirectory"])
         except (RuntimeError, KeyError, OSError) as exc:
             msg = "Cannot confirm non-root account and HOME"
             raise SystemExit(msg) from exc
         raise SystemExit(bootstrap(ROOT, home, args[-1]))
-    modes = [
-        "context",
-        "doctor",
-        "preflight",
-        *NIX_COMMANDS,
-    ]
-    if len(sys.argv) != COMMAND_LENGTH or sys.argv[1] not in modes:
-        raise SystemExit(
-            "Usage: dotfiles {"
-            + "|".join(modes)
-            + "|secrets|pii|verify|bootstrap {--check|--plan|--apply}}",
-        )
-    mode = sys.argv[1]
-    if mode in NIX_COMMANDS:
-        sys.stdout.write(nix_output(mode))
-        return
-    if mode == "doctor":
+    if args == ["doctor"]:
         sys.dont_write_bytecode = True
         doctor = runpy.run_path(str(ROOT / "bin/dotfiles-doctor"))
         raise SystemExit(doctor["diagnose"](ROOT, Path.home(), os.environ))
-    if mode == "preflight":
-        clean_source()
+    modes = ("preflight", "darwin-preview", "darwin-build", "darwin-brewfile")
+    if len(args) != 1 or args[0] not in modes:
+        raise SystemExit(
+            "Usage: dotfiles {context|doctor|"
+            + "|".join(modes)
+            + "|secrets|pii|verify|bootstrap {--check|--plan|--apply}}",
+        )
+    darwin = runpy.run_path(str(ROOT / "lib/darwin.py"))
+    if args == ["preflight"]:
+        darwin["clean_source"]()
         sys.stdout.write(
             "PASS: clean reviewed source; no build or activation performed" + "\n",
         )
+    else:
+        sys.stdout.write(darwin["nix_output"](args[0]))
 
 
 if __name__ == "__main__":

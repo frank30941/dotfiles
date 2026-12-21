@@ -50,12 +50,12 @@ def read_tools(files: dict) -> dict:
 
 
 def _check_nix(index: dict) -> None:
-    # Reuse the staged literal allowlist, without executing bin/dotfiles.
-    mode, oid = index["bin/dotfiles"]
-    if mode not in ("100644", "100755"):
-        msg = "bin/dotfiles must be a regular file"
-        raise ValueError(msg)
-    tree = ast.parse(git("cat-file", "blob", oid))
+    # Reuse the staged literal allowlist, without executing staged code.
+    for name in ("bin/dotfiles", "lib/darwin.py"):
+        if index[name][0] not in ("100644", "100755"):
+            msg = f"{name} must be a regular file"
+            raise ValueError(msg)
+    tree = ast.parse(git("cat-file", "blob", index["lib/darwin.py"][1]))
     assignments = [
         node
         for node in tree.body
@@ -63,7 +63,7 @@ def _check_nix(index: dict) -> None:
         and any(isinstance(t, ast.Name) and t.id == "FILES" for t in node.targets)
     ]
     if len(assignments) != 1:
-        msg = "expected one literal Nix FILES allowlist in bin/dotfiles"
+        msg = "expected one literal Nix FILES allowlist in lib/darwin.py"
         raise ValueError(msg)
     allowed = ast.literal_eval(assignments[0].value)
     if not isinstance(allowed, set) or not all(isinstance(p, str) for p in allowed):

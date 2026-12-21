@@ -26,6 +26,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for name in (
         "bin/dotfiles",
         "lib/bootstrap.py",
+        "lib/local_account.py",
         "lib/checked_process.py",
         "lib/shell_loaders.py",
         "shell/zshenv",

@@ -17,6 +17,8 @@ _FIXED = frozenset(
             "--",
             "nix",
             "bin/dotfiles",
+            "lib/darwin.py",
+            "lib/local_account.py",
             "lib/checked_process.py",
             "lib/git_commands.py",
             ".gitignore",

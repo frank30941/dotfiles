@@ -13,7 +13,7 @@ check_output = runpy.run_path(
 )["check_output"]
 
 ROOT = Path(__file__).resolve().parents[2]
-manager = runpy.run_path(str(ROOT / "bin/dotfiles"))
+manager = runpy.run_path(str(ROOT / "lib/darwin.py"))
 EXPRESSION = """c: {
     inherit (c.homebrew) enable brewfile taps masApps;
     inherit (c.homebrew)

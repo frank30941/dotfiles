@@ -26,7 +26,7 @@ run_process = runpy.run_path(
 ROOT = Path(__file__).resolve().parents[2]
 loader = importlib.machinery.SourceFileLoader(
     "dotfiles_manager",
-    str(ROOT / "bin/dotfiles"),
+    str(ROOT / "lib/darwin.py"),
 )
 spec = importlib.util.spec_from_loader(loader.name, loader)
 manager = importlib.util.module_from_spec(spec)
@@ -44,6 +44,8 @@ class SourceBoundaryTests(unittest.TestCase):
         shutil.copytree(ROOT / "nix", self.root / "nix")
         (self.root / "bin").mkdir()
         (self.root / "lib").mkdir()
+        for name in ("darwin.py", "local_account.py"):
+            shutil.copy2(ROOT / "lib" / name, self.root / "lib")
         shutil.copy2(ROOT / "lib/git_commands.py", self.root / "lib")
         shutil.copy2(ROOT / "lib/checked_process.py", self.root / "lib")
         shutil.copy2(ROOT / "bin/dotfiles", self.root / "bin/dotfiles")
@@ -62,6 +64,8 @@ class SourceBoundaryTests(unittest.TestCase):
                 "--",
                 "nix",
                 "bin/dotfiles",
+                "lib/darwin.py",
+                "lib/local_account.py",
                 "lib/checked_process.py",
                 "lib/git_commands.py",
                 ".gitignore",
@@ -184,15 +188,17 @@ class SourceBoundaryTests(unittest.TestCase):
         """Verify nix commands reject dirty source."""
         (self.root / "unreviewed").touch()
         with (
-            patch.object(manager, "ROOT", self.root),
             patch.dict(os.environ, self.env, clear=True),
+            patch("os.getuid", return_value=0),
         ):
+            main = runpy.run_path(str(self.root / "bin/dotfiles"))["main"]
             for mode in manager.NIX_COMMANDS:
                 with (
                     self.subTest(mode=mode),
+                    patch.object(sys, "argv", ["dotfiles", mode]),
                     pytest.raises(RuntimeError, match="not clean"),
                 ):
-                    manager.nix_output(mode)
+                    main()
 
     def test_nix_commands_preserve_lock_and_stage_only_reviewed_inputs(self) -> None:
         # Stop at the Nix process boundary: no daemon access or actual build.
@@ -270,13 +276,16 @@ class SourceBoundaryTests(unittest.TestCase):
     "command",
     ["build", "home-preview", "home-build", "check", "activate", "rollback"],
 )
-def test_reject_standalone_commands(command: str) -> None:
-    """Reject retired Home Manager commands before any tool runs."""
+def test_reject_standalone_commands(command: str, tmp_path: Path) -> None:
+    """Reject retired commands even on a minimal checkout without Darwin."""
+    cli = tmp_path / "bin/dotfiles"
+    cli.parent.mkdir()
+    shutil.copyfile(ROOT / "bin/dotfiles", cli)
     with (
         patch.object(sys, "argv", ["dotfiles", command]),
         pytest.raises(SystemExit, match="Usage: dotfiles"),
     ):
-        manager.main()
+        runpy.run_path(str(cli))["main"]()
 
 
 class ShellBoundaryTests(unittest.TestCase):

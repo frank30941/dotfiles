@@ -53,8 +53,11 @@ class PrekTests(unittest.TestCase):
         for name in (
             ".pre-commit-config.yaml",
             "bin/check-commit-message",
+            "bin/check-public-commit",
             "bin/check-supply-chain",
             "lib/public_skills.py",
+            "lib/darwin.py",
+            "bin/dotfiles-secrets",
             "lib/tool_versions.py",
         ):
             shutil.copyfile(ROOT / name, self.repo / name)
@@ -64,7 +67,8 @@ class PrekTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, target)
             self.git("add", "-f", "--", name)
-        tree = ast.parse((self.repo / "bin/dotfiles").read_text())
+        self.git("add", "-f", "--", "lib/darwin.py")
+        tree = ast.parse((self.repo / "lib/darwin.py").read_text())
         files = next(
             ast.literal_eval(n.value)
             for n in tree.body

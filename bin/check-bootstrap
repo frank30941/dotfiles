@@ -22,6 +22,7 @@ REQUIRED = (
     "bin/lint",
     PARSER,
     "lib/bootstrap.py",
+    "lib/local_account.py",
     "lib/checked_process.py",
     "lib/context.py",
     "lib/git_commands.py",

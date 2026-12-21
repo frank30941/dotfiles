@@ -25,6 +25,8 @@ run_process = runpy.run_path(str(Path(__file__).with_name("fixture_process.py"))
             "--",
             "nix",
             "bin/dotfiles",
+            "lib/darwin.py",
+            "lib/local_account.py",
             "lib/checked_process.py",
             "lib/git_commands.py",
             ".gitignore",

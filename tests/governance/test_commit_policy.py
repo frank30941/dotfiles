@@ -40,7 +40,8 @@ class CommitPolicyTests(unittest.TestCase):
         self.git("config", "user.name", "Policy test")
         self.git("config", "user.email", "policy@example.invalid")
         self.git("config", "commit.gpgsign", "false")
-        self.write("bin/dotfiles", "FILES = {'home.nix'}\n", stage=True)
+        self.write("bin/dotfiles", "# CLI\n", stage=True)
+        self.write("lib/darwin.py", "FILES = {'home.nix'}\n", stage=True)
         self.write("nix/home.nix", "{}\n", stage=True)
         self.write("mise/tools.toml", PIN, stage=True)
         self.git("commit", "-qm", "baseline")
@@ -152,12 +153,35 @@ class CommitPolicyTests(unittest.TestCase):
         self.git("add", "--", "nix/home.nix")
         self.policy(ok=False, message="regular file")
 
+    def test_staged_cli_and_darwin_policy_must_be_regular(self) -> None:
+        """Reject redirected CLI and policy sources independently."""
+        for name in ("bin/dotfiles", "lib/darwin.py"):
+            with self.subTest(name=name):
+                path = self.repo / name
+                original = path.read_text()
+                path.unlink()
+                path.symlink_to("../nix/home.nix")
+                self.git("add", "--", name)
+                self.policy(ok=False, message="regular file")
+                path.unlink()
+                self.write(name, original, stage=True)
+
+    def test_cli_cannot_override_darwin_allowlist(self) -> None:
+        """Read the staged Darwin policy without executing its Python code."""
+        self.write(
+            "lib/darwin.py",
+            "FILES = {'home.nix'}\nraise RuntimeError\n",
+            stage=True,
+        )
+        self.write("bin/dotfiles", "FILES = {'other.nix'}\n", stage=True)
+        self.policy()
+
     def test_whitelist_update_must_be_staged_with_new_module(self) -> None:
         """Verify whitelist update must be staged with new module."""
-        self.write("bin/dotfiles", "FILES = {'home.nix', 'new.nix'}\n")
+        self.write("lib/darwin.py", "FILES = {'home.nix', 'new.nix'}\n")
         self.write("nix/new.nix", "{}\n", stage=True)
         self.policy(ok=False, message="allowlist")
-        self.git("add", "--", "bin/dotfiles")
+        self.git("add", "--", "lib/darwin.py")
         self.policy()
 
     def test_missing_whitelisted_file_is_rejected(self) -> None:

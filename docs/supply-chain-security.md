@@ -40,7 +40,7 @@ uv／pnpm 繼續由 mise 提供；Python 與專案套件依[現行指南](tools/
 | mise 版本 | 浮動名稱、範圍、萬用字元、只有主／次版本及空白版本 | 完整數字版本（至少三段，可含預發行後綴）或 `ref:<40／64 位十六進位 commit>` |
 | mise checksum | HEAD 中帶有 `checksum` 的工具仍保留，卻刪除或清空該欄位；移動設定檔也會比較 | 同時更新版本與 checksum，或完整移除工具 |
 | 公開技能 | 未列入清單的技能、缺少 `SKILL.md`、符號連結、資料庫檔名或不符規格的註冊資料 | 在同一筆提交更新清單、技能來源和對應的本機來源註冊資料 |
-| Nix 白名單 | 暫存的 `nix/` 檔案與暫存 `bin/dotfiles` 的 `FILES` 不符，或包含 symlink／submodule | 修改既有模組；新增或移除模組時一併審閱並暫存白名單變更 |
+| Nix 白名單 | 暫存的 `nix/` 檔案與暫存 [lib/darwin.py](../lib/darwin.py) 的 `FILES` 不符，或包含 symlink／submodule | 修改既有模組；新增或移除模組時一併審閱並暫存白名單變更 |
 
 [公開技能檢查](../lib/public_skills.py)將 [部署清單](../agent-config/local-skills.txt) 與 `agent-config/skills/` 的目錄及 UUID 註冊檔逐一比對。每份技能只能有一筆本機來源紀錄，來源路徑與分支欄位必須為空。清單和註冊資料一起變更時，仍須人工確認技能可以公開。測試使用合成技能與暫存 Git repo，見 [tests/governance/test_commit_policy.py](../tests/governance/test_commit_policy.py) 與 [tests/pii/test_pii_hooks.py](../tests/pii/test_pii_hooks.py)。
 
