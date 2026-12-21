@@ -114,4 +114,4 @@ Zsh 直接載入 `shell/`，新開的 shell 即可讀到修改。開發工具版
 
 套用後核對 system profile 與 `/run/current-system` 是否指向已審閱產物。比對 Homebrew 版本、mise 來源、PAM 與 `/etc/profile`，依範圍執行受控測試。發現未預期差異時先停止，勿直接依警告更新或移除套件。
 
-`org.nixos.activate-system` 是一次性工作，核對載入狀態與最近退出碼。重開機、GUI 與私人 shell 需另行驗證。紀錄留在 repo 外，回復條件見 [Runbook](tool-management-runbook.md#nix-darwin-第一期回復)。
+`org.nixos.activate-system` 是一次性工作，核對載入狀態與最近退出碼。重開機、GUI 與私人 shell 需另行驗證。紀錄留在 repo 外，回復條件見 [Runbook](tool-management-runbook.md#nix-darwin-回復)。

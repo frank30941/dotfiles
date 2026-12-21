@@ -63,15 +63,11 @@ Yarn 入口透過 mise 的 Corepack 選版，pnpm 宣告優先於 Corepack，避
 
 每個元件只設一個主要管理者與一份版本來源；管理樹只列一次，其他文件引用該來源。管理器本體的安裝與它管理的套件分層表示，不重複宣告。轉接入口只負責轉交，不另管理版本；保留安裝清單中的套件不再加入一般 mise 安裝宣告。不要為了樹狀整齊重裝工具、搬移私人內容或新增一層包裝器。操作見 [管理指南](tool-management-guide.md)，回復見 [Runbook](tool-management-runbook.md)，詳細邊界見 [納管範圍](environment-coverage.md)。
 
-## Darwin 第一期設計
-
-nix-darwin 套用 Homebrew 清單，mise 管理開發工具版本。
-
 ## 分工與範圍
 
-Darwin 使用 `nix.enable = false`，保留既有 daemon。Zsh 直接從 `shell/` 載入設定，變更時不需重建 Darwin。
+nix-darwin 管理 [Homebrew 清單](../nix/homebrew-manifest.nix)與[使用者 LaunchAgent](../nix/hosts/darwin.nix)。mise 管理開發工具版本。Darwin 使用 `nix.enable = false`，保留既有 daemon。Zsh 直接載入 `shell/`，修改後不需重建 Darwin。
 
-第一階段不新增 GUI、字型、tap 或套件，不接管 Homebrew 安裝本身，不引入 nix-homebrew，不改 macOS 偏好、PAM、企業服務或私人 `.zshrc`。既有 Homebrew 工具不因這次遷移改由 Nix 安裝。
+套用既有清單時不新增 GUI、字型、tap 或套件。保留 Homebrew 安裝與套件來源，不引入 nix-homebrew，不改 macOS 偏好、PAM、企業服務或私人 `.zshrc`。
 
 開發環境使用 uv 安裝的 Python，避免 Homebrew 更新或 cleanup 移除虛擬環境引用的直譯器。Homebrew formula 的 Python 相依套件仍由 Homebrew 管理；移除前須同時檢查 formula 相依關係與外部虛擬環境，不能只依賴 autoremove 的判斷。uv 設定由使用者設定連結至 repo，不納入 Darwin activation，也不改 shell 的 Python PATH。設定與遷移步驟見 [Python 管理](tools/python-management.md)。
 
@@ -79,16 +75,12 @@ Yaak 採自行編譯的獨立更新流程，dotfiles 僅記錄來源版本、建
 
 API 請求統一由 Yaak 管理，每個專案使用一個工作區，環境與 Cookie 依實際用途區分。dotfiles 另記錄[資料管理約定](tools/yaak-data.md)，不宣告或同步工作區資料、認證、Cookie、規格與附件；資料整理也不隨 Nix activation 執行。
 
-## 方案與取捨
-
-原方案由 Python 入口生成 Brewfile，優點是可獨立 check／apply，但須自行維護套用邏輯。採用 nix-darwin 官方 Homebrew 模組後，由它生成 Brewfile 與套用命令；代價是首次系統 activation 具有 Homebrew 以外的框架行為，不能僅憑套件清單相同就直接 switch。
-
 ## 來源與版本
 
 - `nix/flake.nix` 匯出 `darwinConfigurations.local` 和獨立 CLI 套件。
 - nix-darwin 26.05 跟隨 flake 的 nixpkgs，由 `flake.lock` 固定版本。
-- 清單唯一來源是 `nix/homebrew-manifest.nix`。
-- `bin/dotfiles-homebrew render/check/apply` 在切換前維持可用；Darwin 啟用後，以 Darwin 為主要套用入口，舊入口只供檢查與回復期間使用。
+- nix-darwin 的 Homebrew 模組依 `nix/homebrew-manifest.nix` 產生 Brewfile 與套用命令。
+- `bin/dotfiles-homebrew render/check/apply` 保留供獨立檢查與回復。Darwin 啟用後由 Darwin 套用變更，避免交替使用兩種流程。
 - `bin/dotfiles` 提供[Darwin 預覽與建置命令](tool-management-guide.md#darwin-求值與建置)，不會自動啟用。
 
 `bin/dotfiles` 依執行者的 UID 查詢系統帳號，拒絕 root 或與帳號不符的 HOME。建置時只將 `nix/` 白名單檔案與產生的 `account.json` 放入暫存 flake。Darwin 依 `username` 和 `homeDirectory` 設定主使用者與服務路徑，不讀私人設定，也不需要 `--impure`。這兩個值會進入本機 Nix store，不可加入密碼、金鑰或其他秘密。不要在 repo 建立 `account.json`。
@@ -97,15 +89,15 @@ API 請求統一由 Yaak 管理，每個專案使用一個工作區，環境與 
 
 Darwin Homebrew 設定明確使用 `autoUpdate = false`、`upgrade = false`、`cleanup = "none"`，並停用 analytics、安裝後 cleanup 及已安裝 dependents 檢查。每個 formula／cask 明確設定 `trusted = false`；停用 Homebrew shell integration，沿用目前 PATH。
 
-首次套用前，官方生成的 Brewfile 必須通過唯讀 `bundle check --no-upgrade`。若有缺項，先停止；不要用安裝缺項作為這次遷移的一部分。Homebrew 仍可能在未來安裝時更新必要依賴，因此這些選項不是版本鎖，也不能以 Nix generation rollback 宣稱 Homebrew 套件已降版。
+首次套用前，官方生成的 Brewfile 必須通過唯讀 `bundle check --no-upgrade`。若有缺項就停止，不自動補裝。Homebrew 仍可能在未來安裝時更新必要依賴，因此這些選項不是版本鎖，也不能以 Nix generation rollback 宣稱 Homebrew 套件已降版。
 
-mise 宣告及現有工具版本保持不變；不執行 mise install、brew upgrade、cleanup 或自動信任 taps。
+Darwin 套用時保持 mise 宣告及現有工具版本不變，不執行 `mise install`、`brew upgrade`、cleanup 或自動信任 taps。
 
 ## 驗證與啟用條件
 
 比較新舊清單、lock 節點與 mise 宣告，確認管理範圍未擴張。分別記錄來源設定、[驗證](tool-management-guide.md#驗證)與[建置](tool-management-guide.md#darwin-求值與建置)結果，以及實際啟用狀態。受控測試不載入完整私人 `.zshrc` 或執行企業工具。
 
-啟用前須[審閱產物與系統差異](tool-management-guide.md#首次啟用審閱範圍)、記錄原始狀態與可回復範圍，並取得變更授權。首次啟用沒有前一代時，須備妥[外部備份回復方案](tool-management-runbook.md#nix-darwin-第一期回復)。
+首次啟用也會影響 Homebrew 以外的系統設定。啟用前須[審閱產物與系統差異](tool-management-guide.md#首次啟用審閱範圍)、記錄原始狀態與可回復範圍，並取得變更授權。首次啟用沒有前一代時，須備妥[外部備份回復方案](tool-management-runbook.md#nix-darwin-回復)。
 
 ## 官方依據
 

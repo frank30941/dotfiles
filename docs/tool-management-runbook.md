@@ -108,9 +108,9 @@ Shell 模組可逐檔比對 Git 差異。外部啟動檔與私人環境不受 Gi
 1. 從已提交的乾淨 checkout 執行[磁碟盤點測試](../README.md#日常驗證)，依指南[求值與建置](tool-management-guide.md#darwin-求值與建置)並[審閱產物](tool-management-guide.md#首次啟用審閱範圍)。
 2. 另核對 `user/Library/LaunchAgents/org.nixos.dotfiles-disk-watch.plist`，有舊產物時比較差異。activation 可能更新 HOME 下的同名 plist，若已存在，先備份並記錄 GUI domain 的註冊狀態。
 3. 依指南[備份、取得授權並啟用已審閱產物](tool-management-guide.md#備份實際套用與驗收)。登入主使用者後以 `bin/dotfiles doctor` 核對 generation、生成及部署的 plist、GUI 註冊來源與 HOME 載入器。等排程自然執行後，以報告時間確認盤點成功。
-4. 依[下節回復](#nix-darwin-第一期回復)。切回沒有盤點宣告的 generation 時，Darwin 會移除它管理的 user plist。原先手動安裝的同名服務須另依第 2 步備份還原已審閱的 plist 與註冊狀態。
+4. 依[下節回復](#nix-darwin-回復)。切回沒有盤點宣告的 generation 時，Darwin 會移除它管理的 user plist。原先手動安裝的同名服務須另依第 2 步備份還原已審閱的 plist 與註冊狀態。
 
-## nix-darwin 第一期回復
+## nix-darwin 回復
 
 未執行 activation 時，只須回復本次來源變更，無須系統 rollback 或刪除 Nix store。`bin/dotfiles-homebrew` 仍可用。
 

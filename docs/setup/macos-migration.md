@@ -6,7 +6,7 @@
 
 ## 管理方向
 
-- nix-darwin 第一階段承接既有 Homebrew 清單；不搬移 CLI 的安裝來源、不新增 macOS 偏好設定。
+- nix-darwin 管理 Homebrew 清單與使用者 LaunchAgent。保留 CLI 的安裝來源，不新增 macOS 偏好設定。
 - Zsh 直接載入 `shell/`，不需要 Nix。
 - mise 管理 Node、uv 與 pnpm 等工具，版本見[全域宣告](../../config/mise/development-tools.toml)。保留專案 override。
 - Homebrew 繼續供應現有系統工具、GUI 與字型；不自動移除未列項。
