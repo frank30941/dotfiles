@@ -152,65 +152,61 @@ def read_object(git_query: Callable, oid: bytes, expected: bytes) -> bytes:
 
 def _read_objects(
     paths: dict,
-    commits: list[bytes],
-    snapshots: list[dict] | None,
+    commits: tuple[bytes, ...],
 ) -> Iterator[tuple[str, bytes, bool]]:
-    blobs = {}
     keys = [*paths, *commits]
     for oid, (kind, content) in zip(keys, _batch(git, keys), strict=True):
         if kind == b"commit":
             yield "commit:" + oid[:12].decode(), content, True
         else:
-            if snapshots is not None:
-                blobs[oid] = content
             for path in sorted(paths[oid]):
                 yield path, content, False
 
-    # Share the scanned bytes across snapshots instead of reading blobs again.
-    for tree in snapshots or ():
-        for path, (mode, oid) in tree.items():
-            tree[path] = (mode.startswith(b"100"), blobs[oid])
 
-
-def history_records(
-    skip: Callable | None = None,
-    *,
-    snapshots: list[dict] | None = None,
-) -> Iterator[tuple[str, bytes | None, bool]]:
-    """Yield historical records, then fill optional trees with (regular, content)."""
+def history_revisions() -> tuple[tuple[bytes, ...], tuple[bytes, ...]]:
+    """Resolve commit IDs and direct tree refs once for a history scan."""
     if git("rev-parse", "--is-shallow-repository").strip() != b"false":
         raise ValueError
-    commits = git("rev-list", "--all").splitlines()
-    paths = defaultdict(set)
-    # Include direct tree refs (e.g. local snapshots) and all paths for shared blobs.
-    trees = [
+    commits = tuple(git("rev-list", "--all").splitlines())
+    trees = tuple(
         line.split()[1]
         for line in git(
             "for-each-ref",
             "--format=%(objecttype) %(objectname)",
         ).splitlines()
         if line.startswith(b"tree ")
-    ]
+    )
+    return commits, trees
+
+
+def tree_entries(rev: bytes) -> Iterator[tuple[str, tuple[bytes, bytes]]]:
+    """Yield each path and its Git mode and blob ID without following links."""
+    for row in git("ls-tree", "-rz", rev).split(b"\0"):
+        if row:
+            meta, path = row.split(b"\t", 1)
+            mode, kind, oid = meta.split()
+            if kind != b"blob":
+                raise ValueError
+            yield os.fsdecode(path), (mode, oid)
+
+
+def history_records(
+    skip: Callable | None = None,
+    *,
+    revisions: tuple[tuple[bytes, ...], tuple[bytes, ...]] | None = None,
+) -> Iterator[tuple[str, bytes | None, bool]]:
+    """Yield historical objects and distinguish metadata from file data."""
+    commits, trees = revisions if revisions is not None else history_revisions()
+    paths = defaultdict(set)
     for rev in commits + trees:
-        snapshot = {}
-        for row in git("ls-tree", "-rz", rev).split(b"\0"):
-            if row:
-                meta, path = row.split(b"\t", 1)
-                mode, kind, oid = meta.split()
-                if kind != b"blob":
-                    raise ValueError
-                name = os.fsdecode(path)
-                if skip and skip(name):
-                    yield name, None, False
-                else:
-                    paths[oid].add(name)
-                    if snapshots is not None:
-                        snapshot[name] = (mode, oid)
-        if snapshots is not None:
-            snapshots.append(snapshot)
+        for name, (_, oid) in tree_entries(rev):
+            if skip and skip(name):
+                yield name, None, False
+            else:
+                paths[oid].add(name)
     sys.stdout.write(
         f"history: {len(commits)} commits, {len(trees)} "
         f"tree refs, {len(paths)} distinct blobs"
         "\n",
     )
-    yield from _read_objects(paths, commits, snapshots)
+    yield from _read_objects(paths, commits)

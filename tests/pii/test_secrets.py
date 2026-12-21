@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from hamcrest import assert_that, equal_to, is_in, not_
@@ -180,6 +180,28 @@ class SecretTests(unittest.TestCase):
         assert_that(b"1 verified", is_in(self.check("history", 0)))
         self.write("src/credentials.js", b"changed\n", stage=True)
         self.git("commit", "-qm", "fixture only")
+        self.check("history", 1)
+
+    def test_history_uses_fixed_revisions(self) -> None:
+        """Moving HEAD after selection must not change either pass of the scan."""
+        digest = sha256(CLEAN).hexdigest().encode()
+        self.write("credentials.js", CLEAN, stage=True)
+        self.write(
+            "checks.py",
+            b'EXPECTED = {\n    "credentials.js": "' + digest + b'",\n}\n',
+            stage=True,
+        )
+        self.git("commit", "-qm", "fixture base")
+        api = runpy.run_path(str(self.repo / "bin/dotfiles-secrets"))
+        records = api["records"]
+        selected = records["history_revisions"]()
+        self.write("credentials.js", LEAK, stage=True)
+        self.git("commit", "-qm", "fixture only")
+        resolve = Mock(return_value=selected)
+        with patch.dict(records, history_revisions=resolve):
+            result = api["run"]("history", self.tool, str(self.home))
+        resolve.assert_called_once_with()
+        assert_that(result, equal_to(0))
         self.check("history", 1)
 
     def test_checksum_lookalikes(self) -> None:
