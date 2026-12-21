@@ -52,6 +52,8 @@
 
 - [bootstrap](lib/bootstrap.py) 負責載入器的預檢、預演、建立與驗證，與 doctor 共用 [ZDOTDIR 與載入器判定規則](lib/shell_loaders.py)。[context](lib/context.py) 查詢工作樹和工具入口。
 - `bin/dotfiles doctor` 透過 [diagnose](lib/doctor/__init__.py) 統整診斷結果與結束碼。個別檢查放在 `lib/doctor/`，版本判定與供應鏈檢查共用 [tool_versions.py](lib/tool_versions.py)。
+- [Darwin 建置](lib/darwin.py)負責檢查來源白名單、準備暫存目錄與執行 Nix，與 bootstrap 共用[本機帳號驗證](lib/local_account.py)。供應鏈檢查只解析暫存的白名單，不執行暫存程式碼。
+- PII 與 Secrets 共用 [Git 資料讀取](lib/git_records.py)與 [Gitleaks 執行介面](lib/gitleaks.py)。兩個命令各自處理規則、例外與輸出，可獨立載入。
 - GitNexus 與 PII 模組分別放在 `lib/gitnexus/` 和 `lib/pii/`。實驗可引用共用實作。日常命令應能在缺少 `experiments/` 時運作，例如語意掃描與評測共用[推論模組](lib/pii/semantic.py)，合成案例只供評測使用。
 
 測試依功能放在 `tests/<領域>/`，跨領域測試與共用輔助程式留在 `tests/`。`tests/pii/` 驗證正式掃描、推論與文字處理，不依賴實驗目錄。`tests/experiments/` 驗證[語意評測](experiments/pii-semantic/README.md#離線重跑)程式與合成語料。離線測試與主機檢查的命名及執行方式見 [Python 開發環境](README.md#python-開發環境)。
@@ -66,9 +68,54 @@ Zsh 直接載入 `shell/` 的 PATH、aliases 與補全。家目錄的 `.zshenv` 
 
 `config/mise/` 宣告工具版本，`shell/` 決定 PATH 的搜尋順序。當命令命中 `bin/mise-cli/` 或 `bin/mise-only/` 的轉接入口時，由 mise 依工作目錄選版。
 
+Zsh 啟動、PATH 更新與 `mise-only` 共用 [mise 資料目錄解析](shell/mise-path.zsh)。Python 的 context 與 doctor 共用 [mise_paths.py](lib/mise_paths.py)。POSIX shell 的 [mise-cli-exec](bin/mise-cli-exec) 保持獨立，三者由[跨入口測試](tests/mise/test_mise_only.py)核對一致性。
+
+GitNexus 手動與排程更新共用[固定執行環境](lib/gitnexus/runtime.py)。命令白名單與更新程式使用相同的執行檔路徑，避免專案設定或呼叫端的 PATH 改變選版。
+
 ### 共用規則與專案規則
 
 `agent-config/AGENTS.md` 保存跨專案共用指令，根目錄的 `AGENTS.md` 定義本 repo 的操作邊界。Codex App 與 Pi 依專案指令按需執行 `bin/dotfiles context --summary`。
+
+## 模組相依與公開介面
+
+對外腳本使用 [bin/dotfiles](bin/dotfiles) 的子命令。下表列出 repo 內可跨模組使用的主要介面。呼叫端只取需要的函式與資料，避免傳遞整份模組命名空間。以底線開頭的名稱留在模組內，不從其他模組讀取私有函式、全域變數或 `__globals__`。
+
+| 用途 | 介面 | 呼叫端應遵守的約定 |
+| --- | --- | --- |
+| 啟動與診斷 | `bootstrap(root, home, mode)`、`diagnose(root, home, env)`、`context(summary=True)` | 按命令載入。只需判定工具來源時使用摘要。預檢與預演不建立載入器 |
+| 初始化檔案檢查 | [`check_checkout(root, staged=False)`](bin/check-bootstrap) | 工作樹模式讀取指定目錄，暫存模式讀取該目錄的 Git 索引。兩者都須核對工作樹中的備份範例解析器，確認路徑未轉向且內容相符後才載入 |
+| 開發工具 | `mise_data_dir(home, env)`、[mise-path.zsh](shell/mise-path.zsh) | 依序採用絕對的 `MISE_DATA_DIR`、絕對的 `XDG_DATA_HOME` 下的 `mise`、家目錄預設值。Zsh 呼叫端以區域變數 `_dotfiles_data` 接收結果 |
+| Git 資料 | `staged(skip)`、`current(skip)`、`history_records(skip)` | 前兩者逐筆回傳路徑與內容，歷史資料另附中繼資料旗標。保留略過內容的 `None`，不可改讀工作樹補值 |
+| 公開身分 | `private_path(path)`、`is_noreply(email)` | 路徑使用字串，Git 電子郵件使用原始位元組。兩者只判定輸入，不讀取本機設定 |
+| 推送掃描 | `push_records(*, git, read_object, skip, updates)` | 傳入 Git 操作函式、路徑判定函式與原始更新資料。略過的路徑保留檔名，不讀取 blob |
+| 掃描 | `scanner()`、`scan(tool, tmp, data, pii=...)` | 只用驗證過的工具與隔離暫存目錄。CLI 負責遮蔽結果。結束碼 0 表示通過、1 表示阻擋、2 表示錯誤，PII 另以 3 表示待審 |
+| GitNexus | `executable(home)`、`fts_schema(nexus)`、`environment(home, index, environ)`、`validate_command(argv, scheduled=...)` | 手動與排程入口共用固定路徑與環境，分別驗證允許的命令。FTS schema 須唯一且為一般檔案，內容由更新程式驗證。路徑解析不讀本機設定、不啟動更新 |
+| Darwin | `clean_source()`、`nix_output(mode)` | 預檢不執行 Nix。建置保留乾淨工作樹、來源白名單、一般檔案與鎖檔限制。暫存區檢查只解析 `FILES` 字面值 |
+
+### 相依方向
+
+- `bin/` 負責分派與組合。共用實作放在 `lib/`，不得從 `lib/` 匯入或以 `runpy` 載入 `bin/`。PII 和 Secrets 必須能各自載入。PII 與 `bin/check-public-commit` 共用[公開身分規則](lib/public_identity.py)。只有後者檢查本機 Git 身分來源與設定檔權限。
+- 正式模組不得載入測試、實驗或治理程式。選配功能透過明確入口載入。`mise_paths`、`local_account` 與 `gitnexus/runtime` 不依賴其他 repo 模組。
+- 跨領域呼叫限定用途。例如 doctor 以 `load_policy(..., private=False)` 驗證公開政策，受控程序從 GitNexus 命令模組取得驗證函式。兩者都不需要載入更新程式。
+- 診斷檔案、檢查 PATH 或以受控子程序啟動 worker，與把 CLI 當 Python 模組載入的風險不同。外部命令仍須遵守 [白名單](README.md#外部命令白名單)。
+- 非互動 Zsh 只載入啟動所需的 Shell 模組。不要在啟動鏈中執行 Python、Nix 或 mise。互動式回呼與選版入口另以受控測試驗證。
+
+### 如何驗證相依變更
+
+[架構檢查](tests/governance/architecture.py)由 `bin/lint` 和 [CI](.github/workflows/governance.yml) 執行，也可單獨執行。
+
+```sh
+python3 -IB tests/governance/architecture.py
+.venv/bin/python -IB -m pytest -q tests/governance/test_architecture.py
+```
+
+完整工作樹須包含相依清單列出的檔案。必要來源檔案須包含非空白內容，檔案及其父目錄不得經符號連結轉向。最小 Shell 安裝仍只需啟動所需的檔案。
+
+程式碼違規會標示來源、行號與類型。先確認是否已有適用的公開介面。確實需要新相依時，先補上合成案例，再更新檢查器的 `EDGES`（Python 直接相依）或 `CORE`（Zsh 載入關係），並記錄介面、用途與失敗行為。即使列入 `EDGES`，反向載入和循環仍會失敗。
+
+檢查器以 Python 語法樹檢查 `lib/` 和 `bin/` 的一般 Python 檔案，包含無副檔名的命令。它辨識匯入、常見的 `runpy.run_path` 路徑與部分私有名稱存取，也逐行檢查核心 Zsh 的直接載入和命令。它不執行受檢程式。
+
+檢查器依程式碼順序追蹤簡單賦值，函式與類別各自保留區域名稱。載入路徑可以先存入變數。若 `if` 分支結束後的路徑不一致，後續的 `runpy.run_path` 會回報無法判定的目標 `?`。此時可將載入移至能確定目標的分支，並補上回歸測試。動態別名、複雜控制流程、執行期產生的程式碼、完整 Shell 語法與子程序行為仍需人工審閱及領域測試。
 
 ## 延伸閱讀
 

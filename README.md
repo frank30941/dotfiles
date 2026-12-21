@@ -55,7 +55,8 @@ Google Cloud SDK 由 Homebrew 提供。`gcloud`、`gsutil` 和 `bq` 直接使用
 
 | 變更 | 檢查命令 |
 | --- | --- |
-| 程式與設定 | `bin/lint`，包含 EditorConfig 全庫檢查 |
+| 程式與設定 | `bin/lint`，包含架構相依與 EditorConfig 全庫檢查 |
+| [模組相依與公開介面](ARCHITECTURE.md#模組相依與公開介面) | `python3 -IB tests/governance/architecture.py`，規則回歸測試用 `.venv/bin/python -IB -m pytest -q tests/governance/test_architecture.py` |
 | EditorConfig | `bin/lint --editorconfig`，可在後面指定相對於 repo 根目錄的檔案 |
 | [Repo、Agent 指令與 mise 設定](docs/tools/alint.md) | 用 `bin/lint --repo` 檢查工作樹，或用 `bin/lint --repo-changed` 快速檢查變更 |
 | [第三方授權與 vendor](docs/tools/alint.md#第三方授權與-vendor) | 先跑 `bin/lint --repo`，再用 `python3 -IB tests/integrations/openviking-vendor.py` 核對來源與 SHA-256 |

@@ -95,6 +95,7 @@ for tool in python3 nix-instantiate; do
 done
 
 command python3 -B "$root/bin/check-tool-versions"
+command python3 -IB "$root/tests/governance/architecture.py"
 (cd "$root" && check_editorconfig)
 
 check_zsh_syntax

@@ -64,6 +64,10 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: bin/lint --bootstrap
 
+      - name: Check architecture dependencies
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: python3 -IB tests/governance/architecture.py
+
       - name: Check repository policy
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: alint check --untrusted --config .alint.yml

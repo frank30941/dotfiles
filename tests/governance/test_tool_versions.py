@@ -205,8 +205,19 @@ example = "latest"
             "mise-only-exec",
         ):
             shutil.copy2(ROOT / "bin" / name, root / "bin" / name)
+        (root / "tests/governance").mkdir(parents=True)
+        shutil.copy2(
+            ROOT / "tests/governance/architecture.py",
+            root / "tests/governance",
+        )
         (root / "lib").mkdir()
         shutil.copy2(ROOT / "lib/tool_versions.py", root / "lib")
+        policy = runpy.run_path(str(ROOT / "tests/governance/architecture.py"))
+        for name in policy["required_files"]():
+            target = root / name
+            if not target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("# fixture\n")
         (root / "config/mise/nested").mkdir(parents=True)
         shutil.copytree(
             ROOT / "config/mise/gitleaks",
@@ -245,6 +256,20 @@ example = "latest"
             if status:
                 assert_that("new-tools.toml", is_in(result.stderr))
                 assert_that("npm:example", is_in(result.stderr))
+
+    def test_lint_rejects_reverse_dependency(self) -> None:
+        """The default lint command checks newly created production modules."""
+        root, env = self.lint_fixture()
+        (root / "lib/example.py").write_text("import bin.dotfiles")
+        result = run_process(
+            ["/bin/zsh", "-f", str(root / "bin/lint")],
+            check=False,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        assert_that(result.returncode, equal_to(1))
+        assert_that("lib/example.py:1:", is_in(result.stderr))
 
     def test_editorconfig_skips_deleted_paths(self) -> None:
         """Keep multiline names intact and propagate Git and checker failures."""

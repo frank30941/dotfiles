@@ -16,10 +16,14 @@ process = runpy.run_path(str(ROOT / "tests/fixture_process.py"))
 
 @pytest.mark.parametrize(
     "command",
-    ["bin/lint --bootstrap", "alint check --untrusted --config .alint.yml"],
+    [
+        "bin/lint --bootstrap",
+        "python3 -IB tests/governance/architecture.py",
+        "alint check --untrusted --config .alint.yml",
+    ],
 )
 def test_checks_run_independently_after_checkout(command: str) -> None:
-    """Report both checks even when an earlier check fails."""
+    """Report each check even when an earlier check fails."""
     workflow = ROOT / ".github/workflows/governance.yml"
     lines = [line.strip() for line in workflow.read_text().splitlines()]
     guard = "if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}"
