@@ -15,7 +15,7 @@
 
 ### 偵測與政策
 
-1. 共用 [Secrets 掃描器](../bin/dotfiles-secrets) 的 Git 讀取與執行檔驗證，使用獨立 Gitleaks 設定檢查通用格式。PII 與 [Secrets 掃描](supply-chain-security.md#gitleaks-掃描)各自套用規則與例外。
+1. PII 與 [Secrets 掃描](supply-chain-security.md#gitleaks-掃描)共用 [Git 資料讀取](../lib/git_records.py)與 [Gitleaks 執行介面](../lib/gitleaks.py)，各自套用規則與例外。PII 使用獨立的 Gitleaks 設定檢查通用格式。
 2. 本機私人規則只保存要比對的識別字。Python 在記憶體內做字面比對，不把清單傳入 Gitleaks、命令列或環境變數。
 3. 政策依規則編號決定結果。只輸出模式、規則編號、路徑識別碼、行號與數量。禁止輸出原值、檔名、Git 身分、外部工具錯誤內容或私人設定。
 
@@ -28,7 +28,7 @@
 
 結束碼依優先序為 `ERROR`（2，必要檢查失敗）、`BLOCK`（1，明確命中）、`REVIEW`（3，需審閱）、`ALLOW`（0，已啟用的檢查通過）。noreply 格式無法證明帳號所有權，當次提交身分仍由[公開身分檢查](setup/git-identities.md#dotfiles-公開提交)核對。
 
-`line=0` 表示路徑本身。命中[私人檔名](../bin/check-public-commit)、`pii-rules.json` 或 `.ssh` 下非 `.pub` 的 `id_*` 檔案時，直接回報 `BLOCK private-path`，略過該路徑的內容。其他行號從 1 開始，提交以原始 Git commit 物件計行。`path-id` 取 SHA-256 前 12 碼。雜湊輸入依類型為相對路徑、`commit:<物件 ID 前 12 碼>`、`tag:<完整物件 ID>`、`ref:<完整目的 ref>` 或固定字串 `message`，僅供本機比對，仍可能被猜出原值。
+`line=0` 表示路徑本身。命中[私人檔名](../lib/public_identity.py)、`pii-rules.json` 或 `.ssh` 下非 `.pub` 的 `id_*` 檔案時，直接回報 `BLOCK private-path`，略過該路徑的內容。其他行號從 1 開始，提交以原始 Git commit 物件計行。`path-id` 取 SHA-256 前 12 碼。雜湊輸入依類型為相對路徑、`commit:<物件 ID 前 12 碼>`、`tag:<完整物件 ID>`、`ref:<完整目的 ref>` 或固定字串 `message`，僅供本機比對，仍可能被猜出原值。
 
 ### 私人識別字與例外
 

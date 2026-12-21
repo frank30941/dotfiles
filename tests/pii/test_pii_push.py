@@ -28,13 +28,13 @@ def test_tag_to_commit(algorithm: bytes, size: int) -> None:
             b"commit\n",
             tip + b"\n",
             b"",
-            b"",
+            b":000000 100644 " + b"0" * size + b" " + b"e" * size + b" A\0.env\0",
         ],
     )
     annotation = b"object " + tip + b"\n"
     commit = b"tree " + b"d" * size + b"\n\nfixture"
     read = Mock(side_effect=[annotation, commit])
-    records = list(push_records({"git": git, "read_object": read}, bool, update))
+    records = list(push_records(git=git, read_object=read, skip=bool, updates=update))
     assert_that(
         records,
         equal_to(
@@ -42,6 +42,7 @@ def test_tag_to_commit(algorithm: bytes, size: int) -> None:
                 ("ref:" + REF.decode(), REF, True),
                 ("tag:" + tag.decode(), annotation, True),
                 ("commit:" + tip[:12].decode(), commit, True),
+                (".env", None, False),
             ],
         ),
     )
@@ -70,5 +71,5 @@ def test_reject_unexpected_revision(rev: bytes) -> None:
     read = Mock()
     update = b" ".join((b"HEAD", b"a" * 40, REF, b"0" * 40))
     with pytest.raises(ValueError, match=r"^$"):
-        list(push_records({"git": git, "read_object": read}, bool, update))
+        list(push_records(git=git, read_object=read, skip=bool, updates=update))
     read.assert_not_called()

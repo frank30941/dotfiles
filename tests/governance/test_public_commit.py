@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import pytest
 from hamcrest import assert_that, equal_to, is_in, not_
 
 process_api = runpy.run_path(
@@ -20,6 +21,26 @@ check_output = process_api["check_output"]
 ROOT = Path(__file__).resolve().parents[2]
 CHECK = ROOT / "bin/check-public-commit"
 EMAIL = "12345+sample-user@users.noreply.github.com"
+
+
+def test_public_commit_initialization_error(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A broken process module must not expose the checkout or traceback."""
+    command = tmp_path / "bin/check-public-commit"
+    command.parent.mkdir()
+    shutil.copyfile(CHECK, command)
+    helper = tmp_path / "lib/checked_process.py"
+    helper.parent.mkdir()
+    helper.write_text('raise RuntimeError("private-value")')
+    with pytest.raises(SystemExit) as error:
+        runpy.run_path(str(command), run_name="__main__")
+    assert_that(error.value.code, equal_to(1))
+    output = capsys.readouterr().err
+    assert_that("FAIL: cannot verify public Git identity", is_in(output))
+    for value in ("private-value", "Traceback", str(tmp_path)):
+        assert_that(value, not_(is_in(output)))
 
 
 class PublicCommitTests(unittest.TestCase):

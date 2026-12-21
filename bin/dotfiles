@@ -16,10 +16,13 @@ def main() -> None:
     if sys.argv[1:2] in (["secrets"], ["pii"]):
         try:
             scanner = runpy.run_path(str(ROOT / "bin" / ("dotfiles-" + sys.argv[1])))
-        except (OSError, SyntaxError):
+            run = scanner.get("main")
+        except Exception:  # noqa: BLE001 - redact module initialization errors
+            run = None
+        if not callable(run):
             sys.stderr.write("ERROR: scanner unavailable" + "\n")
-            raise SystemExit(2) from None
-        raise SystemExit(scanner["main"](sys.argv[2:]))
+            raise SystemExit(2)
+        raise SystemExit(run(sys.argv[2:]))
     args = sys.argv[1:]
     if args in (["context"], ["context", "--summary"]):
         context = runpy.run_path(str(ROOT / "lib/context.py"))["context"]

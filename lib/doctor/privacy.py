@@ -64,9 +64,17 @@ def _check_hook_locations(root: Path, report: Callable) -> None:
 
 
 def _regular(path: Path) -> Path:
-    if path.resolve() != path or not stat.S_ISREG(path.stat().st_mode):
+    if path.resolve() != path:
+        raise ValueError
+    info = path.stat()
+    if not stat.S_ISREG(info.st_mode) or not info.st_size:
         raise ValueError
     return path
+
+
+def _source(path: Path) -> None:
+    if not _regular(path).read_bytes().strip():
+        raise ValueError
 
 
 def _verify_digest(root: Path, path: Path, source: str, name: str) -> None:
@@ -103,7 +111,7 @@ def _check_binary(root: Path, home: Path, report: Callable) -> None:
     except FileNotFoundError:
         report("WARN", "PII Gitleaks", "pinned binary not installed")
         return
-    _regular(root / "bin/dotfiles-secrets")
+    _source(root / "lib/gitleaks.py")
     _verify_digest(root, tool, "lib/checked_process.py", "BINARY_SHA256")
     if not os.access(tool, os.X_OK):
         raise ValueError
@@ -167,9 +175,19 @@ def _validate_hooks(root: Path) -> None:
         "check-public-commit",
         "check-supply-chain",
     ):
-        _regular(root / "bin" / name)
-    for name in ("pii/push.py", "public_skills.py"):
-        _regular(root / "lib" / name)
+        _source(root / "bin" / name)
+    for name in (
+        "pii/push.py",
+        "public_skills.py",
+        "public_identity.py",
+        "git_records.py",
+        "gitleaks.py",
+        "git_commands.py",
+        "tool_versions.py",
+        "checked_process.py",
+        "darwin.py",
+    ):
+        _source(root / "lib" / name)
     # Match the repo's local hook layout, without loading a YAML implementation.
     source = _regular(root / ".pre-commit-config.yaml").read_text()
     blocks = re.split(r"^      - id: ", source, flags=re.MULTILINE)
@@ -221,7 +239,7 @@ def check_pii(root: Path, home: Path, report: Callable) -> None:
         runpy.run_path(str(module))["load_policy"](root, home, private=False)
 
     def detector() -> None:
-        _regular(root / "lib/pii/detect.py")
+        _source(root / "lib/pii/detect.py")
         _verify_digest(
             root,
             root / "config/privacy/gitleaks-pii.toml",

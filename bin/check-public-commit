@@ -3,76 +3,17 @@
 """Check the proposed Git identity and index without printing private values."""
 
 import os
-import re
 import runpy
 import stat
 import subprocess
 import sys
-from itertools import pairwise
+from collections.abc import Callable
 from pathlib import Path
 
-check_output = runpy.run_path(
-    str(Path(__file__).resolve().parents[1] / "lib/checked_process.py"),
-)["check_output"]
-
-PRIVATE = {
-    "git-personal.conf",
-    "git-work.conf",
-    "git-public.conf",
-    "ssh-git.conf",
-    "gitnexus.json",
-    "gitnexus-runtime.json",
-    "openviking.json",
-    "android-avd",
-    "obsidian-vault.path",
-    "cortex-mcp-server.path",
-    "secrets.zsh",
-    "monorepo-test-env.zsh",
-}
-ENTRIES = {
-    "config/git/personal.conf",
-    "config/git/public.conf",
-    "config/git/work.conf",
-    "config/git/ssh-github.conf",
-}
-NOREPLY = re.compile(
-    rb"(?:[1-9][0-9]*\+)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?@users\.noreply\.github\.com",
-)
+ROOT = Path(__file__).resolve().parents[1]
 
 
-def git(*args: str | Path) -> bytes:
-    """Run Git and return its captured output."""
-    return check_output(
-        ["/usr/bin/git", *args],
-        stderr=subprocess.DEVNULL,
-    )
-
-
-def private_path(path: str) -> bool:
-    """Identify paths reserved for credentials or machine-local state."""
-    parts = path.casefold().split("/")
-    if "private-backup" in parts or any(
-        parent == ".config" and child in ("dotfiles", "dotfiles-local-tools")
-        for parent, child in pairwise(parts)
-    ):
-        return True
-    if parts[0] == "git":
-        return True
-    if (
-        parts[:2] == ["config", "git"]
-        and parts[-1].endswith(".conf")
-        and path not in ENTRIES
-    ):
-        return True
-    return any(
-        name in PRIVATE
-        or name.endswith((".pem", ".key", ".p12", ".pfx", ".env"))
-        or (name.startswith(".env.") and name != ".env.example")
-        for name in parts
-    )
-
-
-def check_identity() -> bool:
+def check_identity(git: Callable, is_noreply: Callable[[bytes], bool]) -> bool:
     """Verify the author and committer against the local public profile."""
     profile = Path.home() / ".config/dotfiles/git-public.conf"
     for path, mode in (
@@ -100,7 +41,7 @@ def check_identity() -> bool:
 
     name = public_value("user.name")
     email = public_value("user.email")
-    if not NOREPLY.fullmatch(email):
+    if not is_noreply(email):
         raise ValueError
     expected = name + b" <" + email + b"> "
     for role in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
@@ -110,8 +51,35 @@ def check_identity() -> bool:
     return True
 
 
+def _identity_rules() -> tuple[Callable[[str], bool], Callable[[bytes], bool]]:
+    rules = ROOT / "lib/public_identity.py"
+    if rules.resolve() != rules or not rules.is_file():
+        raise ValueError
+    identity = runpy.run_path(str(rules))
+    return identity["private_path"], identity["is_noreply"]
+
+
+def _failure() -> int:
+    sys.stderr.write(
+        "FAIL: cannot verify public Git identity "
+        "or index. See docs/setup/git-identities.md.\n",
+    )
+    return 1
+
+
 def main() -> int:
     """Run the command with the supplied arguments."""
+    try:
+        check_output = runpy.run_path(str(ROOT / "lib/checked_process.py"))[
+            "check_output"
+        ]
+        private_path, is_noreply = _identity_rules()
+    except Exception:  # noqa: BLE001 - redact module initialization errors
+        return _failure()
+
+    def git(*args: str) -> bytes:
+        return check_output(["/usr/bin/git", *args], stderr=subprocess.DEVNULL)
+
     try:
         # Use Git's active index, including temporary indexes for partial commits.
         paths = git("ls-files", "--cached", "--full-name", "-z").split(b"\0")
@@ -122,15 +90,10 @@ def main() -> int:
                 "\n",
             )
             return 1
-        if not check_identity():
+        if not check_identity(git, is_noreply):
             return 1
-    except (OSError, ValueError, subprocess.CalledProcessError):
-        sys.stderr.write(
-            "FAIL: cannot verify public Git identity "
-            "or index. See docs/setup/git-identities.md."
-            "\n",
-        )
-        return 1
+    except (OSError, ValueError, TypeError, subprocess.CalledProcessError):
+        return _failure()
     sys.stdout.write("PASS: public Git identity and private path policy" + "\n")
     return 0
 

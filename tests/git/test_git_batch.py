@@ -9,7 +9,7 @@ import pytest
 from hamcrest import assert_that, equal_to
 
 scanner = runpy.run_path(
-    str(Path(__file__).resolve().parents[2] / "bin/dotfiles-secrets"),
+    str(Path(__file__).resolve().parents[2] / "lib/git_records.py"),
 )
 read_object = scanner["read_object"]
 GitObjectError = scanner["GitObjectError"]

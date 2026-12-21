@@ -36,7 +36,7 @@ CODES = {"ALLOW": 0, "REVIEW": 3, "BLOCK": 1, "ERROR": 2}
 
 def identity_hits(
     data: bytes,
-    noreply: re.Pattern[bytes],
+    is_noreply: Callable[[bytes], bool],
     *,
     tag: bool = False,
 ) -> Iterator[tuple[str, int]]:
@@ -51,7 +51,7 @@ def identity_hits(
                 role not in roles
                 or not match
                 or not match[1].strip()
-                or not noreply.fullmatch(match[2])
+                or not is_noreply(match[2])
             ):
                 yield "PII-009", number
             roles.discard(role)
@@ -66,36 +66,6 @@ def message_bytes(path: str | Path) -> bytes:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             raise ValueError
         return stream.read()
-
-
-def records(
-    mode: str,
-    readers: dict,
-    guard: dict,
-    message: str | None,
-) -> Iterator[tuple[str, bytes | None, bool]]:
-    """Yield scan inputs with their metadata flag."""
-
-    def skip(path: str) -> bool:
-        name = Path(path.casefold())
-        ssh_key = (
-            ".ssh" in name.parts
-            and name.name.startswith("id_")
-            and not name.name.endswith(".pub")
-        )
-        return guard["private_path"](path) or name.name == "pii-rules.json" or ssh_key
-
-    if mode == "message":
-        # No filename or file-level exceptions for Git metadata.
-        yield "message", message_bytes(message), True
-    elif mode == "push":
-        push = runpy.run_path(str(ROOT / "lib/pii/push.py"))["push_records"]
-        yield from push(readers, skip, sys.stdin.buffer.read())
-    elif mode == "history":
-        yield from readers["history_records"](skip)
-    else:
-        for path, data in readers[mode](skip):
-            yield path, data, False
 
 
 def path_id(path: str) -> str:
@@ -127,7 +97,44 @@ class ScanInputs(NamedTuple):
 
     mode: str
     entries: Iterator[tuple[str, bytes | None, bool]]
-    noreply: re.Pattern[bytes]
+    is_noreply: Callable[[bytes], bool]
+
+
+def scan_inputs(modes: list[str], message: str | None) -> Iterator[ScanInputs]:
+    """Select records and expose only the identity predicate to the scanner."""
+    rules = ROOT / "lib/public_identity.py"
+    if rules.resolve() != rules or not rules.is_file():
+        raise ValueError
+    identity = runpy.run_path(str(rules))
+    private_path = identity["private_path"]
+    readers = runpy.run_path(str(ROOT / "lib/git_records.py"))
+
+    def skip(path: str) -> bool:
+        name = Path(path.casefold())
+        ssh_key = (
+            ".ssh" in name.parts
+            and name.name.startswith("id_")
+            and not name.name.endswith(".pub")
+        )
+        return private_path(path) or name.name == "pii-rules.json" or ssh_key
+
+    for mode in readers["MODES"] if modes == ["all"] else modes:
+        if mode == "message":
+            # Metadata never receives filename or file-level exceptions.
+            entries = iter([("message", message_bytes(message), True)])
+        elif mode == "push":
+            push = runpy.run_path(str(ROOT / "lib/pii/push.py"))["push_records"]
+            entries = push(
+                git=readers["git"],
+                read_object=readers["read_object"],
+                skip=skip,
+                updates=sys.stdin.buffer.read(),
+            )
+        elif mode == "history":
+            entries = readers["history_records"](skip)
+        else:
+            entries = ((path, data, False) for path, data in readers[mode](skip))
+        yield ScanInputs(mode, entries, identity["is_noreply"])
 
 
 def scan(
@@ -138,7 +145,7 @@ def scan(
     documents: dict | None = None,
 ) -> Counter:
     """Inspect the selected inputs and return the findings."""
-    mode, entries, noreply = source
+    mode, entries, is_noreply = source
     counts = Counter()
 
     def report(path: str, rule: str, line: int) -> None:
@@ -165,7 +172,7 @@ def scan(
                 if metadata and path.startswith(("commit:", "tag:")):
                     for rule, number in identity_hits(
                         data,
-                        noreply,
+                        is_noreply,
                         tag=path.startswith("tag:"),
                     ):
                         report(path, rule, number)
@@ -340,34 +347,21 @@ def _policy_decision(
 ) -> tuple[str, bool]:
     try:
         detector = runpy.run_path(str(ROOT / "lib/pii/detect.py"))
-        readers = detector["readers"]
-        guard = runpy.run_path(str(ROOT / "bin/check-public-commit"))
         policy = runpy.run_path(str(ROOT / "lib/pii/policy.py"))["load_policy"](
             ROOT,
             Path.home(),
             private=private,
         )
         public = detector["detect"]
-        tool = readers["scanner"]()
+        tool = detector["scanner"]()
         counts = Counter()
         with tempfile.TemporaryDirectory(prefix="dotfiles-pii-") as tmp:
 
             def detect(data: bytes) -> set[tuple[str, int]]:
                 return public(tool, tmp, data) | policy.private_hits(data)
 
-            for mode in readers["MODES"] if modes == ["all"] else modes:
-                counts.update(
-                    scan(
-                        ScanInputs(
-                            mode,
-                            records(mode, readers, guard, message),
-                            guard["NOREPLY"],
-                        ),
-                        policy,
-                        detect,
-                        documents=documents,
-                    ),
-                )
+            for source in scan_inputs(modes, message):
+                counts.update(scan(source, policy, detect, documents=documents))
         result = (
             "BLOCK" if counts["BLOCK"] else "REVIEW" if counts["REVIEW"] else "ALLOW"
         )

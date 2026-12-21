@@ -9,7 +9,7 @@ import sys
 import unittest
 from hashlib import sha256
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import DEFAULT, Mock, patch
 
 from hamcrest import assert_that, equal_to, is_in, not_
 
@@ -319,26 +319,25 @@ class AdvisoryTests(unittest.TestCase):
 
     def test_timeout_is_advisory(self) -> None:
         """Verify timeout is advisory."""
-        scanner = runpy.run_path(str(ROOT / "bin/dotfiles-pii"))
-        main = scanner["main"]
+        main = runpy.run_path(str(self.repo / "bin/dotfiles-pii"))["main"]
         launch = Mock(side_effect=subprocess.TimeoutExpired("worker", 180))
 
-        def timeout(python: Path, model: Path, **options: object) -> None:
-            with patch("subprocess.run", launch):
-                scanner["run_worker"](python, model, **options)
+        def timeout(argv: list[str], **options: object) -> object:
+            if argv[0] == sys.executable:
+                return launch(argv, **options)
+            return DEFAULT
 
         self.fixture.write(NAME, "hidden-text", stage=True)
         with (
-            patch.dict(main.__globals__, ROOT=self.repo, run_worker=timeout),
+            patch("subprocess.run", wraps=subprocess.run, side_effect=timeout),
             patch.dict("os.environ", self.fixture.env, clear=True),
             patch("sys.stdout.write") as output,
         ):
             code = main(["staged", "--semantic", sys.executable, str(self.model)])
         launch.assert_called_once()
-        worker = ROOT / "bin/pii_semantic_worker.py"
         assert_that(
             launch.call_args.args[0],
-            equal_to([sys.executable, "-IB", str(worker), str(self.model)]),
+            equal_to([sys.executable, "-IB", str(self.worker), str(self.model)]),
         )
         assert_that(launch.call_args.kwargs["timeout"], equal_to(180))
         assert_that(code, equal_to(0))

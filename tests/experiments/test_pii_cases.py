@@ -87,7 +87,7 @@ class SemanticCases(unittest.TestCase):
 
     def test_no_public_pattern_hits(self) -> None:
         """Verify no public pattern hits."""
-        tool = runpy.run_path(str(ROOT / "bin/dotfiles-secrets"))["scanner"]()
+        tool = runpy.run_path(str(ROOT / "lib/gitleaks.py"))["scanner"]()
         detect = runpy.run_path(str(ROOT / "lib/pii/detect.py"))["detect"]
         with tempfile.TemporaryDirectory() as tmp:
             data = "\n".join(row["text"] for row in self.rows).encode()

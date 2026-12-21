@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from hamcrest import assert_that, equal_to, is_in, matches_regexp, not_
 
@@ -35,7 +35,7 @@ class PiiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         """Load the shared test dependencies once for this suite."""
-        cls.tool = runpy.run_path(str(ROOT / "bin/dotfiles-secrets"))["scanner"]()
+        cls.tool = runpy.run_path(str(ROOT / "lib/gitleaks.py"))["scanner"]()
 
     def setUp(self) -> None:
         """Prepare an isolated fixture for each test."""
@@ -63,12 +63,13 @@ class PiiTests(unittest.TestCase):
         for name in (
             "lib/checked_process.py",
             "lib/git_commands.py",
+            "lib/git_records.py",
+            "lib/public_identity.py",
+            "lib/gitleaks.py",
             "bin/dotfiles",
-            "bin/dotfiles-secrets",
             "bin/dotfiles-pii",
             "lib/pii/detect.py",
             "lib/pii/policy.py",
-            "bin/check-public-commit",
             "config/mise/gitleaks/mise.toml",
             POLICY,
             "config/privacy/gitleaks-pii.toml",
@@ -147,6 +148,27 @@ class PiiTests(unittest.TestCase):
         for rule in rules:
             assert_that(rule, is_in(output))
         return output
+
+    def test_scanner_initialization_error(self) -> None:
+        """Do not expose module errors before PII argument handling."""
+        for source in ("", 'raise RuntimeError("hidden-marker")'):
+            self.write("lib/checked_process.py", source)
+            self.check("staged", "ERROR", "scanner unavailable")
+
+    def test_without_other_clis(self) -> None:
+        """Keep PII independent of the Secrets and public commit entry points."""
+        self.write(FILE, EMAIL)
+        self.git("add", "--", FILE)
+        self.check("staged", "BLOCK", "PII-001")
+
+    def test_identity_rules_must_be_local(self) -> None:
+        """Missing or redirected identity rules stop scanning without diagnostics."""
+        rules = self.repo / "lib/public_identity.py"
+        other = self.home / "hidden-marker.py"
+        rules.rename(other)
+        self.check("staged", "ERROR")
+        rules.symlink_to(other)
+        self.check("staged", "ERROR")
 
     def test_partial_staging_and_redaction(self) -> None:
         """Verify partial staging and redaction."""
@@ -405,16 +427,15 @@ class PiiTests(unittest.TestCase):
 
     def test_hook_option_cannot_be_a_semantic_argument(self) -> None:
         """Do not fall back to public-only scanning for a misplaced hook flag."""
-        main = runpy.run_path(str(ROOT / "bin/dotfiles-pii"))["main"]
-        scan = Mock(return_value=("ALLOW", False))
+        main = runpy.run_path(str(self.repo / "bin/dotfiles-pii"))["main"]
         with (
-            patch.dict(main.__globals__, _policy_decision=scan),
+            patch("subprocess.run") as launch,
             patch("sys.stderr.write") as error,
         ):
             status = main(["staged", "--semantic", "/fixture", "--private-if-present"])
         assert_that(status, equal_to(CODES["ERROR"]))
-        scan.assert_not_called()
-        error.assert_called_once()
+        launch.assert_not_called()
+        error.assert_called_once_with("ERROR invalid hook arguments\n")
 
     def test_unexpected_failure_returns_error_without_diagnostics(self) -> None:
         """Callers receive a status code and no private traceback."""

@@ -5,9 +5,10 @@ import runpy
 import subprocess
 from pathlib import Path
 
-readers = runpy.run_path(
-    str(Path(__file__).resolve().parents[2] / "bin/dotfiles-secrets"),
+gitleaks = runpy.run_path(
+    str(Path(__file__).resolve().parents[2] / "lib/gitleaks.py"),
 )
+scanner = gitleaks["scanner"]
 RULES = frozenset(("PII-001", "PII-002", "PII-005", "PII-007"))
 
 
@@ -27,7 +28,7 @@ def detect(tool: Path, tmp: str, data: bytes) -> set[tuple[str, int]]:
 
 
 def _scan(tool: Path, tmp: str, data: bytes) -> set[tuple[str, int]]:
-    findings = readers["scan"](tool, tmp, data, pii=True)
+    findings = gitleaks["scan"](tool, tmp, data, pii=True)
     lines = data.count(b"\n") + 1
     matches = set()
     for finding in findings:

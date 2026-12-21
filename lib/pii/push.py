@@ -63,14 +63,12 @@ def _updates(
 
 
 def _changed_files(
-    readers: dict,
-    skip: Callable,
+    git: Callable,
     commit: tuple[bytes, bytes | None],
     oid: re.Pattern[bytes],
     *,
     files: set,
-) -> Iterator[tuple[str, bytes | None, bool]]:
-    git = readers["git"]
+) -> Iterator[tuple[str, bytes]]:
     rev, before = commit
     rows = git(
         "diff-tree",
@@ -96,17 +94,22 @@ def _changed_files(
         path = os.fsdecode(raw)
         if (path, blob) not in files:
             files.add((path, blob))
-            content = None if skip(path) else readers["read_object"](git, blob, b"blob")
-            yield path, content, False
+            yield path, blob
+
+
+def _skill_checker(git: Callable) -> Callable:
+    helper = Path(__file__).resolve().parents[1] / "public_skills.py"
+    if not helper.is_file() or helper.is_symlink():
+        raise ValueError
+    return runpy.run_path(str(helper))["revision_checker"](git)
 
 
 def _records(
-    readers: dict,
+    git: Callable,
+    read_object: Callable,
     skip: Callable,
     updates: bytes,
 ) -> Iterator[tuple[str, bytes | None, bool]]:
-    git = readers["git"]
-    read_object = readers["read_object"]
     if git("rev-parse", "--is-shallow-repository").strip() != b"false":
         raise ValueError
     size = {b"sha1": 40, b"sha256": 64}[
@@ -134,10 +137,7 @@ def _records(
             git("rev-list", "--stdin", "--", data=revision + b"\n").splitlines(),
         )
 
-    helper = Path(__file__).resolve().parents[1] / "public_skills.py"
-    if not helper.is_file() or helper.is_symlink():
-        raise ValueError
-    check_skills = runpy.run_path(str(helper))["revision_checker"](git)
+    check_skills = _skill_checker(git)
     for rev in sorted(commits):
         if not oid.fullmatch(rev):
             raise ValueError
@@ -147,7 +147,9 @@ def _records(
         # covers merge resolutions without re-reading unrelated pre-existing files.
         before = _first_parent(data, oid)
         check_skills(rev, before)
-        yield from _changed_files(readers, skip, (rev, before), oid, files=files)
+        for path, blob in _changed_files(git, (rev, before), oid, files=files):
+            content = None if skip(path) else read_object(git, blob, b"blob")
+            yield path, content, False
 
 
 def _first_parent(data: bytes, oid: re.Pattern[bytes]) -> bytes | None:
@@ -160,12 +162,14 @@ def _first_parent(data: bytes, oid: re.Pattern[bytes]) -> bytes | None:
 
 
 def push_records(
-    readers: dict,
+    *,
+    git: Callable,
+    read_object: Callable,
     skip: Callable,
     updates: bytes,
 ) -> Iterator[tuple[str, bytes | None, bool]]:
     """Yield outgoing objects using only locally available Git data."""
     try:
-        yield from _records(readers, skip, updates)
+        yield from _records(git, read_object, skip, updates)
     except (ValueError, OSError, subprocess.SubprocessError, KeyError, IndexError):
         raise ValueError from None

@@ -155,6 +155,15 @@ class PrekTests(unittest.TestCase):
         if expected:
             assert_that(expected, is_in(output))
 
+    def test_missing_public_identity(self) -> None:
+        """The public commit hook fails closed when its rules are removed."""
+        (self.repo / "lib/public_identity.py").unlink()
+        self.attempt(
+            "clean",
+            "✨ Update synthetic fixture",
+            "cannot verify public Git identity",
+        )
+
     def test_bootstrap_deletion_and_rename(self) -> None:
         """Reject a lone deletion and a rename outside the bootstrap paths."""
         name = "lib/context.py"

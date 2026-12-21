@@ -163,7 +163,7 @@ def main(args: list[str]) -> int:
         args = args[:-1]
     with tempfile.TemporaryDirectory(prefix="semantic-") as tmp:
         if args == ["rules"]:
-            reader = runpy.run_path(str(HERE.parents[1] / "bin/dotfiles-secrets"))
+            reader = runpy.run_path(str(HERE.parents[1] / "lib/gitleaks.py"))
             tool = reader["scanner"]()
             detect = runpy.run_path(str(HERE.parents[1] / "lib/pii/detect.py"))[
                 "detect"

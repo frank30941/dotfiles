@@ -145,7 +145,7 @@ def test_unsupported_process_options() -> None:
 def test_scanner_rejects_other_binaries_and_reports() -> None:
     """Reject output redirection and altered Gitleaks argument vectors."""
     root = Path(__file__).resolve().parents[1]
-    scanner = runpy.run_path(str(root / "bin/dotfiles-secrets"))
+    scanner = runpy.run_path(str(root / "lib/gitleaks.py"))
     tool = scanner["scanner"]()
     with patch("subprocess.run") as backend:
         backend.return_value.returncode = 0

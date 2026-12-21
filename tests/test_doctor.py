@@ -65,6 +65,8 @@ class DoctorTests(unittest.TestCase):
         for name in (
             "shell_loaders.py",
             "checked_process.py",
+            "git_records.py",
+            "gitleaks.py",
             "git_commands.py",
             "tool_commands.py",
             "dotfiles",
@@ -78,6 +80,8 @@ class DoctorTests(unittest.TestCase):
             "check-supply-chain",
             "pii/push.py",
             "public_skills.py",
+            "public_identity.py",
+            "darwin.py",
         ):
             folder = "lib" if name.endswith(".py") else "bin"
             shutil.copyfile(ROOT / folder / name, self.root / folder / name)
@@ -188,6 +192,22 @@ class DoctorTests(unittest.TestCase):
         assert_that(status, equal_to(1))
         assert_that("FAIL PII Gitleaks:", is_in(text))
         assert_that("FAIL PII default commit-msg:", is_in(text))
+
+    def test_missing_identity_rules(self) -> None:
+        """Both public commit and PII require the shared identity module."""
+        path = self.root / "lib/public_identity.py"
+        path.unlink()
+        for state in ("missing", "empty", "blank", "link"):
+            if state == "empty":
+                path.touch()
+            elif state == "blank":
+                path.write_bytes(b" \t\n")
+            if state == "link":
+                path.unlink()
+                path.symlink_to(ROOT / "lib/public_identity.py")
+            status, text = self.run_doctor()
+            assert_that(status, equal_to(1), state)
+            assert_that("FAIL PII hook declarations:", is_in(text), state)
 
     def test_pii_broken_declarations(self) -> None:
         """Verify pii broken declarations."""

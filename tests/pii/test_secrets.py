@@ -21,7 +21,7 @@ run_process = process_api["run_process"]
 check_output = process_api["check_output"]
 
 ROOT = Path(__file__).resolve().parents[2]
-SCANNER = runpy.run_path(str(ROOT / "bin/dotfiles-secrets"))
+SCANNER = runpy.run_path(str(ROOT / "lib/gitleaks.py"))
 # Build a deliberately invalid fixture in memory. No usable credential is stored.
 SAMPLE = b"gh" + b"p_" + b"aB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2"
 LEAK = b'example = "' + SAMPLE + b'"\n'
@@ -71,6 +71,8 @@ class SecretTests(unittest.TestCase):
         for name in (
             "lib/checked_process.py",
             "lib/git_commands.py",
+            "lib/git_records.py",
+            "lib/gitleaks.py",
             "bin/dotfiles",
             "bin/dotfiles-secrets",
             "config/mise/gitleaks/mise.toml",
@@ -113,6 +115,13 @@ class SecretTests(unittest.TestCase):
         assert_that(result.returncode, equal_to(status), str(output.decode()))
         assert_that(self.git("ls-files", "--stage", "-z"), equal_to(before))
         return output
+
+    def test_scanner_initialization_error(self) -> None:
+        """Incomplete modules and missing CLI entry points stay redacted."""
+        for name in ("lib/gitleaks.py", "bin/dotfiles-secrets"):
+            self.write(name, b"")
+            output = self.check("staged", 2)
+            assert_that(output, equal_to(b"ERROR: scanner unavailable\n"))
 
     def test_index_not_worktree_and_no_local_suppression(self) -> None:
         """Verify index not worktree and no local suppression."""
@@ -226,9 +235,8 @@ class SecretTests(unittest.TestCase):
         """Read a dangling link verbatim without normalizing its path."""
         target = "./missing//file/"
         (self.repo / "link").symlink_to(target)
-        current = SCANNER["current"]
-        with patch.dict(current.__globals__, ROOT=self.repo):
-            entries = dict(current())
+        current = runpy.run_path(str(self.repo / "lib/git_records.py"))["current"]
+        entries = dict(current())
         assert_that(entries["link"], equal_to(target.encode()))
 
     def test_scanner_modes(self) -> None:
@@ -271,7 +279,7 @@ class SecretTests(unittest.TestCase):
     def test_shared_scan_verifies_config_before_launch(self) -> None:
         """Even direct PII requests must use the intact configuration."""
         self.write("config/privacy/gitleaks-pii.toml", b'title = "fixture"\n')
-        api = runpy.run_path(str(self.repo / "bin/dotfiles-secrets"))
+        api = runpy.run_path(str(self.repo / "lib/gitleaks.py"))
         with patch("subprocess.run") as backend:
             with pytest.raises(ValueError, match=r"^$"):
                 api["scan"](self.tool, str(self.home), CLEAN, pii=True)
@@ -279,21 +287,18 @@ class SecretTests(unittest.TestCase):
 
     def test_replaced_scanner_is_rechecked(self) -> None:
         """Invalidate the binary digest when its inode changes between scans."""
-        self.link.unlink()
-        self.link.write_bytes(b"fixture")
         api = runpy.run_path(str(self.repo / "lib/checked_process.py"))
         with (
             patch.object(Path, "home", return_value=self.home),
-            patch.dict(
-                api["scanner_path"].__globals__,
-                BINARY_SHA256=sha256(b"fixture").hexdigest(),
-            ),
             patch("subprocess.run") as backend,
         ):
             binary = api["scanner_path"]()
             replacement = self.home / "replacement"
-            replacement.write_bytes(b"changed")
-            replacement.replace(binary)
+            with replacement.open("wb") as stream:
+                stream.truncate(binary.stat().st_size)
+            assert_that(replacement.stat().st_size, equal_to(binary.stat().st_size))
+            assert_that(binary, equal_to(self.link))
+            replacement.replace(self.link)
             for pii in (False, True):
                 with pytest.raises(ValueError, match=r"^$"):
                     api["scan"](api["scanner_command"](binary, pii=pii))
