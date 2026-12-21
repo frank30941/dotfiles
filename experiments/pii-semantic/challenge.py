@@ -1,5 +1,5 @@
 # Copyright (c) 2026 frank30941
-"""Evaluate pinned synthetic documents with the local Phase 4 worker only."""
+"""Evaluate pinned synthetic documents with the local semantic worker only."""
 
 import json
 import runpy

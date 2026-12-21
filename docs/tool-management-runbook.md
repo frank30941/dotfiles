@@ -143,7 +143,7 @@ PAM、舊 builder、hosts 與 SSH 相關條件若和備份時不同，停止並�
 - mise 選版使用暫存專案，停用 hooks、env 與自動安裝，只比對全域及專案指定的 Node 路徑；不讀業務專案。
 - 不原樣執行 `tests/mise/mise-shells.py` 作為無 hooks 驗證：它會執行真實 mise activation，部分模式載入 HOME 啟動檔。
 
-專案 override 設定保持原樣，受管 PATH 不再以固定 Node 安裝路徑遮蔽它。呼叫端明確提供的前綴與 `.local/bin` 仍有較高優先順序。
+保留專案 override，避免在受管 PATH 中加入優先於 mise 的固定 Node 安裝路徑。呼叫端明確提供的前綴與 `.local/bin` 優先於 mise。
 舊 terminal 繼承的 PATH 也可能把舊 Node 當成呼叫端前綴保留。切換後以新環境確認 `node` 路徑，不靠重新 source 完整私人 `.zshrc` 驗證。
 
 ### Node 回復步驟

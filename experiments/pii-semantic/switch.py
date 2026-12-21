@@ -1,5 +1,5 @@
 # Copyright (c) 2026 frank30941
-"""Compare Phase 4 with and without an activity signal on pinned synthetic text."""
+"""Compare semantic review with and without an activity signal on synthetic text."""
 
 import runpy
 from collections.abc import Callable

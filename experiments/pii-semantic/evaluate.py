@@ -47,7 +47,7 @@ def worker_paths(args: list[str]) -> tuple[str, str]:
 
 
 def worker_predictor(python: str, directory: str) -> Callable:
-    """Bind the isolated Phase 4 worker to the validated paths."""
+    """Bind the isolated semantic worker to the validated paths."""
     predict = runpy.run_path(str(HERE.parents[1] / "bin/dotfiles-pii"))["predict_page"]
     return lambda page: predict(page, python, directory)
 

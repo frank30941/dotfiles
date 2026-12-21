@@ -70,13 +70,13 @@
 
 僅在隔離的 HOME 與暫存 Git repo 使用合成資料驗證。正常範例須通過，已知高風險案例須攔截，例外不得放過其他行或路徑。測試要涵蓋部分暫存、歷史刪檔、權限異常、符號連結、工具失敗與輸出遮蔽。通用規則以常見文字格式為主，無法保證辨識混淆、封存或非 ASCII 格式。未抓取的遠端資料與不可達物件不在掃描範圍。`history` 與 `all` 不檢查 ref 名稱和附註標籤本身，`push` 會檢查本次更新的目的 ref 與附註標籤。
 
-## 第三階段語意評測
+## 離線語意評測
 
 [離線實驗](../experiments/pii-semantic/README.md)用中英文合成案例比較開源決策模型對操作紀錄（PII-008）與組合識別（PII-010）的判斷。結果只供評估，不能解除既有阻擋。日常掃描、hooks 與 doctor 不載入模型。
 
-## 第四階段本機語意輔助審閱
+## 本機語意輔助審閱
 
-提交前可手動檢查暫存的 Markdown。採用第三階段漏報最少的 Intern-Decision-0.8B（CPU、FP32、原選項順序）。24 筆合成案例仍有 2 筆誤報與 1 筆漏報。模型只提示人工複核，最後一行與結束碼仍由既有規則決定。即使顯示 `ALLOW`，也要核對每個 `SUGGEST`。
+提交前可手動檢查暫存的 Markdown。使用 Intern-Decision-0.8B（CPU、FP32、原選項順序）。模型可能誤報或漏報。模型只提示人工複核，最後一行與結束碼仍由既有規則決定。即使顯示 `ALLOW`，也要核對每個 `SUGGEST`。
 
 依[重現環境](../experiments/pii-semantic/README.md#重現環境)準備 repo 外已審閱的獨立環境。用絕對路徑指定可信任的 Python 執行檔與含 `inference.py` 的模型目錄。勿使用待審變更提供的執行檔。私人規則仍須另獲授權後加上 `--private`。
 
@@ -93,7 +93,7 @@ python3 -IB bin/dotfiles pii staged --semantic "$PYTHON" "$MODEL_DIR"
 
 - `complete` 表示本次已涵蓋所有可審段落。`partial` 表示有其他頁或無法解析的檔案。多頁時最後一頁仍標示 `partial`。逐頁核對 `checked` 合計是否等於可解析段數 `total`，另逐檔人工檢查 `UNREADABLE`。
 - `suggested` 是本頁去重後的建議位置數。依 `path-id` 與起始行號查看暫存版本。同一長行可能橫跨多段。
-- `SUGGEST` 附帶 `source=activity` 時，表示[中英混寫檢查](../lib/pii/activity.py)從時間、個人與動作線索補上模型未提示的位置。請核對是否為本人實際活動或範例。若顯示 `activity=unavailable`，本頁仍保留模型結果，須另行人工檢查混寫紀錄。模型推論失敗時不單獨採用此檢查。詳見[盲測結果](../experiments/pii-semantic/README.md#中英混寫個人活動評測)。
+- `SUGGEST` 附帶 `source=activity` 時，表示[中英混寫檢查](../lib/pii/activity.py)從時間、個人與動作線索補上模型未提示的位置。請核對是否為本人實際活動或範例。若顯示 `activity=unavailable`，本頁仍保留模型結果，須另行人工檢查混寫紀錄。模型推論失敗時不單獨採用此檢查。詳見[評測方法](../experiments/pii-semantic/README.md#中英混寫個人活動評測)。
 - `PREPARED` 表示[指令辨識](../lib/pii/instruction.py)在送給模型的副本中略過了疑似要求指定審閱結果的短句。依段落起始行檢查暫存原文，即使沒有 `SUGGEST` 也要核對。啟發式判斷可能誤刪語境或漏掉間接指令，詳見[配對評測](../experiments/pii-semantic/README.md#干擾指令配對評測)。既有規則一律檢查未處理的內容。
 - `empty` 表示沒有可送審文字。`BLOCK` 時顯示 `skipped`，必要檢查失敗時直接回報 `ERROR`。這些情況都不啟動模型。
 - `unavailable` 表示本次沒有有效結果。依 `reason` 檢查頁碼（`page`）、輸入格式（`input`）、180 秒逾時（`timeout`）或推論環境與回覆（`worker`）。重試前勿視為已審。

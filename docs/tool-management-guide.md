@@ -24,12 +24,16 @@ doctor 以安裝指南的單行載入器核對 `~/.zshenv` 與 `~/.zprofile`。�
 
 `darwinConfigurations.local` 宣告 Homebrew 清單與磁碟盤點。驗收順序見 [Runbook](tool-management-runbook.md#新-mac-的-darwin-建置與磁碟盤點)。mise 管理開發工具版本與專案 override。
 
-清單唯一來源是 `nix/homebrew-manifest.nix`。可用以下命令檢查或套用清單。
+清單唯一來源是 `nix/homebrew-manifest.nix`。先查看清單並檢查缺項。
 
 ```sh
 ~/.dotfiles/bin/dotfiles-homebrew render
 ~/.dotfiles/bin/dotfiles-homebrew check
-# 僅在另外確認缺項與來源後使用；本次遷移不安裝缺項：
+```
+
+確認缺項與來源並取得安裝授權後，才可套用清單。
+
+```sh
 ~/.dotfiles/bin/dotfiles-homebrew apply
 ```
 
@@ -73,7 +77,7 @@ with tempfile.TemporaryDirectory(prefix='dotfiles-darwin-check-') as tmp:
 PYTHON
 ```
 
-求值或檢查失敗時，此範例會以非零狀態結束；缺項不在本次遷移中補裝。
+此範例不會安裝缺少的套件。求值或檢查失敗時，程式會以非零狀態結束。
 
 ## 首次啟用條件
 
