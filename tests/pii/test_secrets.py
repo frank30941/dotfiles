@@ -167,6 +167,67 @@ class SecretTests(unittest.TestCase):
         self.git("commit", "-qm", "fixture only")
         self.check("history", 1)
 
+    def test_verified_checksum_only_in_history(self) -> None:
+        """Require a matching regular file in every snapshot of this manifest."""
+        digest = sha256(CLEAN).hexdigest().encode()
+        entry = b'    "credentials.js": "' + digest + b'",\n'
+        manifest = b"EXPECTED = {\n" + entry + b"}\n"
+        self.write("checks.py", manifest, stage=True)
+        self.write("src/credentials.js", CLEAN, stage=True)
+        self.check("staged", 1)
+        self.check("current", 1)
+        self.git("commit", "-qm", "fixture base")
+        assert_that(b"1 verified", is_in(self.check("history", 0)))
+        self.write("src/credentials.js", b"changed\n", stage=True)
+        self.git("commit", "-qm", "fixture only")
+        self.check("history", 1)
+
+    def test_checksum_lookalikes(self) -> None:
+        """Block missing targets, unrelated keys and secrets beside real hashes."""
+        digest = sha256(CLEAN).hexdigest().encode()
+        self.write("credentials.js", CLEAN, stage=True)
+        self.write(
+            "checks.py",
+            b'EXPECTED = {\n    "credentials.js": "' + digest + b'",\n'
+            b'    "credentials.txt": "' + digest + b'",\n}\n'
+            b'api_key = "' + digest + b'"\n' + LEAK,
+            stage=True,
+        )
+        self.git("commit", "-qm", "fixture base")
+        output = self.check("history", 1)
+        assert_that(b"1 verified", is_in(output))
+        assert_that(b"3 blocked", is_in(output))
+        assert_that(digest, not_(is_in(output)))
+
+    def test_unverified_manifest_context(self) -> None:
+        """Reject ambiguous targets, strings and unrelated dictionary names."""
+        digest = sha256(CLEAN).hexdigest().encode()
+        entry = b'    "credentials.js": "' + digest + b'",\n'
+        manifest = b"EXPECTED = {\n" + entry + b"}\n"
+        self.write("credentials.js", CLEAN, stage=True)
+        self.write("text.py", b'"""\n' + manifest + b'"""\n', stage=True)
+        self.write("keys.py", b"KEYS = {\n" + entry + b"}\n", stage=True)
+        self.git("commit", "-qm", "fixture base")
+        assert_that(b"2 blocked", is_in(self.check("history", 1)))
+        self.write("other/credentials.js", CLEAN, stage=True)
+        self.write("checks.py", manifest, stage=True)
+        self.git("commit", "-qm", "fixture only")
+        assert_that(b"3 blocked", is_in(self.check("history", 1)))
+
+    def test_symlink_is_not_checksum_evidence(self) -> None:
+        """Even the exact digest of link text cannot verify a manifest entry."""
+        target = "fixture.txt"
+        digest = sha256(target.encode()).hexdigest().encode()
+        (self.repo / "credentials.js").symlink_to(target)
+        self.git("add", "--", "credentials.js")
+        self.write(
+            "checks.py",
+            b'CHECKSUMS = {\n    "credentials.js": "' + digest + b'",\n}\n',
+            stage=True,
+        )
+        self.git("commit", "-qm", "fixture base")
+        assert_that(b"1 blocked", is_in(self.check("history", 1)))
+
     def test_removed_checksum_exception(self) -> None:
         """Verify the public module checksum against its reviewed line digest."""
         digest = "ebe7a14fde95d52ee32e6c9d6f8ba7f97b2937100893755767691967de366c01"

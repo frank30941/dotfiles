@@ -165,6 +165,8 @@ def _read_objects(
 
 def history_records(
     skip: Callable | None = None,
+    *,
+    snapshots: list[dict] | None = None,
 ) -> Iterator[tuple[str, bytes | None, bool]]:
     """Yield historical objects and distinguish metadata from file data."""
     if git("rev-parse", "--is-shallow-repository").strip() != b"false":
@@ -181,10 +183,11 @@ def history_records(
         if line.startswith(b"tree ")
     ]
     for rev in commits + trees:
+        snapshot = {}
         for row in git("ls-tree", "-rz", rev).split(b"\0"):
             if row:
                 meta, path = row.split(b"\t", 1)
-                _, kind, oid = meta.split()
+                mode, kind, oid = meta.split()
                 if kind != b"blob":
                     raise ValueError
                 name = os.fsdecode(path)
@@ -192,6 +195,10 @@ def history_records(
                     yield name, None, False
                 else:
                     paths[oid].add(name)
+                    if snapshots is not None:
+                        snapshot[name] = (mode, oid)
+        if snapshots is not None:
+            snapshots.append(snapshot)
     sys.stdout.write(
         f"history: {len(commits)} commits, {len(trees)} "
         f"tree refs, {len(paths)} distinct blobs"
