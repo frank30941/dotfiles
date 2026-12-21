@@ -5,6 +5,7 @@ import json
 import os
 import runpy
 import subprocess
+import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -18,8 +19,15 @@ validate_command = runpy.run_path(str(ROOT / "lib/gitnexus/commands.py"))[
 ]
 HOME = Path("/synthetic/home")
 WORK = str(HOME / ".local/share/indexes/demo")
+TOOLS = tomllib.loads((ROOT / "config/mise/development-tools.toml").read_text())[
+    "tools"
+]
+VERSION = TOOLS["npm:gitnexus"]
 NEXUS = str(
-    HOME / ".local/share/mise/installs/npm-gitnexus/1.6.12/node_modules/.bin/gitnexus",
+    HOME
+    / ".local/share/mise/installs/npm-gitnexus"
+    / VERSION
+    / "node_modules/.bin/gitnexus",
 )
 ANALYZE = ["--index-only", "--workers", "4", "--name", "demo", WORK]
 SHA = "af38" * 10
@@ -137,7 +145,7 @@ def test_reject_other_commands(*, scheduled: bool) -> None:
             ["/usr/sbin/scutil", "--get", "HostName"],
             ["/usr/bin/git", "rev-parse", "HEAD"],
             ["gitnexus", "--version"],
-            [NEXUS.replace("1.6.12", "1.6.13"), "--version"],
+            [NEXUS.replace(VERSION, VERSION + ".other"), "--version"],
             [NEXUS, "cypher", "-r", "--extra", SCORE],
             [NEXUS, "query", "-r", "demo", "-l", "4", "bazel"],
             [NEXUS, "analyze", "--extra", *ANALYZE],
@@ -232,7 +240,7 @@ def _exercise_update(updater: object, run: object, entry: str, keyword: str) -> 
         ("remote", "fixture"),
         ("rev-parse", "HEAD"),
         ("status", ""),
-        ("--version", "1.6.12"),
+        ("--version", VERSION),
         ("rev-parse", "0" * 40),
         ("ls-remote", SHA + " refs/heads/main"),
         ("fetch", ""),
@@ -281,3 +289,26 @@ def _exercise_update(updater: object, run: object, entry: str, keyword: str) -> 
     assert_that(blocked.exists(), equal_to(obj=False))
     assert_that(summary["status"], equal_to("success_updated"))
     assert_that("fts_indexes" in summary, equal_to(scheduled))
+
+
+def test_fts_schema_requires_one_match(tmp_path: Path) -> None:
+    """Resolve the reviewed FTS layout without starting GitNexus."""
+    runtime = runpy.run_path(str(ROOT / "lib/gitnexus/runtime.py"))
+    locate = runtime["fts_schema"]
+    nexus = tmp_path / "node_modules/.bin/gitnexus"
+    with pytest.raises(ValueError, match="ambiguous FTS schema"):
+        locate(nexus)
+    _search_steps(nexus, "fixture")
+    schema = locate(nexus)
+    assert_that(schema.name, equal_to("fts-schema.js"))
+    schema.unlink()
+    schema.mkdir()
+    with pytest.raises(ValueError, match="ambiguous FTS schema"):
+        locate(nexus)
+    schema.rmdir()
+    schema.touch()
+    other = Path(str(schema).replace("gitnexus@fixture", "gitnexus@other"))
+    other.parent.mkdir(parents=True)
+    other.touch()
+    with pytest.raises(ValueError, match="ambiguous FTS schema"):
+        locate(nexus)

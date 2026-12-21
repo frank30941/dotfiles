@@ -2,6 +2,7 @@
 """Allow only the argument vectors required by the isolated GitNexus updaters."""
 
 import re
+import runpy
 from pathlib import Path
 
 GIT_PREFIX = (
@@ -40,10 +41,7 @@ SCORE_QUERY = (
     "RETURN node.name AS name,score ORDER BY score DESC LIMIT 10"
 )
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
-VERSION = "1.6.12"
-NEXUS_PATH = (
-    f".local/share/mise/installs/npm-gitnexus/{VERSION}/node_modules/.bin/gitnexus"
-)
+executable = runpy.run_path(str(Path(__file__).with_name("runtime.py")))["executable"]
 
 
 def _allowed_git(args: tuple[str, ...]) -> bool:
@@ -96,7 +94,7 @@ def validate_command(argv: list[str], *, scheduled: bool = False) -> None:
             command[len(GIT_PREFIX) :],
         ):
             return
-        if command[0] == str(Path.home() / NEXUS_PATH) and _allowed_nexus(
+        if command[0] == str(executable(Path.home())) and _allowed_nexus(
             command[1:],
             scheduled=scheduled,
         ):

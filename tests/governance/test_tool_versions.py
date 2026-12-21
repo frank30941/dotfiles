@@ -24,17 +24,48 @@ def test_checkout_policy(tmp_path: Path) -> None:
     check = runpy.run_path(str(ROOT / "tests/mise/mise-tools.py"))["check_repo"]
     mise = tmp_path / "config/mise"
     mise.mkdir(parents=True)
-    (mise / "development-tools.toml").write_text(
-        'tools.node = "1.2.3"\ntools."github:asamarts/alint".version = "4.5.6"\n',
-    )
-    inventory = mise / "retained-cli.toml"
-    inventory.write_text('current_corepack.node_version = "1.2.3"')
-    config = mise / "config.toml"
-    config.write_text('settings.shims.exclude = ["other"]')
+    node, nexus = "1.2.3", "4.5.6"
+    manifest = mise / "development-tools.toml"
+
+    def declare(node_version: str, nexus_version: str) -> None:
+        manifest.write_text(
+            f'tools.node = "{node_version}"\n'
+            f'tools."npm:gitnexus" = "{nexus_version}"\n'
+            'tools."github:asamarts/alint".version = "4.5.6"\n',
+        )
+
+    # Checking declarations must not parse or execute an optional updater.
     updater = tmp_path / "lib/gitnexus/updater.py"
     updater.parent.mkdir(parents=True)
-    updater.write_text('NODE_BIN = ".local/share/mise/installs/node/1.2.3/bin"')
+    updater.write_text("raise RuntimeError")
+    runtime = updater.with_name("runtime.py")
+    pins = f'NODE_VERSION: str = "{node}"\nGITNEXUS_VERSION = "{nexus}"\n'
+    runtime.write_text(pins + "raise RuntimeError")
+    declare(node, nexus)
+    inventory = mise / "retained-cli.toml"
+    inventory.write_text(f'current_corepack.node_version = "{node}"')
+    config = mise / "config.toml"
+    config.write_text('settings.shims.exclude = ["other"]')
     check(tmp_path, "4.5.6")
+    for invalid in (
+        pins.replace(node, "9.9.9"),
+        pins.replace(nexus, "9.9.9"),
+        pins + 'NODE_VERSION = "1.2.3"',
+        pins + 'NODE_VERSION += ".0"',
+        pins + 'other = NODE_VERSION = "0.0.1"',
+        pins.replace('"1.2.3"', "get_version()"),
+        'NODE_VERSION = "1.2.3"',
+    ):
+        runtime.write_text(invalid)
+        with pytest.raises(AssertionError, match="GitNexus"):
+            check(tmp_path)
+    runtime.write_text(pins)
+    redirect = tmp_path / "linked"
+    redirect.mkdir()
+    (redirect / "config").symlink_to(tmp_path / "config")
+    (redirect / "lib").symlink_to(tmp_path / "lib")
+    with pytest.raises(AssertionError, match="checkout"):
+        check(redirect)
     with pytest.raises(AssertionError, match="CI alint"):
         check(tmp_path, "4.5.7")
     for value in ('"uv"', '[["uv"]]', "[1]"):
@@ -45,14 +76,13 @@ def test_checkout_policy(tmp_path: Path) -> None:
     inventory.write_text('current_corepack.node_version = "1.2.4"')
     with pytest.raises(AssertionError, match="Corepack"):
         check(tmp_path)
-    inventory.write_text('current_corepack.node_version = "1.2.3"')
-    for declaration in (
-        'NODE_BIN = ".local/share/mise/installs/node/1.2.4/bin"',
-        'UNUSED = ".local/share/mise/installs/node/1.2.3/bin"',
-    ):
-        updater.write_text(declaration)
-        with pytest.raises(AssertionError, match="GitNexus"):
-            check(tmp_path)
+    declare("1.2.4", nexus)
+    with pytest.raises(AssertionError, match="GitNexus"):
+        check(tmp_path)
+    inventory.write_text(f'current_corepack.node_version = "{node}"')
+    declare(node, "0.0.1")
+    with pytest.raises(AssertionError, match="GitNexus"):
+        check(tmp_path)
 
 
 class ToolVersionTests(unittest.TestCase):

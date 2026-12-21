@@ -128,15 +128,15 @@ PAM、舊 builder、hosts 與 SSH 相關條件若和備份時不同，停止並�
 全域 Node 僅在 `config/mise/development-tools.toml` 宣告。`bin/mise-cli/` 下的 Node、npm、npx 轉交 mise shims，依工作目錄選版。
 保留 `NODE_OPTIONS=--use-system-ca`、pnpm 的 npm backend 與既有 PATH 順序，不執行 `corepack enable pnpm`。
 
-更新 Node 時，同步調整 [Corepack 保留清單](../config/mise/retained-cli.toml)的 `current_corepack.node_version` 和 [GitNexus 更新程式](../lib/gitnexus/updater.py)的 `NODE_BIN`。更新程式會把這個版本的 Node 目錄放在自己的 `PATH` 首位，漏改時仍會優先尋找舊版。
+更新 Node 時，同步調整 [Corepack 保留清單](../config/mise/retained-cli.toml)的 `current_corepack.node_version` 和 [GitNexus 執行環境](../lib/gitnexus/runtime.py)的 `NODE_VERSION`。手動與排程更新都將該版 Node 放在 `PATH` 首位。更新 GitNexus 時，另核對 `GITNEXUS_VERSION` 與全域 `npm:gitnexus` 宣告。
 
 安裝須使用空白 mise 設定、乾淨環境與明確版本，停用 hooks、預設 npm 套件及原始碼編譯，啟用 Node SHA-256 與簽章驗證；不得裸跑 `mise install` 或批次 upgrade。
 安裝前後比對 shims，確認其他工具入口未變。
 
 ### 受控驗證
 
-- 從 repo 根目錄執行 `python3 -IB tests/mise/mise-tools.py --repo`，靜態比對 Node 宣告、Corepack 清單記錄的 Node 版本與 `NODE_BIN`。
-- 執行 `.venv/bin/python -IB -m pytest tests/gitnexus/test_local_settings.py -k test_gitnexus_entries_share_checkout_and_lock`，在隔離的 HOME 核對手動與排程入口組出的 `PATH` 首項。測試不啟動更新工作，也不驗證 Node 是否已安裝。
+- 從 repo 根目錄執行 `python3 -IB tests/mise/mise-tools.py --repo`，離線比對全域 Node、GitNexus 宣告與更新程式的固定版本，並核對 Corepack 清單記錄的 Node 版本。
+- 執行 `.venv/bin/python -IB -m pytest tests/gitnexus/test_local_settings.py -k test_gitnexus_entries_share_checkout_and_lock`，在隔離的 HOME 核對手動與排程入口的 GitNexus 執行檔、完整 `PATH` 與環境變數限制。測試不啟動更新工作，也不驗證 Node 是否已安裝。
 - `tests/shell/test_late_shell_path.py` 使用暫存 HOME、乾淨環境與替身 mise／SDK，驗證啟動與後段 PATH、prompt／切換目錄回呼及補全順序。
 - 日常工具位置與宣告比較使用 doctor；修改 PATH 後另跑 `tests/shell/shell-path.zsh`，驗證 login 排序、去重與虛擬環境前綴。受控測試使用乾淨環境，doctor 則觀察繼承的 PATH。
 - 新 Node 以絕對路徑確認版本、執行簡單 JavaScript，並驗證 `--use-system-ca`；npm／pnpm 版本檢查使用暫存 HOME 與空白設定，不下載套件。
@@ -150,7 +150,7 @@ PAM、舊 builder、hosts 與 SSH 相關條件若和備份時不同，停止並�
 
 1. 保留後續修改，區分 Node 相容性與單一 CLI 問題。先確認舊版本和備份是否可用。
 2. 若確須回復 Node，先審閱固定版本來源與安全風險，再使用隔離設定重新安裝指定版本；不要直接執行全域 install 或 upgrade。
-3. 將全域 Node 宣告、`current_corepack.node_version` 和 `NODE_BIN` 一併改回目標版本。重跑[受控驗證](#受控驗證)中的 `--repo` 與 GitNexus 測試，核對轉接入口及現行文件。CLI 仍由各自的 mise 宣告管理，勿重新建立舊全域 npm 混合目錄。
+3. 將全域 Node 宣告、`current_corepack.node_version` 和 `NODE_VERSION` 一併改回目標版本。重跑[受控驗證](#受控驗證)中的 `--repo` 與 GitNexus 測試，核對轉接入口及現行文件。CLI 仍由各自的 mise 宣告管理，勿重新建立舊全域 npm 混合目錄。
 4. 單一 CLI 有問題時保留其他入口，先核對該工具固定版本、原生依賴與 Node ABI。
 5. 從乾淨環境跑 doctor、PATH、mise 選版測試。不需要 Darwin rollback，不修改專案 override，也不執行 `corepack enable pnpm`。若回到舊 Node，安全更新仍未完成。
 

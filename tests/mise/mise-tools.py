@@ -12,24 +12,66 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def _checkout_file(root: Path, relative: str) -> Path:
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        msg = f"Expected a file inside the checkout: {relative}"
+        raise AssertionError(msg)
+    return path
+
+
+def _runtime_pins(root: Path) -> dict[str, str]:
+    """Read explicit pins without importing Python from the inspected checkout."""
+    path = _checkout_file(root, "lib/gitnexus/runtime.py")
+    required = {"NODE_VERSION", "GITNEXUS_VERSION"}
+    pins = {}
+    for statement in ast.parse(path.read_bytes(), filename=str(path)).body:
+        if not isinstance(statement, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            continue
+        targets = (
+            statement.targets
+            if isinstance(statement, ast.Assign)
+            else [statement.target]
+        )
+        for target in targets:
+            if not isinstance(target, ast.Name) or target.id not in required:
+                continue
+            value = statement.value
+            if (
+                target.id in pins
+                or isinstance(statement, ast.AugAssign)
+                or len(targets) != 1
+                or not isinstance(value, ast.Constant)
+                or not isinstance(value.value, str)
+            ):
+                msg = f"GitNexus requires one string literal for {target.id}"
+                raise AssertionError(msg)
+            pins[target.id] = value.value
+    if pins.keys() != required:
+        msg = "Missing GitNexus runtime version"
+        raise AssertionError(msg)
+    return pins
+
+
 def check_repo(root: Path, alint_version: str | None = None) -> None:
     """Validate declarations in this checkout without consulting the host."""
-    mise = root / "config/mise"
-    config = tomllib.loads((mise / "config.toml").read_text())
-    tools = tomllib.loads((mise / "development-tools.toml").read_text())["tools"]
-    retained = tomllib.loads((mise / "retained-cli.toml").read_text())
+    root = root.resolve()
+
+    def read(name: str) -> dict:
+        return tomllib.loads(_checkout_file(root, f"config/mise/{name}").read_text())
+
+    config = read("config.toml")
+    tools = read("development-tools.toml")["tools"]
+    retained = read("retained-cli.toml")
     if tools["node"] != retained["current_corepack"]["node_version"]:
         msg = "retained Corepack inventory must match the declared Node version"
         raise AssertionError(msg)
-    # Inspect the pinned path without importing the updater or its local settings.
-    updater = root / "lib/gitnexus/updater.py"
-    paths = []
-    for statement in ast.parse(updater.read_text(), filename=str(updater)).body:
-        match statement:
-            case ast.Assign(targets=[ast.Name(id="NODE_BIN")], value=value):
-                paths.append(ast.literal_eval(value))
-    if paths != [f".local/share/mise/installs/node/{tools['node']}/bin"]:
+    runtime = _runtime_pins(root)
+    if tools["node"] != runtime["NODE_VERSION"]:
         msg = "GitNexus updater must match the declared Node version"
+        raise AssertionError(msg)
+    if tools.get("npm:gitnexus") != runtime["GITNEXUS_VERSION"]:
+        msg = "GitNexus command policy must match the declared CLI version"
         raise AssertionError(msg)
     if alint_version is not None:
         declared = tools["github:asamarts/alint"]["version"]

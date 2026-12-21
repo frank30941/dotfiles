@@ -23,7 +23,7 @@ process_api = runpy.run_path(
 )
 commands = runpy.run_path(str(Path(__file__).with_name("commands.py")))
 GIT = commands["GIT_PREFIX"]
-NODE_BIN = ".local/share/mise/installs/node/24.24.0/bin"
+toolchain = runpy.run_path(str(Path(__file__).with_name("runtime.py")))
 FTS_INDEX_COUNT = 22
 COUNT_RESULT_LINES = 3
 MIN_FREE_BYTES = 15_000_000_000
@@ -57,26 +57,8 @@ class Updater:
         self.index = self.work / ".gitnexus"
         self.state = home / ".local/state" / self.runtime.storage
         self.registry = home / ".gitnexus/registry.json"
-        node = home / NODE_BIN
-        self.nexus = home / commands["NEXUS_PATH"]
-        self.env = {
-            k: os.environ[k]
-            for k in ("HOME", "USER", "LOGNAME", "TMPDIR", "SSH_AUTH_SOCK")
-            if k in os.environ
-        }
-        self.env.update(
-            PATH=f"{node}:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin",
-            GIT_TERMINAL_PROMPT="0",
-            GIT_LFS_SKIP_SMUDGE="1",
-            GIT_OPTIONAL_LOCKS="0",
-            GIT_CONFIG_NOSYSTEM="1",
-            GIT_SSH_COMMAND=(
-                "/usr/bin/ssh -oBatchMode=yes -oStrictHostKeyChecking=yes "
-                "-oForwardAgent=no"
-            ),
-            GITNEXUS_STORAGE_PATH=str(self.index),
-            GITNEXUS_LBUG_EXTENSION_INSTALL="load-only",
-        )
+        self.nexus = toolchain["executable"](home)
+        self.env = toolchain["environment"](home, self.index, os.environ)
 
     def git(self, *args: str | Path, timeout: int = 60) -> str:
         """Run Git and return its captured output."""
@@ -129,16 +111,11 @@ class Updater:
 
     def verify_fts(self, log: TextIO) -> int:
         """Require all installed FTS definitions and a positive keyword retrieval."""
-        schema = list(
-            (self.nexus.parent.parent / ".mise").glob(
-                "gitnexus@*/node_modules/gitnexus/dist/core/search/fts-schema.js",
-            ),
-        )
-        require(len(schema) == 1, "ambiguous FTS schema")
+        schema = toolchain["fts_schema"](self.nexus)
         expected = set(
             re.findall(
                 r"table: '([A-Za-z]+)', indexName: '([a-z_]+)'",
-                schema[0].read_text(),
+                schema.read_text(),
             ),
         )
         require(len(expected) == FTS_INDEX_COUNT, "unknown FTS schema")
@@ -285,7 +262,7 @@ class Updater:
                 text=True,
                 timeout=15,
             ).strip()
-            == commands["VERSION"],
+            == toolchain["GITNEXUS_VERSION"],
             "unexpected GitNexus version",
         )
         sha = self.git("rev-parse", "HEAD")

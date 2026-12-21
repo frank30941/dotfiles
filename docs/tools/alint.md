@@ -54,7 +54,7 @@
 
 驗證 mise 時依序執行 `bin/lint --repo` 和 `python3 -IB tests/mise/mise-tools.py --repo`。前者檢查 Skaffold、uv、pnpm 的指定版本、pnpm backend，以及必要的 shim 是否遭排除。調整這些指定值時，請一併審閱工具清單、規則和合成案例。
 
-[Python 測試](../../tests/mise/mise-tools.py)加上 `--repo` 時，只檢查腳本所在的 checkout。它會檢查 shim 排除清單的型別，並靜態比對全域 Node 宣告、Corepack 清單的 `current_corepack.node_version` 與 GitNexus 的 `NODE_BIN`。省略 `--repo` 會另查本機全域設定連結、include、shim 與命令遮蔽。
+[Python 測試](../../tests/mise/mise-tools.py)加上 `--repo` 時，只檢查腳本所在的 checkout。它會檢查 shim 排除清單的型別，並比對全域 Node、GitNexus 宣告、Corepack 清單的 `current_corepack.node_version` 與 [GitNexus 執行環境](../../lib/gitnexus/runtime.py)的固定版本。`check_repo(root)` 從指定工作樹讀取所有宣告，拒絕指向工作樹外的檔案。它只解析 `runtime.py` 頂層的 `NODE_VERSION` 與 `GITNEXUS_VERSION` 字串常數，不執行該檔案，也不載入更新程式或本機設定。省略 `--repo` 會另查本機全域設定連結、include、shim 與命令遮蔽。
 
 要確認 GitNexus 更新入口實際組出的 `PATH`，請另跑 [Node 受控驗證](../tool-management-runbook.md#受控驗證)中的隔離測試。
 

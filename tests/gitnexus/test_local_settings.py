@@ -105,15 +105,35 @@ class LocalSettings(unittest.TestCase):
             path.write_text(json.dumps(data))
             path.chmod(0o600)
         tools = ROOT / "config/mise/development-tools.toml"
-        version = tomllib.loads(tools.read_text())["tools"]["node"]
+        versions = tomllib.loads(tools.read_text())["tools"]
+        version = versions["node"]
+        executable = (
+            self.home
+            / ".local/share/mise/installs/npm-gitnexus"
+            / versions["npm:gitnexus"]
+            / "node_modules/.bin/gitnexus"
+        )
+        os.environ.update(
+            MISE_DATA_DIR="/untrusted",
+            XDG_DATA_HOME="/untrusted",
+            PATH="/untrusted/bin",
+            NODE_OPTIONS="synthetic",
+        )
         node_bin = self.home / ".local/share/mise/installs/node" / version / "bin"
         with patch("subprocess.Popen", side_effect=AssertionError):
             for entry, host in settings["gitnexus.json"]["hostnames"].items():
                 # Import declarations only. Never invoke main or access a real checkout.
                 config = runpy.run_path(str(ROOT / f"bin/gitnexus-main-{entry}.py"))
+                updater = config["updater"]
+                assert_that(updater.nexus, equal_to(executable))
+                excluded = {"NODE_OPTIONS", "MISE_DATA_DIR", "XDG_DATA_HOME"}
                 assert_that(
-                    config["updater"].env["PATH"].split(os.pathsep, 1)[0],
-                    equal_to(str(node_bin)),
+                    updater.env.keys() & excluded,
+                    equal_to(set()),
+                )
+                assert_that(
+                    updater.env["PATH"],
+                    equal_to(f"{node_bin}:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin"),
                 )
                 assert_that(
                     config["updater"].work,
