@@ -400,14 +400,16 @@ def check(root: Path) -> list[str]:
                     continue
             elif path.suffix != ".py" and not (folder == "bin" and not path.suffix):
                 continue
+            source = path.relative_to(root).as_posix()
             code = path.read_text()
             if (
                 folder == "bin"
+                and source not in EDGES
                 and code.startswith("#!")
                 and "python" not in code.splitlines()[0]
             ):
                 continue
-            issues.extend(inspect_source(path.relative_to(root).as_posix(), code))
+            issues.extend(inspect_source(source, code))
     return issues
 
 

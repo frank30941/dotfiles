@@ -198,9 +198,6 @@ example = "latest"
         for name in (
             "lint",
             "check-tool-versions",
-            "dotfiles",
-            "dotfiles-homebrew",
-            "dotfiles-secrets",
             "cortex-mcp",
             "mise-only-exec",
         ):

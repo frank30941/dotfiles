@@ -96,6 +96,7 @@ done
 
 command python3 -B "$root/bin/check-tool-versions"
 command python3 -IB "$root/tests/governance/architecture.py"
+print 'PASS: Python syntax'
 (cd "$root" && check_editorconfig)
 
 check_zsh_syntax
@@ -104,13 +105,3 @@ for file in "$root"/nix/**/*.nix(N.); do
   command nix-instantiate --parse "$file" > /dev/null
 done
 print 'PASS: Nix syntax'
-
-command python3 -IB - "$root/bin/dotfiles" "$root/bin/dotfiles-homebrew" "$root/bin/dotfiles-secrets" <<'PY'
-import ast
-import sys
-from pathlib import Path
-
-for filename in sys.argv[1:]:
-    ast.parse(Path(filename).read_text(), filename=filename)
-PY
-print 'PASS: Python syntax'

@@ -215,3 +215,14 @@ def test_required_sources(tmp_path: Path, name: str) -> None:
             path.write_text("# fixture\n")
         rejected = any(issue.startswith(marker) for issue in check(tmp_path))
         assert_that(rejected, equal_to(state != "regular"), state)
+
+
+@pytest.mark.parametrize("name", ["dotfiles", "dotfiles-homebrew", "dotfiles-secrets"])
+def test_python_entry_syntax(tmp_path: Path, name: str) -> None:
+    """A changed shebang must not exempt a Python entry from syntax checks."""
+    entry = tmp_path / "bin" / name
+    entry.parent.mkdir()
+    entry.write_text("#!/bin/sh\nif (\n")
+    issues = checker()["check"](tmp_path)
+    prefix = f"bin/{name}: invalid syntax"
+    assert_that(any(issue.startswith(prefix) for issue in issues))
