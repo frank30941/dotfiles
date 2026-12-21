@@ -65,3 +65,25 @@ def test_staged_from_subdirectory(
     git(checkout, "update-index", "--force-remove", "--", "lib/context.py")
     with pytest.raises(SystemExit, match=r"lib/context\.py"):
         runpy.run_path(cli, run_name="__main__")
+
+
+@pytest.mark.parametrize("staged", [False, True])
+def test_redirected_lib(checkout: Path, tmp_path: Path, *, staged: bool) -> None:
+    """Reject an external parent even when the parser matches the index."""
+    library = checkout / "lib"
+    outside = tmp_path / "outside"
+    library.rename(outside)
+    library.symlink_to(outside, target_is_directory=True)
+    check = runpy.run_path(str(ROOT / CLI))["check_checkout"]
+    with pytest.raises(ValueError, match="lib/backup_example"):
+        check(checkout, staged=staged)
+
+
+def test_staged_helper_redirect(checkout: Path, tmp_path: Path) -> None:
+    """Check the CLI's own helper before loading it to inspect the index."""
+    helper = checkout / "lib/checked_process.py"
+    outside = tmp_path / "outside.py"
+    helper.rename(outside)
+    helper.symlink_to(outside)
+    with pytest.raises(SystemExit, match=r"lib/checked_process\.py"):
+        runpy.run_path(str(checkout / CLI), run_name="__main__")

@@ -7,6 +7,7 @@ import runpy
 import subprocess
 import sys
 from collections.abc import Callable
+from functools import partial
 from io import BytesIO
 from pathlib import Path
 
@@ -45,7 +46,14 @@ REQUIRED = (
 )
 
 
-def _index(root: Path = ROOT) -> Callable[[str], bytes]:
+def _local_file(path: Path) -> bool:
+    try:
+        return path.resolve() == path and path.is_file()
+    except (OSError, RuntimeError):
+        return False
+
+
+def _index(root: Path) -> Callable[[str], bytes]:
     check_output = runpy.run_path(str(ROOT / "lib/checked_process.py"))["check_output"]
 
     def git(*args: str, data: bytes | None = None) -> bytes:
@@ -88,9 +96,9 @@ def _index(root: Path = ROOT) -> Callable[[str], bytes]:
     return files.__getitem__
 
 
-def _worktree(name: str) -> bytes:
-    path = ROOT / name
-    if path.is_symlink() or not path.is_file():
+def _worktree(root: Path, name: str) -> bytes:
+    path = root / name
+    if not _local_file(path):
         return b""
     if name in EXECUTABLES and not os.access(path, os.X_OK):
         msg = f"expected executable file: {name}"
@@ -113,11 +121,7 @@ def check(read: Callable[[str], bytes], *, root: Path = ROOT) -> None:
             files[name] = data
     # Never execute staged Python to reconcile a partially staged parser.
     parser = root / PARSER
-    if (
-        parser.is_symlink()
-        or not parser.is_file()
-        or parser.read_bytes() != files[PARSER]
-    ):
+    if not _local_file(parser) or parser.read_bytes() != files[PARSER]:
         msg = f"review {PARSER}: working copy must match the checked version"
         raise ValueError(msg)
     extract = runpy.run_path(str(parser)).get("extract")
@@ -132,12 +136,22 @@ def check(read: Callable[[str], bytes], *, root: Path = ROOT) -> None:
         raise ValueError(msg)
 
 
+def check_checkout(root: Path, *, staged: bool = False) -> None:
+    """Select files and the matching backup parser from the same checkout."""
+    root = root.resolve()
+    if staged and not _local_file(ROOT / "lib/checked_process.py"):
+        msg = "expected a local file: lib/checked_process.py"
+        raise ValueError(msg)
+    read = _index(root) if staged else partial(_worktree, root)
+    check(read, root=root)
+
+
 if __name__ == "__main__":
     if sys.argv[1:] not in ([], ["--staged"]):
         usage = "Usage: check-bootstrap [--staged]"
         raise SystemExit(usage)
     try:
-        check(_index() if sys.argv[1:] else _worktree)
+        check_checkout(ROOT, staged=bool(sys.argv[1:]))
     except (
         TypeError,
         ValueError,

@@ -42,7 +42,9 @@ def staged_git(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Callable[..., None]:
     """Prepare a local index missing only the context module."""
-    monkeypatch.chdir(tmp_path)
+    other = tmp_path / "other"
+    other.mkdir()
+    monkeypatch.chdir(other)
     monkeypatch.setattr(os, "environ", {"PATH": "/usr/bin:/bin"})
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -72,13 +74,14 @@ def staged_git(
 def test_index(tmp_path: Path, staged_git: Callable[..., None]) -> None:
     """Untracked and working tree copies cannot mask missing or redirected files."""
     git = staged_git
+    policy["check_checkout"](tmp_path)
     module = "lib/context.py"
     with pytest.raises(ValueError, match="lib/context"):
-        policy["check"](policy["_index"](tmp_path), root=tmp_path)
+        policy["check_checkout"](tmp_path, staged=True)
     git("add", "--", module)
     guide = tmp_path / policy["GUIDE"]
     guide.write_text("unstaged draft")
-    policy["check"](policy["_index"](tmp_path), root=tmp_path)
+    policy["check_checkout"](tmp_path, staged=True)
     assert_that(guide.read_text(), equal_to("unstaged draft"))
     for command in ("bin/dotfiles", "bin/lint"):
         entry = tmp_path / command
@@ -86,14 +89,30 @@ def test_index(tmp_path: Path, staged_git: Callable[..., None]) -> None:
         git("add", "--", command)
         entry.chmod(0o755)
         with pytest.raises(ValueError, match=f"executable.*{command}"):
-            policy["check"](policy["_index"](tmp_path), root=tmp_path)
+            policy["check_checkout"](tmp_path, staged=True)
         git("add", "--", command)
     path = tmp_path / module
     path.unlink()
     path.symlink_to("bootstrap.py")
     git("add", "--", module)
     with pytest.raises(ValueError, match="lib/context"):
-        policy["check"](policy["_index"](tmp_path), root=tmp_path)
+        policy["check_checkout"](tmp_path, staged=True)
+
+
+@pytest.mark.parametrize("state", ["missing", "empty", "link"])
+def test_worktree_dependency(tmp_path: Path, staged_git: Callable, state: str) -> None:
+    """Do not fall back to the index or the tool's checkout for missing sources."""
+    name = "lib/context.py"
+    staged_git("add", "--", name)
+    path = tmp_path / name
+    path.unlink()
+    if state == "empty":
+        path.write_bytes(b" \n")
+    if state == "link":
+        path.symlink_to("bootstrap.py")
+    with pytest.raises(ValueError, match="lib/context"):
+        policy["check_checkout"](tmp_path)
+    policy["check_checkout"](tmp_path, staged=True)
 
 
 @pytest.mark.parametrize("changed", ["index", "worktree"])
@@ -116,29 +135,26 @@ def test_parser_mismatch(
     if changed == "index":
         staged_git("add", "--", name)
         parser.write_bytes(reviewed)
-    read = policy["_index"](tmp_path)
     with pytest.raises(ValueError, match=r"lib/backup_example\.py"):
-        policy["check"](read, root=tmp_path)
+        policy["check_checkout"](tmp_path, staged=True)
     assert_that(not marker.exists())
 
 
 @pytest.mark.parametrize("command", ["bin/dotfiles", "bin/lint"])
 def test_worktree_mode(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    staged_git: Callable[..., None],
     command: str,
 ) -> None:
-    """Require executable CLI entry points but allow regular Python modules."""
-    read = policy["_worktree"]
-    monkeypatch.setitem(read.__globals__, "ROOT", tmp_path)
+    """An executable in the index cannot mask missing worktree permissions."""
+    staged_git("add", "--", "lib/context.py")
     entry = tmp_path / command
-    entry.parent.mkdir()
-    entry.write_bytes(b"fixture")
     entry.chmod(0o644)
     with pytest.raises(ValueError, match=f"executable.*{command}"):
-        read(command)
+        policy["check_checkout"](tmp_path)
+    policy["check_checkout"](tmp_path, staged=True)
     entry.chmod(0o755)
-    assert_that(read(command), equal_to(b"fixture"))
+    policy["check_checkout"](tmp_path)
 
 
 @pytest.mark.parametrize("helper", ["tests/fixture_git.py", "tests/fixture_process.py"])
