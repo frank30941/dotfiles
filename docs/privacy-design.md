@@ -47,7 +47,7 @@
 | prek `pre-commit` | 公開身分與私人路徑通過後執行 `pii staged --private-if-present`，再執行 Secrets 與原有政策 |
 | prek `commit-msg` | `pii message --private-if-present FILE` 檢查訊息檔全文（含註解），再驗證 Gitmoji |
 | [pre-push](../bin/pre-push) | `pii push --private-if-present` 從標準輸入讀 Git 的 ref 更新清單，通過後沿用 Shell 相關測試 |
-| [doctor](../bin/dotfiles-doctor) | 靜態核對政策、規則、指定 Gitleaks、hook 宣告與預設位置。不執行 hook、不讀私人清單。可執行檔存在仍無法證明實際生效，請查核 `UNKNOWN` |
+| [`bin/dotfiles doctor`](../lib/doctor/privacy.py) | 靜態核對政策、規則、指定 Gitleaks、hook 宣告與預設位置。不執行 hook、不讀私人清單。可執行檔存在仍無法證明實際生效，請查核 `UNKNOWN` |
 
 [推送檢查](../lib/pii/push.py)逐筆計算遠端舊提交至本機新提交的差集，檢查目的 ref 名稱、附註標籤與 tagger、各提交身分與訊息，以及相對第一個父提交新增或變更的路徑與完整內容。中途加入後刪除的檔案也會檢查。刪除 ref 略過。新增分支、標籤或本機缺少遠端舊物件時，掃描該目標的全部可達提交，可能因舊紀錄而停止，無須連線。
 

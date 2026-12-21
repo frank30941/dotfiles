@@ -23,8 +23,8 @@ run_process = runpy.run_path(
 )["run_process"]
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.dont_write_bytecode = True
-diagnose = runpy.run_path(str(ROOT / "bin/dotfiles-doctor"))["diagnose"]
+with patch.object(sys, "path", [str(ROOT), *sys.path]):
+    from lib.doctor import diagnose
 
 
 class DoctorTests(unittest.TestCase):
@@ -70,7 +70,6 @@ class DoctorTests(unittest.TestCase):
             "git_commands.py",
             "tool_commands.py",
             "dotfiles",
-            "dotfiles-doctor",
             "tool_versions.py",
             "mise_paths.py",
             "__init__.py",
@@ -659,15 +658,8 @@ class DoctorTests(unittest.TestCase):
             text=True,
         )
         assert_that(result.returncode, equal_to(2))
-        assert_that("ERROR doctor:", is_in(result.stderr))
+        assert_that("ERROR doctor: diagnostic could not complete", is_in(result.stderr))
         assert_that("ERROR doctor:", not_(is_in(result.stdout)))
-
-    def test_incomplete_diagnostic_returns_two(self) -> None:
-        """Verify incomplete diagnostic returns two."""
-        (self.root / "lib/tool_versions.py").unlink()
-        status, text = self.run_doctor()
-        assert_that(status, equal_to(2))
-        assert_that("could not complete", is_in(text))
 
     def test_lib_node_modules_layout(self) -> None:
         """Verify lib node modules layout."""

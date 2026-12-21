@@ -17,10 +17,9 @@ EDGES = {
     "bin/check-tool-versions": "lib/tool_versions",
     "bin/dotfiles": (
         "lib/context lib/bootstrap lib/local_account lib/darwin "
-        "bin/dotfiles-doctor bin/dotfiles-secrets bin/dotfiles-pii"
+        "lib/doctor bin/dotfiles-secrets bin/dotfiles-pii"
     ),
     "bin/dotfiles-agent-links": "lib/checked_process",
-    "bin/dotfiles-doctor": "lib/doctor",
     "bin/dotfiles-homebrew": "lib/checked_process",
     "bin/dotfiles-pii": (
         "lib/checked_process lib/git_records lib/public_identity "

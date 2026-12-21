@@ -5,6 +5,7 @@
 import os
 import runpy
 import sys
+from importlib import import_module
 from pathlib import Path
 
 COMMAND_LENGTH = 2
@@ -45,8 +46,12 @@ def main() -> None:
         raise SystemExit(bootstrap(ROOT, home, args[-1]))
     if args == ["doctor"]:
         sys.dont_write_bytecode = True
-        doctor = runpy.run_path(str(ROOT / "bin/dotfiles-doctor"))
-        raise SystemExit(doctor["diagnose"](ROOT, Path.home(), os.environ))
+        sys.path.insert(0, str(ROOT))
+        try:
+            diagnose = import_module("lib.doctor").diagnose
+        finally:
+            sys.path.pop(0)
+        raise SystemExit(diagnose(ROOT, Path.home(), os.environ))
     modes = ("preflight", "darwin-preview", "darwin-build", "darwin-brewfile")
     if len(args) != 1 or args[0] not in modes:
         raise SystemExit(

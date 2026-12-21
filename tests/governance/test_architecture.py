@@ -70,6 +70,7 @@ def test_forbidden(source: str, code: str) -> None:
 @pytest.mark.parametrize(
     ("source", "code"),
     [
+        ("bin/dotfiles", "from lib.doctor import diagnose"),
         ("lib/context.py", 'wrapper = ROOT / "bin/mise-cli"'),
         ("lib/doctor/privacy.py", '_regular(root / "bin/dotfiles")'),
         ("lib/pii/detect.py", 'runpy.run_path(str(ROOT / "lib/gitleaks.py"))["scan"]'),
