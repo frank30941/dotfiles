@@ -1,10 +1,9 @@
 # Apply after startup ordering and after mise refreshes. Preserve unrelated entries.
 () {
   setopt localoptions extendedglob
-  local base=${XDG_DATA_HOME:-} data
-  [[ $base == /* ]] || base=$HOME/.local/share
-  data=${MISE_DATA_DIR:-}
-  [[ $data == /* ]] || data=$base/mise
+  local _dotfiles_data
+  source "${${(%):-%x}:A:h}/mise-path.zsh" || return 1
+  local data=$_dotfiles_data
   # Collapse separators only for mise comparisons. Keep PATH spelling and symlinks.
   data=${data//\/##//}
   data=${data%/}

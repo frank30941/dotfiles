@@ -12,7 +12,13 @@ from pathlib import Path
 LIB = Path(__file__).resolve().parent
 loaders = runpy.run_path(str(LIB / "shell_loaders.py"))
 LOADERS = loaders["LOADERS"]
-SOURCES = (*LOADERS, "startup-path.zsh", "managed-path.zsh", "context.zsh")
+SOURCES = (
+    *LOADERS,
+    "startup-path.zsh",
+    "managed-path.zsh",
+    "mise-path.zsh",
+    "context.zsh",
+)
 
 
 def _syntax_command(argv: list[str], _options: dict) -> None:

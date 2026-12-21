@@ -13,12 +13,9 @@ typeset -gU path PATH
     active_venv=$VIRTUAL_ENV/bin
   fi
   local -a managed available
-  local base=${XDG_DATA_HOME:-} data
-  [[ $base == /* ]] || base=$HOME/.local/share
-  while [[ $base == */ ]]; do base=${base%/}; done
-  data=${MISE_DATA_DIR:-}
-  [[ $data == /* ]] || data=$base/mise
-  while [[ $data == */ ]]; do data=${data%/}; done
+  local _dotfiles_data
+  source "${${(%):-%x}:A:h}/mise-path.zsh" || return 1
+  local data=${_dotfiles_data%/}
   managed=(
     "$HOME/.local/bin"
     "$HOME/.dotfiles/bin/mise-cli"

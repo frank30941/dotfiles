@@ -76,6 +76,43 @@ command {name} 'a b' ''
             text=True,
         )
 
+    def test_resolvers_agree_across_shell_and_python(self) -> None:
+        """Resolve the same shim root without relying on the working directory."""
+        resolve = runpy.run_path(str(ROOT / "lib/mise_paths.py"))["mise_data_dir"]
+        xdg = self.home / "xdg data"
+        default = self.home / ".local/share/mise"
+        for data, base, expected in (
+            ("", "", default),
+            ("relative", "project", default),
+            ("relative", f"{xdg}///", xdg / "mise"),
+            (f"{self.data}///", str(xdg), self.data),
+        ):
+            with self.subTest(data=data, base=base):
+                env = self.env | {"MISE_DATA_DIR": data, "XDG_DATA_HOME": base}
+                assert_that(resolve(self.home, env), equal_to(expected))
+                shim = expected / "shims/node"
+                self.stub(shim, 'echo "$0"')
+                self.stub(shim.with_name("fixture-tool"), "exit 1")
+                script = f"""
+set -eu
+source {ROOT}/shell/startup-path.zsh
+source {ROOT}/shell/refresh-path.zsh
+whence -p fixture-tool
+"""
+                for argv, target in (
+                    (["/bin/zsh", "-fc", script], shim.with_name("fixture-tool")),
+                    ([str(ROOT / "bin/mise-cli/node")], shim),
+                ):
+                    result = run_process(
+                        argv,
+                        cwd=self.home,
+                        env=env,
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                    )
+                    assert_that(result.stdout, equal_to(f"{target}\n"))
+
     def test_selection(self) -> None:
         """Verify selection."""
         for name, version in [

@@ -34,6 +34,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "shell/context.zsh",
         "shell/startup-path.zsh",
         "shell/managed-path.zsh",
+        "shell/mise-path.zsh",
     ):
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, root / name)
@@ -148,9 +149,10 @@ def test_blocked_plan(home: Path, capsys: pytest.CaptureFixture[str]) -> None:
     )
 
 
-def test_invalid_syntax(home: Path) -> None:
+@pytest.mark.parametrize("module", ["managed-path.zsh", "mise-path.zsh"])
+def test_invalid_syntax(home: Path, module: str) -> None:
     """A syntax error in a transitive source blocks installation and validation."""
-    source = home / ".dotfiles/shell/managed-path.zsh"
+    source = home / ".dotfiles/shell" / module
     source.write_text("if [[ true ]]; then\n")
     for flag in ("--check", "--plan", "--apply"):
         assert_that(run(home, "bootstrap", flag), equal_to(1))

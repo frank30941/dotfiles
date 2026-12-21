@@ -30,6 +30,7 @@ REQUIRED = (
     "lib/shell_loaders.py",
     "shell/context.zsh",
     "shell/managed-path.zsh",
+    "shell/mise-path.zsh",
     "shell/startup-path.zsh",
     "shell/zprofile",
     "shell/zshenv",

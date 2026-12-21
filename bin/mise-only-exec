@@ -5,12 +5,7 @@ case ${0:t} in
   uv|pnpm) ;;
   *) exit 127 ;;
 esac
-_dotfiles_base=${XDG_DATA_HOME:-}
-[[ $_dotfiles_base == /* ]] || _dotfiles_base=$HOME/.local/share
-while [[ $_dotfiles_base == */ ]]; do _dotfiles_base=${_dotfiles_base%/}; done
-_dotfiles_data=${MISE_DATA_DIR:-}
-[[ $_dotfiles_data == /* ]] || _dotfiles_data=$_dotfiles_base/mise
-while [[ $_dotfiles_data == */ && $_dotfiles_data != / ]]; do _dotfiles_data=${_dotfiles_data%/}; done
+source "${0:A:h:h}/shell/mise-path.zsh" || exit 127
 _dotfiles_target=$(MISE_DATA_DIR="$_dotfiles_data" MISE_AUTO_INSTALL=0 MISE_OFFLINE=1 /opt/homebrew/bin/mise which "${0:t}") || exit 127
 _dotfiles_data=${_dotfiles_data:A}
 if [[ $_dotfiles_target != /* || ! -f $_dotfiles_target || ! -x $_dotfiles_target ||

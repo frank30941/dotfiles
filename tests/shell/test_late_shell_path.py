@@ -21,6 +21,7 @@ class LateShellTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="dotfiles-late-shell-")
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
+        self.module("shell/mise-path.zsh")
 
     def module(self, relative: str, replacements: tuple = ()) -> str:
         """Copy a shell module and substitute the fixture paths."""
