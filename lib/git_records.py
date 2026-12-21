@@ -153,14 +153,23 @@ def read_object(git_query: Callable, oid: bytes, expected: bytes) -> bytes:
 def _read_objects(
     paths: dict,
     commits: list[bytes],
+    snapshots: list[dict] | None,
 ) -> Iterator[tuple[str, bytes, bool]]:
+    blobs = {}
     keys = [*paths, *commits]
     for oid, (kind, content) in zip(keys, _batch(git, keys), strict=True):
         if kind == b"commit":
             yield "commit:" + oid[:12].decode(), content, True
         else:
+            if snapshots is not None:
+                blobs[oid] = content
             for path in sorted(paths[oid]):
                 yield path, content, False
+
+    # Share the scanned bytes across snapshots instead of reading blobs again.
+    for tree in snapshots or ():
+        for path, (mode, oid) in tree.items():
+            tree[path] = (mode.startswith(b"100"), blobs[oid])
 
 
 def history_records(
@@ -168,7 +177,7 @@ def history_records(
     *,
     snapshots: list[dict] | None = None,
 ) -> Iterator[tuple[str, bytes | None, bool]]:
-    """Yield historical objects and distinguish metadata from file data."""
+    """Yield historical records, then fill optional trees with (regular, content)."""
     if git("rev-parse", "--is-shallow-repository").strip() != b"false":
         raise ValueError
     commits = git("rev-list", "--all").splitlines()
@@ -204,4 +213,4 @@ def history_records(
         f"tree refs, {len(paths)} distinct blobs"
         "\n",
     )
-    yield from _read_objects(paths, commits)
+    yield from _read_objects(paths, commits, snapshots)
