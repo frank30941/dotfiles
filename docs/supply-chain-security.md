@@ -65,7 +65,7 @@ checksum 規則只保護 mise 現有欄位，不驗證下載產物，也不解�
 
 結束碼 `0` 表示通過，`1` 表示有待審查的命中，`2` 表示工具或掃描異常。命中只顯示模式、路徑雜湊前 12 碼、行號與規則。用 `printf '%s' '相對路徑' | shasum -a 256` 比對 `path-id`，提交本身則以 `commit:` 加上物件 ID 前 12 碼計算。掃描不驗證憑證有效性，也無法保證找出所有秘密。
 
-只有 `history` 接受已刪除檔案的校驗碼誤報，涵蓋舊版 vendor 測試搬移前後的兩個路徑，以及 `experiments/agent-queue/go.sum` 中的 `go.temporal.io/api v1.63.5`。每筆例外都須同時符合路徑、規則與完整單行 SHA-256。改版後先審閱命中，再更新例外並執行 `.venv/bin/python -IB -m pytest tests/pii/test_secrets.py` 離線驗證。
+只有 `history` 接受已刪除的 `experiments/agent-queue/go.sum` 中的 `go.temporal.io/api v1.63.5` 校驗碼誤報。每筆例外都須同時符合路徑、規則與完整單行 SHA-256。改版後先審閱命中，再更新例外並執行 `.venv/bin/python -IB -m pytest tests/pii/test_secrets.py` 離線驗證。
 
 ## 後續唯讀盤點
 

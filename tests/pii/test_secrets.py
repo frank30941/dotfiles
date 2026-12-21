@@ -167,20 +167,6 @@ class SecretTests(unittest.TestCase):
         self.git("commit", "-qm", "fixture only")
         self.check("history", 1)
 
-    def check_vendor_history(self, former: str) -> None:
-        """Only accept reviewed checksums in history."""
-        digest = "a1a269319fc3d6b8a6079f05b9df4befce3c882ffcc2336814c5e567e768788f"
-        line = f'    "credentials.mjs": "{digest}",\n'.encode()
-        self.check_history_exception(former, line)
-
-    def test_removed_vendor_checksum(self) -> None:
-        """Verify the last location of the removed checksum."""
-        self.check_vendor_history("tests/integrations/openviking-vendor.py")
-
-    def test_vendor_checksum_before_move(self) -> None:
-        """Verify the original location of the removed checksum."""
-        self.check_vendor_history("tests/openviking-vendor.py")
-
     def test_removed_checksum_exception(self) -> None:
         """Verify the public module checksum against its reviewed line digest."""
         digest = "ebe7a14fde95d52ee32e6c9d6f8ba7f97b2937100893755767691967de366c01"
