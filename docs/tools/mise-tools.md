@@ -22,7 +22,7 @@
 
 Shell、命令入口、`context` 和 `doctor` 依序採用 `MISE_DATA_DIR`、`$XDG_DATA_HOME/mise`、`$HOME/.local/share/mise`。前兩個變數只有絕對路徑有效，未設定、空值或相對路徑均跳過。目錄末尾的斜線不影響選版。這些入口不額外限制正常使用時的 mise 行為；受控驗證才停用 hooks、env 與自動安裝。
 
-`python3 -B tests/mise/test_mise_cli.py` 以替身檢查轉交行為與三階段命令解析，不啟動實際 CLI。實際 mise 選版另以隔離設定與暫存專案驗證，不讀業務專案。回復單一工具時依下方各工具指引處理，不移除整段 `bin/mise-cli` PATH；舊副本已移除且備份已清除者，須另行審閱重新安裝方案。既有 shell 需以乾淨環境重新確認來源。
+`python3 -B tests/mise/test_mise_cli.py` 以替身檢查轉交行為與三階段命令解析，不啟動實際 CLI。實際 mise 選版另以隔離設定與暫存專案驗證，不讀業務專案。[回復單一工具](../tool-management-runbook.md#mise-指定副本回復)時保留 `bin/mise-cli` 的 PATH 項目，並用乾淨環境重新確認來源。
 
 ## OpenWiki 來源與回復
 
@@ -63,12 +63,6 @@ adr、GitNexus、gws 與 Yarn 由 mise 的 npm backend 管理，版本見 [開�
 
 Pi 的一般 `--help` 路徑會先建立 runtime 並取得擴充資訊，不能直接在日常環境重跑來取代隔離驗收。mssql 的測試涵蓋模組與合成事件，不等同完整 CLI 連線流程；輸出格式測試也不是所有資料型別與邊界值的完整驗證。依賴差異不等於已發現故障，但同版本主套件不足以證明行為完全等價。
 
-## 舊 Node 同版本 CLI 副本
-
-變更前先備份套件、內含依賴、命令連結與 npm metadata。禁止網路後測試 Markdown 正反案例、Redocly lint 與合成文件處理。另查固定路徑引用，避免直接移除仍被使用的副本。
-
-文件檢查使用 repo 轉接入口或 mise 安裝的 markdownlint-cli2。缺少舊副本時，請參閱[清理後的回復限制](../tool-management-runbook.md#去重副本清理後的回復限制)。
-
 ## yamllint 單一來源
 
 `yamllint` 由 mise 的 `pypi:yamllint` backend 提供，版本以全域宣告為準；命令經既有 shim 選版，保留專案 override。變更前核對相依套件與固定路徑，停用 Homebrew 自動更新、autoremove 與 cleanup。
@@ -85,17 +79,19 @@ Pi 的一般 `--help` 路徑會先建立 runtime 並取得擴充資訊，不能�
 
 `python3 -B tests/mise/mise-shells.py` 會執行真實 mise activation，部分模式載入 HOME 啟動檔。先審閱啟動檔，禁止外部 hooks 時跳過此測試。
 
-doctor 與 `bin/lint` 共用 `bin/check-tool-versions` 的固定版本規則，不另維護人工版本檢查清單；完整數字版本或完整 commit 才能通過。特殊版本格式須先調整規則與測試，不新增跳過檢查的開關，亦不改專案 override。
+doctor、`bin/check-tool-versions` 與供應鏈檢查共用[版本規則](../../lib/tool_versions.py)。工具須指定完整發行版本或 `ref:<完整 commit>`。特殊版本格式須先調整規則與測試，不新增跳過檢查的開關，亦不改專案 override。
 
 [pre-commit 配置](../../.pre-commit-config.yaml)重用版本規則，並比較 HEAD 與暫存內容，防止仍保留的工具刪除或清空既有 `checksum`。其中的供應鏈規則在 `prek run` 與 `prek run --all-files` 都讀取暫存內容；正常改版並更新 checksum、或完整移除工具可通過。這不驗證雜湊是否符合上游產物；Nix 語法 hook 的檔案範圍另見[提交前檢查](../supply-chain-security.md#提交前檢查)。
 
 pnpm 使用 npm backend。12.30.1 的 pnpm 與 pnpx 使用原生執行檔。停用 npm 安裝腳本時，套件會保留沒有 shebang 的入口，zsh 可能無法直接執行。先核對平台套件與安裝腳本，再用該版 Node 在隔離環境執行 pnpm 套件的 `install.js`，確認兩個入口與平台套件的執行檔相同。不應執行 `corepack enable pnpm`，以免新增的連結遮蔽 mise。Node 另由 `tests/mise/test_mise_selection.py` 驗證全域與專案選版；轉接入口與 PATH 使用替身測試。測試不載入私人 `.zshrc`；pnpx 以假的 Node 離線測試啟動，不下載套件。
 
-## pnpm、Markdown 與 npm 的來源去重
+## 重複安裝的核對與回復
 
-比對 `mise which`、安裝 metadata 與解析連結後的實際路徑。區分 pnpm 的短名與完整 backend 名稱、Markdown 的不同來源，以及 Node 內附與獨立安裝的 npm。
+1. 用 `mise which`、安裝 metadata 和連結目標核對命令來源。區分 pnpm 的短名與完整 backend 名稱、Markdown 的不同來源，以及 Node 內附與獨立安裝的 npm。檔案雜湊相同仍須檢查專案 pin、版本別名、共享命令與固定路徑。
+2. 變更前備份套件、內含依賴、命令連結和 metadata。依備份 manifest 核對目標版本與保留入口，預覽精確路徑。清理須另獲授權。
+3. 變更後核對 Node、Corepack、npm 和 shims。用合成專案離線驗證 Node、uv 與 pnpm 選版、Markdown 正反案例與退出碼、Redocly lint 及文件處理。文件檢查使用 repo 入口或 mise 安裝的 markdownlint-cli2。
 
-變更前先備份並預覽精確路徑。之後核對 Node、Corepack、npm 與 shims，使用暫存專案驗證 pnpm override、Markdown 正反案例及退出碼。
+若命令遺失，依 [Runbook](../tool-management-runbook.md#舊工具版本與-node-內-cli-回復) 回復指定版本或單一 CLI。
 
 ## yq 的全域來源
 
@@ -108,12 +104,6 @@ mise trust ~/.dotfiles/config/mise/prek/mise.toml
 mise -C ~/.dotfiles/config/mise/prek install yq
 mise where yq@4.55.1
 ```
-
-## 舊工具安裝去重
-
-先查版本別名、專案 pin、共享命令與固定路徑。檔案雜湊相同仍可能有不同使用者。清理須另獲授權，逐項核對備份 manifest、目標版本與保留入口。
-
-驗收時用合成專案確認 Node／uv 選版及各 CLI 的離線功能。若命令遺失，依[完整去重回復](../tool-management-runbook.md#舊工具版本與-node-內-cli-回復)處理。
 
 ## 啟動與二次下載邊界
 

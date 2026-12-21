@@ -154,11 +154,9 @@ PAM、舊 builder、hosts 與 SSH 相關條件若和備份時不同，停止並�
 4. 單一 CLI 有問題時保留其他入口，先核對該工具固定版本、原生依賴與 Node ABI。
 5. 從乾淨環境跑 doctor、PATH、mise 選版測試。不需要 Darwin rollback，不修改專案 override，也不執行 `corepack enable pnpm`。若回到舊 Node，安全更新仍未完成。
 
-## 去重副本清理後的回復限制
+## mise 指定副本回復
 
 Git 與 Nix 無法還原已移除的 mise 安裝或 npm 副本。缺少備份時，須另行審閱來源、版本與依賴，取得授權後才能重建。
-
-## mise 指定副本回復
 
 1. 從私人索引核對版本、backend、安裝目錄與備份 manifest。短名與完整名稱的安裝不可互換。確認目標版本不存在、metadata 未有後續變更，只還原指定安裝與經審閱的 backend metadata，依 manifest 驗收。勿覆蓋整個 pnpm、Markdown 或 npm 安裝根目錄。
 2. 使用隔離 HOME、明確的全域工具設定與原有 `CARGO_HOME`，避免漏掉 Rust 入口。停用網路、hooks、env 與自動安裝。`MISE_NO_HOOKS=1` 不會停用 vfox 的路徑查詢 hook，須另設 `MISE_DISABLE_TOOLS=yarn` 排除該外掛，不能只靠 `MISE_SAFE=1`。
