@@ -35,10 +35,7 @@
 
 - 專案與共用 `AGENTS.md` 各自保留主標題和必要章節順序，可插入其他章節。少於 10 行會警告，超過 300 行會提示。篇幅提示不阻擋檢查。
 
-## 第三方授權與 vendor
-
-1. 執行 `bin/lint --repo`。alint 檢查 [OpenViking 來源紀錄](../../integrations/openviking-mcp-readonly/UPSTREAM.txt)的上游網址、40 位 commit 格式和 Apache-2.0 標示。[第三方聲明](../../THIRD_PARTY_NOTICES.md)須以行內連結列出來源紀錄、授權檔與每個 `vendor/*.mjs`。每個模組須獨立一行，以連字號和空格開頭。此聲明不使用 HTML 註解或程式碼圍欄，以免把隱藏文字當成登記。新增模組卻漏列連結時，會觸發 `notice-vendor-files`。
-2. 執行 `python3 -IB tests/integrations/openviking-vendor.py`。[離線驗證程式](../../tests/integrations/openviking-vendor.py)核對確切版本、commit、著作權、完整檔案清單、符號連結與各檔 SHA-256。更新時先從上游獨立核對原始檔案，再調整預期值。勿直接從待驗證目錄產生新的基準。
+## 第三方授權
 
 公開寫作技能保留時，須一併保留[來源清單](../../agent-config/skills/zh-tw-technical-writing/references/sources.md)與[授權聲明](../../agent-config/skills/zh-tw-technical-writing/references/third-party-notices.md)。規則檢查清單是否連到聲明，以及四份 MIT 聲明的標題、署名和授權文字起訖。變更引用範圍時仍須逐份審閱原文，這些格式檢查無法判定授權是否完整。
 
@@ -66,10 +63,9 @@
 | --- | --- | --- |
 | Check repository policy | `bin/lint --repo` | 完整規則與引用檔案是否都已納入 Git |
 | Verify mise declarations | `python3 -IB bin/check-tool-versions` 和 `python3 -IB tests/mise/mise-tools.py --repo` | 工具版本、排除清單與 Node 宣告。CI 另以 `--alint-version` 比對 Linux 與 macOS 宣告 |
-| Verify vendored sources and licenses | `python3 -IB tests/integrations/openviking-vendor.py` | 來源、檔案清單、授權聲明與雜湊 |
 | Run policy regression tests | `zsh -f tests/governance/alint-policy.zsh` | 規則 ID、合成資料與預期是否一致 |
 | Test reusable governance profiles | `zsh -f tests/governance/alint-baseline.zsh` | 共用規則能否單獨使用，以及各組合是否誤依賴 dotfiles |
-| Check agent context and read-only MCP | `python3 -IB tests/agents/context_budget.py`、`node integrations/openviking-mcp-readonly/synthetic-test.mjs` 和 `node --test tests/integrations/pi_gui_*_test.mjs` | [啟動來源](../agent-governance.md#context-budget)與合成查詢範圍。超出預算只提醒審閱 |
+| Check agent context and Pi GUI | `python3 -IB tests/agents/context_budget.py` 和 `node --test tests/integrations/pi_gui_*_test.mjs` | [啟動來源](../agent-governance.md#context-budget)與 Pi GUI 合成測試。超出預算只提醒審閱 |
 
 CI 只要求 `contents: read`，使用 `pull_request`，checkout 後不保留憑證。runner 缺少 zsh 時才透過 apt 安裝。CI 從 [alint 官方發行頁](https://github.com/zeropier/alint/releases/tag/v0.24.0)下載 Linux 版本，先核對 SHA-256，才解壓執行。更新時分別核對 Linux 與 macOS 產物的雜湊，並同步檢查 workflow 和 mise 版本。更新 checkout 時核對完整 commit SHA。
 

@@ -79,10 +79,6 @@ jobs:
           python3 -IB tests/mise/test_mise_cli.py
           python3 -IB tests/mise/mise-tools.py --repo --alint-version "$ALINT_VERSION"
 
-      - name: Verify vendored sources and licenses
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
-        run: python3 -IB tests/integrations/openviking-vendor.py
-
       - name: Run policy regression tests
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: /bin/zsh -f tests/governance/alint-policy.zsh
@@ -91,9 +87,8 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: /bin/zsh -f tests/governance/alint-baseline.zsh
 
-      - name: Check agent context and read-only MCP
+      - name: Check agent context and Pi GUI
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: |
           python3 -IB tests/agents/context_budget.py
-          node integrations/openviking-mcp-readonly/synthetic-test.mjs
           node --test tests/integrations/pi_gui_*_test.mjs

@@ -35,7 +35,7 @@
 | 開發工具與 Python | `config/mise/config.toml`、[全域工具版本](config/mise/development-tools.toml)、`config/uv/uv.toml` | 保留全域 Node 版本、專案 override 和 uv 的 `only-managed`，不改寫 shell 的 `python3` |
 | Homebrew 與系統排程 | `nix/homebrew-manifest.nix`、`nix/modules/darwin/` | 由 nix-darwin 套用。保留 `bin/dotfiles-homebrew` 相容入口，不自行升級、清理或信任 tap |
 | 終端外觀與 Git 身分 | `config/starship/starship.toml`、`config/ghostty/config.ghostty`、`config/git/` | 修改來源，保留各 repo 的 Git 身分 |
-| 本機工具設定驗證 | [GitNexus](lib/gitnexus/local.py)、[OpenViking](integrations/openviking-mcp-readonly/bridge.mjs) | `~/.config/dotfiles-local-tools/`（`0700`）與其中的 `gitnexus.json`、[`gitnexus-runtime.json`](docs/setup/macos-migration.md#本機工具設定)、`openviking.json`（`0600`）須由目前使用者擁有，勿納入 Git |
+| 本機工具設定驗證 | [GitNexus](lib/gitnexus/local.py) | `~/.config/dotfiles-local-tools/`（`0700`）與其中的 `gitnexus.json`、[`gitnexus-runtime.json`](docs/setup/macos-migration.md#本機工具設定)（`0600`）須由目前使用者擁有，勿納入 Git |
 
 想知道各目錄的用途或新元件該放在哪裡，請看[架構概覽](ARCHITECTURE.md)。查工具分工請看[管理樹](docs/tool-management-design.md#管理樹)與[納管範圍](docs/environment-coverage.md)。其他指南見[文件索引](docs/README.md)。
 
@@ -59,7 +59,6 @@ Google Cloud SDK 由 Homebrew 提供。`gcloud`、`gsutil` 和 `bq` 直接使用
 | [模組相依與公開介面](ARCHITECTURE.md#模組相依與公開介面) | `python3 -IB tests/governance/architecture.py`，規則回歸測試用 `.venv/bin/python -IB -m pytest -q tests/governance/test_architecture.py` |
 | EditorConfig | `bin/lint --editorconfig`，可在後面指定相對於 repo 根目錄的檔案 |
 | [Repo、Agent 指令與 mise 設定](docs/tools/alint.md) | 用 `bin/lint --repo` 檢查工作樹，或用 `bin/lint --repo-changed` 快速檢查變更 |
-| [第三方授權與 vendor](docs/tools/alint.md#第三方授權與-vendor) | 先跑 `bin/lint --repo`，再用 `python3 -IB tests/integrations/openviking-vendor.py` 核對來源與 SHA-256 |
 | [跨 Repo 治理基準](docs/governance.md) | 修改共用規則後用 `zsh -f tests/governance/alint-baseline.zsh` 驗證各種組合 |
 | [GitHub Actions](docs/tools/alint.md#github-actions) | `actionlint -shellcheck= .github/workflows/governance.yml`，規則回歸測試用 `zsh -f tests/governance/alint-policy.zsh` |
 | Python 嚴格檢查 | `bin/lint --ruff` 檢查 `bin/`、`lib/`、`integrations/`、`tests/`、`experiments/`，也可在指令後指定檔案 |
@@ -68,7 +67,7 @@ Google Cloud SDK 由 Homebrew 提供。`gcloud`、`gsutil` 和 `bq` 直接使用
 | Shell 與 PATH | `bin/lint --path-test` 只測試 PATH，不需要 Nix。主機須有 macOS 的 `path_helper`、`/opt/homebrew/bin` 下的工具、mise shims 與 `~/.dotfiles/bin` 下的入口。另用 `python3 -B tests/shell/test_late_shell_path.py` 驗證後續載入行為 |
 | mise 宣告 | `python3 -IB tests/mise/mise-tools.py --repo` 檢查目前 checkout，省略 `--repo` 另查本機設定 |
 | mise 選版與入口 | `.venv/bin/python -IB -m pytest tests/mise/test_mise_selection.py`、`.venv/bin/python -IB -m pytest tests/mise/test_mise_only.py`、`python3 -B tests/mise/test_mise_cli.py` |
-| [Agent 載入範圍與預算](docs/agent-governance.md#context-budget) | `python3 -IB tests/agents/context_budget.py`、`.venv/bin/python -IB -m pytest tests/agents/test_disclosure.py tests/integrations/test_pi_bridge.py`、`node integrations/openviking-mcp-readonly/synthetic-test.mjs` |
+| [Agent 載入範圍與預算](docs/agent-governance.md#context-budget) | `python3 -IB tests/agents/context_budget.py`、`.venv/bin/python -IB -m pytest tests/agents/test_disclosure.py tests/integrations/test_pi_bridge.py` |
 | [Pi GPUI 隔離測試](docs/tools/pi-gpui-bridge.md#真實-gui-驗收) | `node --test tests/integrations/pi_gui_*_test.mjs` 跑離線回歸。桌面端另驗證沙箱與兩種 MCP 載入方式 |
 | Agent 初始化 | `.venv/bin/python -IB -m pytest tests/agents/test_context.py`、`.venv/bin/python -IB -m pytest tests/agents/test_agent_config.py`、[技能漸進式載入測試](docs/tools/agent-config.md#技能漸進式載入測試) |
 | 診斷與磁碟盤點 | `.venv/bin/python -IB -m pytest tests/test_doctor.py`、`.venv/bin/python -IB -m pytest tests/nix/test_disk_watch.py` |
@@ -82,7 +81,7 @@ prek 檢查暫存的檔案。CI 與 `bin/lint` 預設只檢查 Git 追蹤且仍�
 
 檢查未追蹤的新檔案時，請用 `bin/lint --editorconfig` 指定路徑。明確指定的路徑會直接交給檢查器，即使檔案不存在也不會略過。
 
-三者都保留工具預設排除項目，並略過 OpenViking 的第三方 vendor 目錄。更新版本時一併核對 mise 和 CI 的發行檔與 SHA-256。
+三者都保留工具預設排除項目。更新版本時一併核對 mise 和 CI 的發行檔與 SHA-256。
 
 ### Python 開發環境
 
@@ -150,4 +149,4 @@ prek 會依 [Ruff 設定](ruff.toml) 檢查每個暫存的 Python 檔案全文�
 
 ## 授權
 
-本專案的原創程式碼與文件採用 [MIT 授權](LICENSE)。收錄的 OpenViking 共用程式庫沿用 [Apache License 2.0](integrations/openviking-mcp-readonly/vendor/LICENSE)，來源與適用檔案見[第三方授權聲明](THIRD_PARTY_NOTICES.md)。
+本專案的原創程式碼與文件採用 [MIT 授權](LICENSE)。

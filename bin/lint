@@ -41,7 +41,7 @@ check_editorconfig() {
     print -u2 'Missing editorconfig-checker (see README.md)'
     return 1
   fi
-  local -a checker=(editorconfig-checker -exclude '^integrations/openviking-mcp-readonly/vendor/' --)
+  local -a checker=(editorconfig-checker --)
   if (( $# )); then
     "${checker[@]}" "$@"
   else

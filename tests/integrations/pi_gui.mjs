@@ -50,7 +50,7 @@ function profile(port) {
   json(join(agent, "models.json"), { providers: { fixture: { baseUrl: "http://127.0.0.1:" + port + "/v1",
     api: "openai-responses", apiKey: key, models: [{ id: "gpt-5" }] } } });
   json(join(agent, "settings.json"), { defaultProvider: "fixture", defaultModel: "gpt-5", retry: { enabled: false } });
-  json(join(agent, "mcp.json"), { mcpServers: { openviking_readonly: { command: node,
+  json(join(agent, "mcp.json"), { mcpServers: { fixture_memory: { command: node,
     args: [join(home, "mcp.mjs")], env: { FIXTURE_LOG: log }, exposure } } });
   copyFileSync(join(root, "agent-config/AGENTS.md"), join(agent, "AGENTS.md"));
   copyFileSync(join(root, "AGENTS.md"), join(home, "project/AGENTS.md"));

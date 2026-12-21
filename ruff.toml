@@ -2,7 +2,6 @@ target-version = "py311"
 # These independent script directories resolve local imports from their own roots.
 src = ["bin", "tests", "tests/*", "integrations/pi-gpui-bridge", "experiments/pii-semantic"]
 extend-include = ["bin/check-*", "bin/dotfiles", "bin/dotfiles-*"]
-extend-exclude = ["integrations/openviking-mcp-readonly/vendor"]
 
 [lint]
 select = ["ALL"]

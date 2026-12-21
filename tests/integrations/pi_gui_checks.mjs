@@ -1,7 +1,7 @@
 // Validate synthetic Responses requests without including their contents in failures.
 import assert from "node:assert/strict";
 
-export const prefix = "mcp__openviking_readonly__";
+export const prefix = "mcp__fixture_memory__";
 export const uri = "viking://resources/demo/preferences";
 export const memory = "DEMO_PREFERENCE_CEDAR_714";
 export const header = "---\nname: demo\ndescription: PROBE_INDEX\n---\n";

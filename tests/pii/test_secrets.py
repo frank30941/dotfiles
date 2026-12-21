@@ -156,26 +156,6 @@ class SecretTests(unittest.TestCase):
         self.check("staged", 1, GIT_INDEX_FILE=index)
         self.check("staged", 0)
 
-    def test_exact_vendor_exception(self) -> None:
-        """Accept only the reviewed vendor line at its current path."""
-        vendor = "tests/integrations/openviking-vendor.py"
-        source = ROOT / vendor
-        digest = runpy.run_path(str(source))["EXPECTED"]["credentials.mjs"]
-        self.write(vendor, source.read_bytes(), stage=True)
-        self.check("staged", 0)
-        line = f'    "credentials.mjs": "{digest}",\n'.encode()
-        self.write(vendor, line, stage=True)
-        assert_that(b"1 reviewed", is_in(self.check("staged", 0)))
-        self.write(vendor, line + LEAK, stage=True)
-        self.check("staged", 1)
-        changed = line.replace(digest.encode(), b"9" + digest[1:].encode())
-        assert_that(changed, not_(equal_to(line)))
-        self.write(vendor, changed, stage=True)
-        self.check("staged", 1)
-        self.write(vendor, line, stage=True)
-        self.write("other.txt", line, stage=True)
-        self.check("staged", 1)
-
     def check_history_exception(self, former: str, line: bytes) -> None:
         """Only history may accept the exact reviewed line at its former path."""
         self.write(former, line, stage=True)
@@ -187,12 +167,19 @@ class SecretTests(unittest.TestCase):
         self.git("commit", "-qm", "fixture only")
         self.check("history", 1)
 
-    def test_vendor_exception_before_move(self) -> None:
-        """Preserve the historical vendor path only for past commits."""
-        source = ROOT / "tests/integrations/openviking-vendor.py"
-        digest = runpy.run_path(str(source))["EXPECTED"]["credentials.mjs"]
+    def check_vendor_history(self, former: str) -> None:
+        """Only accept reviewed checksums in history."""
+        digest = "a1a269319fc3d6b8a6079f05b9df4befce3c882ffcc2336814c5e567e768788f"
         line = f'    "credentials.mjs": "{digest}",\n'.encode()
-        self.check_history_exception("tests/openviking-vendor.py", line)
+        self.check_history_exception(former, line)
+
+    def test_removed_vendor_checksum(self) -> None:
+        """Verify the last location of the removed checksum."""
+        self.check_vendor_history("tests/integrations/openviking-vendor.py")
+
+    def test_vendor_checksum_before_move(self) -> None:
+        """Verify the original location of the removed checksum."""
+        self.check_vendor_history("tests/openviking-vendor.py")
 
     def test_removed_checksum_exception(self) -> None:
         """Verify the public module checksum against its reviewed line digest."""

@@ -32,21 +32,6 @@ done
 ln -s ../mise-cli-exec bin/mise-cli/sample
 ln -s ../mise-only-exec bin/mise-only/uv
 
-adapter=integrations/openviking-mcp-readonly
-mkdir -p "$adapter/vendor"
-print 'Synthetic license' > "$adapter/vendor/LICENSE"
-touch "$adapter/vendor/sample.mjs"
-cat > "$adapter/UPSTREAM.txt" <<'UPSTREAM'
-Upstream: https://github.com/volcengine/OpenViking
-Commit: 0123456789abcdef0123456789abcdef01234567
-Vendor license: Apache-2.0
-UPSTREAM
-cat > THIRD_PARTY_NOTICES.md <<'NOTICE'
-[Apache-2.0](integrations/openviking-mcp-readonly/vendor/LICENSE)
-[Origin](integrations/openviking-mcp-readonly/UPSTREAM.txt)
-- [Sample](integrations/openviking-mcp-readonly/vendor/sample.mjs)
-NOTICE
-
 writing=agent-config/skills/zh-tw-technical-writing
 mkdir -p "$writing/references"
 touch "$writing/SKILL.md"
@@ -124,9 +109,7 @@ for entry rule in \
   AGENTS.md project-agents agent-config/AGENTS.md shared-agents \
   README.md repo-readme LICENSE repo-license docs/README.md docs-index \
   docs/agent-bootstrap.md agent-bootstrap \
-  config/mise/config.toml mise-config config/mise/development-tools.toml mise-tools \
-  THIRD_PARTY_NOTICES.md third-party-notices \
-  "$adapter/UPSTREAM.txt" vendor-upstream "$adapter/vendor/LICENSE" vendor-license; do
+  config/mise/config.toml mise-config config/mise/development-tools.toml mise-tools; do
   mv "$entry" "$fixture/removed"
   check_policy "$rule"
   mv "$fixture/removed" "$entry"
@@ -179,33 +162,6 @@ for shim in uv uvx pnpm pnpx; do
 done
 print 'settings.shims.exclude = []' > config/mise/config.toml
 check_policy
-
-mv "$adapter/UPSTREAM.txt" "$fixture/upstream"
-for mutation rule in \
-  's/volcengine/unrelated/' vendor-origin \
-  's/^Commit:.*/Commit: 0123456/' vendor-revision \
-  's/Apache-2.0/MIT/' vendor-license-id; do
-  sed "$mutation" "$fixture/upstream" > "$adapter/UPSTREAM.txt"
-  check_policy "$rule"
-done
-mv "$fixture/upstream" "$adapter/UPSTREAM.txt"
-
-mv THIRD_PARTY_NOTICES.md "$fixture/notices"
-for target rule in LICENSE notice-license-link UPSTREAM.txt notice-upstream-link \
-  sample.mjs notice-vendor-files; do
-  grep -Fv "$target" "$fixture/notices" > THIRD_PARTY_NOTICES.md
-  check_policy "$rule"
-done
-sed 's|^- .*|<!-- & -->|' "$fixture/notices" > THIRD_PARTY_NOTICES.md
-check_policy notice-visible
-sed 's|^- .*|`&`|' "$fixture/notices" > THIRD_PARTY_NOTICES.md
-check_policy notice-vendor-files
-mv "$fixture/notices" THIRD_PARTY_NOTICES.md
-check_policy
-
-touch "$adapter/vendor/unlisted.mjs"
-check_policy notice-vendor-files
-mv "$adapter/vendor/unlisted.mjs" "$fixture/"
 
 for entry missing invalid in \
   sources.md writing-skill-sources writing-skill-notice-link \
