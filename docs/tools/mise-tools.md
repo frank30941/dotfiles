@@ -26,7 +26,7 @@ Shell、命令入口、`context` 和 `doctor` 依序採用 `MISE_DATA_DIR`、`$X
 
 ## OpenWiki 來源與回復
 
-OpenWiki 由 mise 的 npm backend 選版。核對 [上游變更](https://github.com/langchain-ai/openwiki/blob/main/CHANGELOG.md)、指定版本的 [npm metadata](https://registry.npmjs.org/openwiki/0.10.0)、tarball SHA-512 integrity 與發布檔案。
+OpenWiki 由 mise 的 npm backend 選版。核對 [上游變更](https://github.com/langchain-ai/openwiki/blob/main/CHANGELOG.md)、指定版本的 [npm metadata](https://registry.npmjs.org/openwiki/0.11.0)、tarball SHA-512 integrity 與發布檔案。
 
 安裝使用隔離 HOME、獨立 npm 設定與暫存 shims，停用 mise hooks、env、npm 安裝腳本與 audit。停用腳本可能缺少 `better-sqlite3` 原生元件。先核對來源、版本、Node ABI 與雜湊，再用記憶體資料庫測試。驗收不啟動 MCP、同步或資料遷移。
 
