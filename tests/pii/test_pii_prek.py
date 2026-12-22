@@ -199,6 +199,10 @@ class PrekTests(unittest.TestCase):
         self.rules.write_text(MARKER)
         self.attempt("clean", subject, "incomplete scan")
         self.rules.unlink()
+        marker = Path(self.env["HOME"]) / ".dotfiles-pii-required"
+        marker.mkdir(mode=0o700)
+        self.attempt("clean", subject, "incomplete scan")
+        marker.rmdir()
         self.attempt("clean", subject)
 
 

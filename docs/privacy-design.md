@@ -38,7 +38,9 @@
 
 ## Git hooks 與 doctor
 
-三個 Git 入口都加上 `--private-if-present`。沒有本機規則時沿用公開規則（`private=off`），有規則時一併比對（`private=on`）。規則檔格式、權限或連結不符，或讀取期間遭替換時，掃描回報 `ERROR` 並停止。只有 `ALLOW` 放行，`REVIEW` 也會停止。先在本機核對命中項目，移除識別資訊或依上方規則處理誤報，再重試。
+三個 Git 入口都加上 `--private-if-present`，由[本機開關](pii-management.md#選擇-git-hook-模式)決定缺檔時的行為。預設缺檔時只用公開規則（`private=off`）。啟用 `require` 後缺檔會停止。開關存在但類型、擁有者或權限異常時也會停止。
+
+兩種模式都會載入有效清單（`private=on`）。規則檔格式、權限或連結不符，或讀取期間遭替換時，掃描回報 `ERROR` 並停止。只有 `ALLOW` 放行，`REVIEW` 也會停止。先在本機核對命中項目，移除識別資訊或依上方規則處理誤報，再重試。
 
 手動執行預設仍只用公開規則。若需確認本機規則確實存在，請在獲授權後使用 `--private`。識別字比對無法判斷業務流程是否可公開，仍須逐檔審閱。
 
@@ -58,7 +60,7 @@
 ## 驗收與限制
 
 ```sh
-.venv/bin/python -IB -m pytest tests/pii/test_privacy_policy.py
+.venv/bin/python -IB -m pytest tests/pii/test_privacy_policy.py tests/pii/test_local_rules.py
 .venv/bin/python -IB -m pytest tests/pii/test_pii.py
 .venv/bin/python -IB -m pytest tests/pii/test_secrets.py
 .venv/bin/python -IB -m pytest tests/pii/test_pii_hooks.py

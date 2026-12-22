@@ -5,9 +5,10 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import stat
 import tomllib
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from pathlib import Path
 
 PRIVATE_DIRECTORY_MODE = 0o700
@@ -24,12 +25,46 @@ PRIVATE_RULES = {
 EXCEPTABLE = {"PII-001", "PII-002", "PII-005", "PII-007"}
 REQUIRED = EXCEPTABLE | set(PRIVATE_RULES.values()) | {"PII-009"}
 LIMIT = 65536
+RULES = "pii-rules.json"
+LOCAL = (".config", "dotfiles")
+BACKUPS = ".dotfiles-pii-backups"
+MARKER = ".dotfiles-pii-required"
 
 
 def _require(valid: object) -> None:
     if not valid:
         msg = "Invalid PII policy"
         raise ValueError(msg)
+
+
+def _directory(
+    stack: ExitStack,
+    home: Path,
+    parts: tuple[str, ...],
+    *,
+    create: bool = False,
+) -> int:
+    """Pin each directory without following links or changing existing modes."""
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    parent = os.open(home, flags)
+    stack.callback(os.close, parent)
+    for part in parts:
+        if create:
+            with suppress(FileExistsError):
+                os.mkdir(part, PRIVATE_DIRECTORY_MODE, dir_fd=parent)
+        parent = os.open(part, flags, dir_fd=parent)
+        stack.callback(os.close, parent)
+        if part == BACKUPS or (create and part != ".config"):
+            _check_directory(os.fstat(parent))
+    return parent
+
+
+def _check_directory(info: os.stat_result) -> None:
+    _require(
+        stat.S_ISDIR(info.st_mode)
+        and info.st_uid == os.getuid()
+        and stat.S_IMODE(info.st_mode) == PRIVATE_DIRECTORY_MODE,
+    )
 
 
 def _read(
@@ -41,23 +76,12 @@ def _read(
 ) -> str:
     # Pin each directory while opening its child. Never follow config symlinks.
     with ExitStack() as stack:
-        parent = None
-        for part in (base, *directories):
-            parent = os.open(
-                part,
-                os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
-                dir_fd=parent,
-            )
-            stack.callback(os.close, parent)
+        parent = _directory(stack, base, directories)
         if private:
             # A missing file is optional for hooks. Reject unsafe entries before open.
             entry = os.stat(filename, dir_fd=parent, follow_symlinks=False)
-            info = os.fstat(parent)
-            _require(
-                stat.S_ISREG(entry.st_mode)
-                and info.st_uid == os.getuid()
-                and stat.S_IMODE(info.st_mode) == PRIVATE_DIRECTORY_MODE,
-            )
+            _check_directory(os.fstat(parent))
+            _require(stat.S_ISREG(entry.st_mode))
         try:
             fd = os.open(
                 filename,
@@ -109,11 +133,15 @@ def _text(value: object) -> bool:
 
 def _identifiers(home: Path, *, optional: bool) -> set:
     try:
-        source = _read(home, (".config", "dotfiles"), "pii-rules.json", private=True)
+        source = _read(home, LOCAL, RULES, private=True)
     except FileNotFoundError as error:
-        if optional and error.filename in (".config", "dotfiles", "pii-rules.json"):
+        if optional and error.filename in (*LOCAL, RULES):
             return set()
         raise
+    return _parse(source)
+
+
+def _parse(source: str) -> set:
     config = json.loads(source, object_pairs_hook=_unique)
     _require(isinstance(config, dict) and config.keys() == {"version", "identifiers"})
     _require(type(config["version"]) is int and config["version"] == 1)
@@ -128,6 +156,82 @@ def _identifiers(home: Path, *, optional: bool) -> set:
             _require(_text(value))
             identifiers.add((PRIVATE_RULES[group], value.casefold()))
     return identifiers
+
+
+def _required(home: Path) -> bool:
+    try:
+        info = (home / MARKER).lstat()
+    except FileNotFoundError:
+        return False
+    _check_directory(info)
+    return True
+
+
+def _save(home: Path, parts: tuple[str, ...], source: str) -> None:
+    """Publish only complete, validated files and never replace an existing name."""
+    _parse(source)
+    with ExitStack() as stack:
+        parent = _directory(stack, home, parts, create=True)
+        temp = f".pii-{secrets.token_hex(16)}"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        fd = os.open(temp, flags, PRIVATE_FILE_MODE, dir_fd=parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(source.encode())
+                stream.flush()
+                os.fsync(fd)
+            os.link(
+                temp,
+                RULES,
+                src_dir_fd=parent,
+                dst_dir_fd=parent,
+                follow_symlinks=False,
+            )
+        finally:
+            os.unlink(temp, dir_fd=parent)
+    _require(_read(home, parts, RULES, private=True) == source)
+
+
+def _set_required(home: Path, *, current: bool, required: bool) -> None:
+    if required != current:
+        marker = home / MARKER
+        if required:
+            marker.mkdir(mode=PRIVATE_DIRECTORY_MODE)
+        else:
+            marker.rmdir()
+    _require(_required(home) == required)
+
+
+def manage_rules(home: Path, args: list[str], data: bytes = b"") -> str:
+    """Manage only the caller's fixed local paths, never returning identifiers."""
+    _require(home.is_absolute() and stat.S_ISDIR(home.lstat().st_mode))
+    current = _required(home)
+    match args:
+        case ["status"]:
+            return "hooks=required" if current else "hooks=optional"
+        case ["init"]:
+            _require(0 < len(data) <= LIMIT)
+            _save(home, LOCAL, data.decode())
+        case ["check"]:
+            _identifiers(home, optional=False)
+        case ["backup"]:
+            source = _read(home, LOCAL, RULES, private=True)
+            key = secrets.token_hex(16)
+            _save(home, (BACKUPS, key), source)
+            return f"backup={key}"
+        case ["restore" | "check" as action, key] if re.fullmatch("[a-f0-9]{32}", key):
+            source = _read(home, (BACKUPS, key), RULES, private=True)
+            if action == "check":
+                _parse(source)
+                return "OK backup"
+            _save(home, LOCAL, source)
+        case ["require" | "optional" as action]:
+            _set_required(home, current=current, required=action == "require")
+        case _:
+            msg = "Unknown rules action"
+            raise ValueError(msg)
+    mode = "required" if _required(home) else "optional"
+    return f"OK hooks={mode}"
 
 
 def _exceptions(entries: list) -> set:
@@ -179,7 +283,7 @@ class Policy:
 
 
 def load_policy(root: Path, home: Path, *, private: bool | None) -> Policy:
-    """Load public rules. None enables private rules only when present."""
+    """Load public rules. None selects the local hook policy."""
     try:
         source = _read(root, ("config", "privacy"), "policy.toml", private=False)
         config = tomllib.loads(source)
@@ -191,7 +295,9 @@ def load_policy(root: Path, home: Path, *, private: bool | None) -> Policy:
             _require(action == "BLOCK" or (rule == "PII-007" and action == "REVIEW"))
         exceptions = _exceptions(config.get("exceptions", []))
         identifiers = (
-            set() if private is False else _identifiers(home, optional=private is None)
+            set()
+            if private is False
+            else _identifiers(home, optional=private is None and not _required(home))
         )
         return Policy(rules, exceptions, identifiers)
     except (OSError, ValueError, RecursionError):

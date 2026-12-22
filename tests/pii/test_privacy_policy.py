@@ -92,6 +92,19 @@ class PolicyTest(unittest.TestCase):
         with pytest.raises(ValueError, match="Invalid or unavailable"):
             load_policy(self.root, self.home, private=None)
 
+    def test_required_hooks_survive_missing_config(self) -> None:
+        """Require rules for hooks even when the entire config is absent."""
+        (self.home / ".dotfiles-pii-required").mkdir(mode=0o700)
+        self.file.parent.rename(self.home / "moved")
+        with pytest.raises(ValueError, match="Invalid or unavailable"):
+            load_policy(self.root, self.home, private=None)
+        public = load_policy(self.root, self.home, private=False)
+        assert_that(public.private_enabled, equal_to(obj=False))
+        self.file.parent.mkdir(mode=0o700)
+        self.write()
+        policy = load_policy(self.root, self.home, private=None)
+        assert_that(policy.private_enabled, equal_to(obj=True))
+
     def test_disappearing_rules_do_not_disable_private_checks(self) -> None:
         """Fail closed if the private file disappears between stat and open."""
         self.write()

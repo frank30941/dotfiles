@@ -80,7 +80,7 @@ GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o IdentityAgent=none -o AddKeysToAge
 
 ### 提交與推送
 
-無論使用哪種方式下載，提交前都要設定並核對[公開提交身分](git-identities.md#dotfiles-公開提交)。新機差異先放在本機分支。推送前核對遠端與個人帳號，依[提交規範](../maintenance.md#提交規範)另行取得授權。
+無論使用哪種方式下載，提交前都要設定並核對[公開提交身分](git-identities.md#dotfiles-公開提交)。若要強制檢查私人識別字，首次提交前依[本機私人規則](../pii-management.md#本機私人規則)重新啟用開關、匯入清單並驗證。新機差異先放在本機分支。推送前核對遠端與個人帳號，依[提交規範](../maintenance.md#提交規範)另行取得授權。
 
 ## 帳號、路徑與架構必查項目
 

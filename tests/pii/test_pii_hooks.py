@@ -101,6 +101,11 @@ class HookTests(unittest.TestCase):
         if rule:
             assert_that(rule, is_in(output))
 
+    def test_required_push(self) -> None:
+        """An absent private file must block even an otherwise clean push."""
+        (self.repo.parent / ".dotfiles-pii-required").mkdir(mode=0o700)
+        self.check("ERROR", update(self.commit()), hook=True, rule="incomplete scan")
+
     def test_message_body_and_review(self) -> None:
         """Verify message body and review."""
         path = self.repo / ".git/COMMIT_EDITMSG"

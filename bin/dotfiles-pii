@@ -386,9 +386,46 @@ def _privacy_mode(modes: list[str]) -> bool | None:
     return False
 
 
+def _manage_rules(args: list[str]) -> str:
+    module = runpy.run_path(str(ROOT / "lib/pii/policy.py"))
+    home = Path.home()
+    base = home.resolve()
+    if any(
+        path.is_relative_to(ROOT)
+        for path in (base, base.joinpath(*module["LOCAL"]), base / module["BACKUPS"])
+    ):
+        raise ValueError
+    data = b""
+    if args == ["init"]:
+        if sys.stdin.isatty():
+            raise ValueError
+        data = sys.stdin.buffer.read(module["LIMIT"] + 1)
+    return module["manage_rules"](home, args, data)
+
+
+def _rules(args: list[str]) -> int:
+    try:
+        result = _manage_rules(args)
+    except (OSError, ValueError, RuntimeError):
+        sys.stderr.write(
+            "ERROR rules: check input, permissions and destination; "
+            "see docs/pii-management.md\n"
+            "Usage: dotfiles pii rules {status|init < FILE|check [ID]|"
+            "require|optional|backup|restore ID}\n",
+        )
+        return CODES["ERROR"]
+    sys.stdout.write(result + "\n")
+    return 0
+
+
 def main(args: list[str]) -> int:
     """Run the command with the supplied arguments."""
-    modes = list(args)
+    if args[:1] == ["rules"]:
+        return _rules(args[1:])
+    return _scan_modes(list(args))
+
+
+def _scan_modes(modes: list[str]) -> int:
     private = _privacy_mode(modes)
     if "--private-if-present" in modes:
         sys.stderr.write("ERROR invalid hook arguments\n")
@@ -422,7 +459,7 @@ def main(args: list[str]) -> int:
     ):
         sys.stderr.write(
             "ERROR Usage: dotfiles pii {staged [--semantic PYTHON MODEL_DIR "
-            "[--page N]]|current|history|all|message FILE|push} [--private]"
+            "[--page N]]|current|history|all|message FILE|push|rules ...} [--private]"
             "\n",
         )
         return CODES["ERROR"]
@@ -433,6 +470,8 @@ def main(args: list[str]) -> int:
         # Even exception strings and tracebacks can disclose private input.
         flag = {True: "private=on", False: "private=off", None: "private=auto"}[private]
         sys.stderr.write(f"ERROR {flag} incomplete scan\n")
+        if private is None:
+            sys.stderr.write("Check local rules and hooks in docs/pii-management.md\n")
         return CODES["ERROR"]
     try:
         _run_advice(semantic, result, documents, page)
