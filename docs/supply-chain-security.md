@@ -24,6 +24,78 @@ uv／pnpm 繼續由 mise 提供；Python 與專案套件依[現行指南](tools/
 - Nix 用戶端的 `require-sigs`、`trusted-users`、`sandbox` 與 cache 信任需和 daemon 狀態分開審閱。不要輸出完整設定或連線資訊。
 - `bin/dotfiles preflight` 只檢查乾淨工作樹、來源白名單及 symlink，不呼叫 Nix。直接執行 Nix 時須另行確認來源與鎖檔保護。
 
+### 本機版本與 CVE
+
+在 repo 根目錄執行 `/opt/homebrew/bin/python3 -IB bin/check-cve`，預設只顯示本機數量。加上 `--details` 才列出名稱、版本與命中明細，輸出限本機使用。只有明確指定 `--nix-tracker-pages` 才會連網。命令不呼叫套件管理器，也不更新或移除套件。
+
+- 盤點 Apple Silicon 預設的 Cellar、Caskroom、mise 安裝目錄與目前 Nix 系統 bin 直接連結的 store 輸出。保留舊版、略過版本別名。Nix 版本從輸出名稱推估，無法判讀時保留 `unknown`。不涵蓋整個 Nix 閉包、專案環境或所有 GUI 應用程式。
+- npm 讀取 mise 的 npm backend 與 Node 安裝下的實體 node_modules，包含巢狀、.mise 和 .pnpm 目錄，略過符號連結。按名稱和版本去重，在隔離暫存目錄產生比對用 lockfile，交給已安裝的指定版 OSV-Scanner。只做公開 npm 同名版本比對，無法證明來源、執行路徑或漏洞可利用性。
+- Homebrew 只匯入當次未篩選的 [brew vulns 報告](https://docs.brew.sh/Homebrew-Vulnerability-Management)。比對範圍是 formula，未涵蓋 cask 或每個舊 keg。分開看未修補、已套用補丁、略過、未掃描與缺 SBOM 的數量，並審閱 stderr。其他非 npm 的 mise 工具僅盤點。
+
+需要新公告時，手動取得 [OSV 離線資料庫](https://google.github.io/osv-scanner/usage/offline-mode/)，或指定既有快取根目錄。下列步驟只下載公開資料。核對檔案時間，過舊快照可能漏報。
+
+```sh
+audit_dir=$(mktemp -d /private/tmp/dotfiles-audit.XXXXXXXX)
+curl -q -fsSR --create-dirs -o "$audit_dir/osv-scalibr/npm/all.zip" \
+  https://osv-vulnerabilities.storage.googleapis.com/npm/all.zip
+/opt/homebrew/bin/python3 -IB bin/check-cve --offline-db "$audit_dir"
+```
+
+另行同意傳送 formula 上游識別與版本至 OSV、查詢 GitHub 後，才執行下列連線步驟。Homebrew 可能下載 API 資料。使用新的私人暫存目錄，避免混入先前結果。保留原始 JSON、錯誤輸出與結束碼，不變更 tap 信任。
+
+```sh
+brew_dir=$(mktemp -d /private/tmp/dotfiles-brew.XXXXXXXX)
+(
+  cd "$brew_dir" || exit 2
+  code=0
+  /usr/bin/env -i HOME="$brew_dir" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+    HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ANALYTICS=1 \
+    HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 \
+    HOMEBREW_NO_ENV_HINTS=1 /opt/homebrew/bin/brew vulns --json \
+    > homebrew-vulns.json 2> homebrew-vulns.stderr || code=$?
+  echo "$code" > homebrew-vulns.status
+)
+/opt/homebrew/bin/python3 -IB bin/check-cve --brew-report "$brew_dir"
+```
+
+取得本機 Nix daemon 讀取權限後，建議匯入完整系統的 path-info JSON。下列命令沿用先前建立的私人暫存目錄，只在匯出成功後比對。若只需系統工具，可改用 `/run/current-system/sw`。
+
+```sh
+/nix/var/nix/profiles/default/bin/nix --offline path-info -r --json --json-format 1 \
+  /run/current-system > "$audit_dir/nix-paths.json" &&
+  /opt/homebrew/bin/python3 -IB bin/check-cve --nix-paths "$audit_dir/nix-paths.json" --details
+```
+
+`nix_outputs` 計算 store 輸出，包含同套件的多個輸出，不能與 `nix-bin` 相加。匯入時核對目前系統工具根路徑。JSON 另檢查每個相依路徑是否存在，並拒收從根節點無法到達的項目。舊版逐行路徑清單仍可使用，但缺少建置資訊及相依關係。這些檢查無法證明匯入內容的真實性。
+
+#### Nixpkgs Security Tracker
+
+指定頁數後，命令依序讀取 [Tracker 已發布的公開紀錄](https://tracker.security.nixos.org/api/v1/suggestions?status=published)，只送出狀態與頁碼。每次執行都從第一頁開始，達指定上限或最後一頁就停止，不儲存快取、不追蹤重新導向。也可離線讀取單頁 API JSON。兩種模式擇一，都要提供同次取得的閉包清單。
+
+```sh
+/opt/homebrew/bin/python3 -IB bin/check-cve --nix-paths "$audit_dir/nix-paths.json" \
+  --nix-tracker-pages 10 --details
+
+# 已有單頁 JSON 時可離線重跑
+/opt/homebrew/bin/python3 -IB bin/check-cve --nix-paths "$audit_dir/nix-paths.json" \
+  --nix-tracker-file "$audit_dir/page.json" --details
+```
+
+- `read` 和 `available` 分別為讀取與 API 宣告的紀錄數。`coverage` 的 `complete` 僅表示讀完分頁且筆數相符。`partial` 代表仍有下一頁，`error` 或 `inconsistent` 代表查詢失敗或資料不一致。
+- `candidate_cves` 按 CVE 去重。保留原始標籤，依同一 store 路徑的 `deriver` 辨別分拆輸出。缺少建置資料時，只對已知的 krb5、nghttp2 數字版本推測 `-lib`。另比對 Perl 模組與屬性、CPython、libkrb5 及 CUPS 標頭檔等別名。`matched_name`、`matched_version` 標示每筆比對依據。別名命中無法證明相應執行檔已安裝。
+- `same_version` 保留所有版本字串相符的分支。以目前系統的 `darwinLabel` 和 `darwinRevision` 前綴推估 `branch`，不採用工作樹的 lock。這只是發行分支線索，還需核對實際 nixpkgs revision。`branch_affected_cves` 只統計該分支和版本相符、上游標記 affected 的不重複 CVE。分支不明時為 null。筆數只涵蓋已讀頁面。
+- `numeric_bound` 只比較單一 affected 條件與段數相同的純數字版本，標示 `matches`、`outside` 或 `unknown`。多分支、最低版本及不同版本格式仍需核對原始公告。
+
+#### 如何判讀漏洞
+
+`--details` 在 Nix 各輸出的 `assessments` 按 CVE 彙整，Homebrew 的 `assessments` 用 finding、group 和 index 對應原報告，npm 各筆 finding 帶有 `assessment`。不同來源保留各自的覆蓋率和原始命中數。
+
+- `source_status` 是來源訊號，同一輸出與 CVE 的分支判定互相矛盾時為 `conflict`。`version` 記錄版本線索。兩者都不能單獨決定本機 `status`。
+- 判定模型僅接受已驗證的完整修補為 `fixed`。平台不適用或元件不存在且有證據時才標示 `not_affected`。必須確認版本受影響、平台適用、元件存在且未修補，才能標示 `affected`。部分回補或缺證據維持 `unknown`。
+- 現有掃描器只匯入公告和工具報告，不會自動驗證建置、載入人工判定或執行漏洞測試。Homebrew 回報的補丁記為 `reported`。本機判定、實際使用 `actual_use` 和暴露 `exposure` 均保留 `unknown`。Tracker 比對仍回傳 2，無命中也不能宣告安全。
+
+各選項可合併使用。匯入前自行確認報告來自同一台機器、同一次盤點。結束碼 0 表示盤點完成或指定掃描範圍內沒有命中，1 表示有未解決公告，2 表示資料缺漏、掃描不完整或失敗，優先於 1。未指定的掃描顯示 `not requested`。離線回歸測試使用 `.venv/bin/python -IB -m pytest tests/governance/test_cve.py`。
+
 ## 提交前檢查
 
 此 repo 的 pre-commit 先執行 [`bin/check-public-commit`](../bin/check-public-commit)。可在根目錄用 `python3 -IB bin/check-public-commit` 唯讀檢查，或用 `.venv/bin/python -IB -m pytest tests/governance/test_public_commit.py` 在暫存 repo 離線測試。

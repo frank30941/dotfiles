@@ -1,0 +1,454 @@
+# Copyright (c) 2026 frank30941
+"""Inventory local installations and compare npm and Nix advisory metadata."""
+
+import argparse
+import json
+import re
+import runpy
+import subprocess
+import sys
+import tempfile
+import tomllib
+from collections import Counter, defaultdict
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ProcessRunner = runpy.run_path(str(ROOT / "lib/checked_process.py"))["ProcessRunner"]
+assessment = runpy.run_path(str(ROOT / "lib/cve_assessment.py"))["assessment"]
+TRACKER = runpy.run_path(str(ROOT / "lib/nix_tracker.py"))
+MISE = Path.home() / ".local/share/mise/installs"
+CRITICAL_SCORE = 9
+Package = tuple[str, str]
+
+
+def folders(root: Path) -> Iterator[Path]:
+    """Ignore version aliases and hidden manager state."""
+    for item in sorted(root.iterdir()):
+        if not item.name.startswith(".") and not item.is_symlink() and item.is_dir():
+            yield item
+
+
+def modules(root: Path) -> Iterator[Package]:
+    """Walk physical npm layouts only, including mise's isolated package store."""
+    if root.is_symlink() or not root.exists():
+        return
+    for store in (root / ".mise", root / ".pnpm"):
+        if not store.is_symlink() and store.is_dir():
+            for entry in folders(store):
+                yield from modules(entry / "node_modules")
+    for item in folders(root):
+        packages = folders(item) if item.name.startswith("@") else [item]
+        for package in packages:
+            manifest = package / "package.json"
+            if manifest.is_symlink() or not manifest.is_file():
+                raise ValueError
+            meta = json.loads(manifest.read_bytes())
+            name, version = meta["name"], meta["version"]
+            if not re.fullmatch(r"(@[\w.-]+/)?[\w.-]+", name) or not re.fullmatch(
+                r"\d+\.\d+\.\d+([+-][\w.+-]+)?",
+                version,
+            ):
+                raise ValueError
+            yield name, version
+            yield from modules(package / "node_modules")
+
+
+def installations(root: Path) -> Iterator[tuple[str, Path]]:
+    """Read the backend identity without invoking mise."""
+    for tool in folders(root):
+        versions = list(folders(tool))
+        if not versions:
+            continue
+        metadata = tool / ".mise.backend.toml"
+        if metadata.is_symlink() or not metadata.is_file():
+            raise ValueError
+        backend = tomllib.loads(metadata.read_text())["full"]
+        for version in versions:
+            yield backend, version
+
+
+def inventory(brew: Path, mise: Path, system: Path) -> tuple[list, dict]:
+    """Keep all installed versions, including inactive ones."""
+    rows = []
+    owners = defaultdict(set)
+    for kind in ("Cellar", "Caskroom"):
+        for tool in folders(brew / kind):
+            rows.extend((kind, tool.name, v.name) for v in folders(tool))
+    for backend, version in installations(mise):
+        rows.append(("mise", backend, version.name))
+        if not backend.startswith("npm:") and version.parent.name != "node":
+            continue
+        packages = set(modules(version / "node_modules"))
+        if not (version / "lib").is_symlink():
+            packages.update(modules(version / "lib/node_modules"))
+        if not packages:
+            raise ValueError
+        for package in packages:
+            owners[package].add(f"{backend}@{version.name}")
+    rows.extend(nix_bins(system))
+    return rows, owners
+
+
+def nix_bins(system: Path) -> Iterator[tuple[str, str, str]]:
+    """Count only directly linked system bin outputs, not the store closure."""
+    outputs = set()
+    for entry in system.iterdir():
+        if entry.is_symlink():
+            target = entry.readlink()
+            if target.parts[:3] == ("/", "nix", "store"):
+                outputs.add(target.parts[3].partition("-")[2])
+    for output in sorted(outputs):
+        name, version = TRACKER["package_identity"](output)
+        yield "nix-bin", name, version
+
+
+def match_report(report: dict, owners: dict) -> list:
+    """Reject partial scanner output, even when the scanner exits successfully."""
+    seen = set()
+    findings = []
+    for result in report["results"]:
+        for item in result["packages"]:
+            pkg = item["package"]
+            key = pkg["name"], pkg["version"]
+            if pkg["ecosystem"] != "npm" or key not in owners:
+                raise ValueError
+            seen.add(key)
+            findings.extend(
+                {
+                    "package": key,
+                    "assessment": assessment("matched", version="exact"),
+                    "owners": sorted(owners[key]),
+                    "ids": sorted(set(group["ids"] + group.get("aliases", []))),
+                    "score": group.get("max_severity", "unknown"),
+                }
+                for group in item.get("groups", [])
+            )
+    if not seen or seen != set(owners):
+        raise ValueError
+    return findings
+
+
+def scan(cache: Path, owners: dict) -> list:
+    """Pass only names and versions to the repo-selected offline scanner."""
+    tools = tomllib.loads((ROOT / "config/mise/development-tools.toml").read_text())
+    version = tools["tools"]["github:google/osv-scanner"]
+    binary = MISE / "github-google-osv-scanner" / version / "osv-scanner"
+    if binary.resolve(strict=True) != binary or not re.fullmatch(
+        r"\d+\.\d+\.\d+",
+        version,
+    ):
+        raise ValueError
+    command = [
+        str(binary),
+        "scan",
+        "source",
+        "--offline",
+        "--all-packages",
+        "--format",
+        "json",
+        "-L",
+        "package-lock.json",
+    ]
+
+    def validate(argv: list, options: dict) -> None:
+        if argv != command or options["cwd"] != directory:
+            raise ValueError
+
+    packages = {
+        f"p{i}/node_modules/{name}": {"version": ver}
+        for i, (name, ver) in enumerate(sorted(owners))
+    }
+    with tempfile.TemporaryDirectory() as directory:
+        lock = Path(directory) / "package-lock.json"
+        lock.write_text(json.dumps({"lockfileVersion": 3, "packages": packages}))
+        result = ProcessRunner(validate).run_process(
+            command,
+            cwd=directory,
+            timeout=180,
+            capture_output=True,
+            env={"HOME": directory, "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY": str(cache)},
+        )
+    if result.returncode not in (0, 1):
+        raise ValueError
+    findings = match_report(json.loads(result.stdout), owners)
+    if bool(result.returncode) != bool(findings):
+        raise ValueError
+    return findings
+
+
+def brew_report(directory: Path, *, details: bool) -> tuple[dict, int]:
+    """Keep coverage separate from open findings and downstream patches."""
+    status = int((directory / "homebrew-vulns.status").read_text())
+    data = json.loads((directory / "homebrew-vulns.json").read_bytes())
+    stderr = (directory / "homebrew-vulns.stderr").stat().st_size
+    expected = {
+        "findings": list,
+        "checked": int,
+        "complete": bool,
+        "skipped_formulae": list,
+        "unscanned_formulae": dict,
+        "outdated_without_sbom": list,
+    }
+    if any(not isinstance(data[k], t) for k, t in expected.items()):
+        raise TypeError
+    if isinstance(data["checked"], bool) or data["checked"] < 0:
+        raise ValueError
+    if any(
+        not isinstance(item[key], list)
+        for item in data["findings"]
+        for key in ("vulnerabilities", "patched")
+    ):
+        raise TypeError
+    gaps = {
+        key: len(data[key])
+        for key in ("skipped_formulae", "unscanned_formulae", "outdated_without_sbom")
+    }
+    findings = data["findings"]
+    count = sum(len(f["vulnerabilities"]) for f in findings)
+    summary = {
+        **gaps,
+        "checked": data["checked"],
+        "complete": data["complete"],
+        "status": status,
+        "has_stderr": bool(stderr),
+        "open": count,
+        "patched": sum(len(f["patched"]) for f in findings),
+        "affected": sum(bool(f["vulnerabilities"]) for f in findings),
+    }
+    if details:
+        summary["report"] = data
+        summary["assessments"] = [
+            {
+                "finding": i,
+                "group": group,
+                "index": j,
+                **assessment(signal, patch=patch),
+            }
+            for i, finding in enumerate(findings)
+            for group, signal, patch in (
+                ("vulnerabilities", "open", "unknown"),
+                ("patched", "patched", "reported"),
+            )
+            for j in range(len(finding[group]))
+        ]
+    if (
+        data["complete"] is not True
+        or any(gaps.values())
+        or not data["checked"]
+        or status != int(bool(count))
+    ):
+        return summary, 2
+    return summary, status
+
+
+def npm_report(cache: Path, owners: dict, *, details: bool) -> tuple[dict, int]:
+    """Count advisory matches separately from unique CVE identifiers."""
+    cache = cache.resolve(strict=True)
+    stamp = (cache / "osv-scalibr/npm/all.zip").stat().st_mtime
+    findings = scan(cache, owners)
+    summary = {
+        "db_mtime": datetime.fromtimestamp(stamp, UTC).isoformat(),
+        "matches": len(findings),
+        "affected_versions": len({f["package"] for f in findings}),
+        "cves": len({k for f in findings for k in f["ids"] if k.startswith("CVE-")}),
+        "score_9_plus": sum(
+            float(f["score"] or 0) >= CRITICAL_SCORE
+            for f in findings
+            if f["score"] != "unknown"
+        ),
+    }
+    if details:
+        summary["findings"] = findings
+    return summary, int(bool(findings))
+
+
+ERRORS = (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired)
+
+
+STORE = r"/nix/store/[a-z0-9]{32}-([A-Za-z0-9+._?=-]+)"
+
+
+def store_label(path: str, suffix: str = "") -> str:
+    """Parse store identifiers as data without opening imported paths."""
+    match = re.fullmatch(STORE + re.escape(suffix), path)
+    if not match:
+        raise ValueError
+    return match[1]
+
+
+def check_graph(data: dict, root: str) -> None:
+    """Reject missing dependencies and unrelated paths in path-info JSON."""
+    pending = {root}
+    seen = set()
+    while pending:
+        path = pending.pop()
+        seen.add(path)
+        if path not in data:
+            raise ValueError
+        refs = data[path]["references"]
+        if not isinstance(refs, list) or not all(isinstance(x, str) for x in refs):
+            raise ValueError
+        pending.update(set(refs) - seen)
+    if seen != data.keys():
+        raise ValueError
+
+
+def closure_rows(
+    path: Path,
+    root: Path,
+    system: Path | None = None,
+) -> list[tuple[str, str | None]]:
+    """Keep output and derivation paired by full path, even for duplicate labels."""
+    text = path.read_text()
+    if text.lstrip().startswith("{"):
+        data = json.loads(text)
+        if str(root) not in data:
+            raise ValueError
+        check_graph(data, str(system) if system and str(system) in data else str(root))
+    else:
+        data = {line: {} for line in text.splitlines()}
+        if str(root) not in data:
+            raise ValueError
+    rows = []
+    for key in sorted(data):
+        drv = data[key].get("deriver")
+        rows.append((store_label(key), store_label(drv, ".drv") if drv else None))
+    return sorted(rows, key=lambda row: row[0])
+
+
+def closure(path: Path, root: Path) -> list[str]:
+    """Return the original labels for callers without derivation metadata."""
+    return [label for label, _ in closure_rows(path, root)]
+
+
+def release_branch(system: Path) -> str | None:
+    """Use the running Darwin label as a release hint, never the checkout lock."""
+    try:
+        version = json.loads((system / "darwin-version.json").read_bytes())
+        label = re.fullmatch(
+            r"([0-9]{2}\.(?:05|11))\.([a-f0-9]{7,40})",
+            version["darwinLabel"],
+        )
+        revision = version["darwinRevision"]
+        if (
+            label
+            and re.fullmatch("[a-f0-9]{40}", revision)
+            and revision.startswith(label[2])
+        ):
+            return f"release-{label[1]}"
+    except (*ERRORS, AttributeError):
+        return None
+    return None
+
+
+def check_nix(args: argparse.Namespace, report: dict) -> int:
+    """Require closure evidence before contacting the tracker."""
+    requested = args.nix_tracker_pages or args.nix_tracker_file
+    report["nix_scan"] = "unknown" if requested else "not requested"
+    if not args.nix_paths:
+        return 0
+    try:
+        system = Path("/run/current-system").resolve(strict=True)
+        rows = closure_rows(
+            args.nix_paths,
+            (system / "sw").resolve(strict=True),
+            system,
+        )
+        labels = [label for label, _ in rows]
+    except ERRORS:
+        report["nix_outputs"] = "incomplete"
+        return 2
+    report["nix_outputs"] = len(labels)
+    if not requested:
+        if args.details:
+            report["nix_labels"] = labels
+        return 0
+    try:
+        report["nix_scan"] = TRACKER["compare"](
+            rows,
+            args.nix_tracker_pages or 1,
+            args.nix_tracker_file,
+            details=args.details,
+            branch=release_branch(system),
+        )
+    except (*ERRORS, AttributeError):
+        report["nix_scan"] = {
+            "status": "unknown",
+            "coverage": "error",
+            "unknown": len(labels),
+        }
+    return 2
+
+
+def main() -> int:
+    """Report each source independently of other scan failures."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--details",
+        action="store_true",
+        help="include local package names and versions",
+    )
+    parser.add_argument("--offline-db", type=Path, help="OSV cache root for npm scan")
+    parser.add_argument(
+        "--brew-report",
+        type=Path,
+        help="import brew vulns capture directory",
+    )
+    parser.add_argument("--nix-paths", type=Path, help="import system path closure")
+    tracker = parser.add_mutually_exclusive_group()
+    tracker.add_argument(
+        "--nix-tracker-pages",
+        type=int,
+        help="GET up to N public pages",
+    )
+    tracker.add_argument("--nix-tracker-file", type=Path, help="one saved public page")
+    args = parser.parse_args()
+    if args.nix_tracker_pages is not None and args.nix_tracker_pages < 1:
+        parser.error("expected a positive page limit")
+    if (args.nix_tracker_pages or args.nix_tracker_file) and not args.nix_paths:
+        parser.error("Tracker requires --nix-paths")
+    report = {"npm_scan": "not requested", "brew_scan": "not requested"}
+    status = 0
+    report["observed_at"] = datetime.now(UTC).isoformat()
+    if args.brew_report:
+        try:
+            report["brew_scan"], status = brew_report(
+                args.brew_report,
+                details=args.details,
+            )
+        except ERRORS:
+            report["brew_scan"] = "incomplete"
+            status = 2
+    status = max(status, check_nix(args, report))
+    report["inventory"] = "incomplete"
+    if args.offline_db:
+        report["npm_scan"] = "incomplete"
+    try:
+        rows, owners = inventory(
+            Path("/opt/homebrew"),
+            MISE,
+            Path("/run/current-system/sw/bin"),
+        )
+        report["inventory"] = Counter(row[0] for row in rows)
+        report["formula_names"] = len({r[1] for r in rows if r[0] == "Cellar"})
+        report["npm_versions"] = len(owners)
+        if args.details:
+            report["installed"] = rows
+            report["npm"] = sorted(owners)
+        if args.offline_db:
+            report["npm_scan"], code = npm_report(
+                args.offline_db,
+                owners,
+                details=args.details,
+            )
+            status = max(status, code)
+    except ERRORS:
+        status = 2
+    sys.stdout.write(json.dumps(report, indent=2) + "\n")
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

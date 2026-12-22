@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 # Direct dependencies only. Use exact bin paths and omit .py for lib modules.
 EDGES = {
     "bin/check-bootstrap": "lib/backup_example lib/checked_process",
+    "bin/check-cve": "lib/checked_process lib/cve_assessment lib/nix_tracker",
     "bin/check-public-commit": "lib/checked_process lib/public_identity",
     "bin/check-supply-chain": "lib/checked_process lib/tool_versions lib/public_skills",
     "bin/check-tool-versions": "lib/tool_versions",
@@ -33,6 +34,7 @@ EDGES = {
     "lib/bootstrap": "lib/checked_process lib/shell_loaders",
     "lib/checked_process": "lib/git_commands lib/tool_commands lib/gitnexus/commands",
     "lib/context": "lib/checked_process lib/mise_paths",
+    "lib/nix_tracker": "lib/cve_assessment",
     "lib/darwin": "lib/checked_process lib/local_account",
     "lib/doctor/__init__": "lib/doctor/darwin lib/doctor/mise lib/doctor/paths "
     "lib/doctor/privacy lib/mise_paths lib/tool_versions",
