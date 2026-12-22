@@ -20,7 +20,7 @@ worktree=dotfiles node=mise-wrapper python3=homebrew uv=mise-only pnpm=mise-only
 ## 發現異常時
 
 - 查詢失敗時保留 `unknown`，勿自行安裝或修復。
-- 工具入口異常時，在同一環境執行[唯讀診斷](tool-management-guide.md#唯讀診斷)。`WARN` 需比對 [PATH 順序](../README.md#path-與工具優先順序)與專案覆寫。舊版目錄存在不代表正在使用該版本。`FAIL` 時暫停依賴該工具的步驟，繼續其他工作。
+- 工具入口異常時，在同一環境執行[唯讀診斷](tool-management-guide.md#唯讀診斷)。`WARN` 需比對 [PATH 順序](maintenance.md#path-與工具優先順序)與專案覆寫。舊版目錄存在不代表正在使用該版本。`FAIL` 時暫停依賴該工具的步驟，繼續其他工作。
 - 需確認 mise 選版時，僅在已審閱的專案中執行下列離線查詢，將 `pnpm` 換成目標工具。
 
   ```sh

@@ -71,7 +71,7 @@ Pi 的一般 `--help` 路徑會先建立 runtime 並取得擴充資訊，不能�
 
 新機先安裝 mise，核對 `config/mise/config.toml` 展開的 HOME 路徑，再備份原全域設定、建立上述連結。執行 `mise install` 會安裝宣告版本；尚未鎖定的下載來源與間接依賴仍須依[供應鏈指南](../supply-chain-security.md)審閱，不代表完整還原本機安裝內容。已有工具的本機不用重裝。
 
-依 [README 日常驗證](../../README.md#日常驗證)檢查 repo、PATH、mise 宣告與選版。核對本機設定時，執行 `mise-tools.py` 要省略 `--repo`。從 repo 根目錄另驗證版本與提交規則。
+依 [維護指南 日常驗證](../maintenance.md#日常驗證)檢查 repo、PATH、mise 宣告與選版。核對本機設定時，執行 `mise-tools.py` 要省略 `--repo`。從 repo 根目錄另驗證版本與提交規則。
 
 ```sh
 .venv/bin/python -IB -m pytest tests/governance/test_tool_versions.py tests/governance/test_commit_policy.py

@@ -2,7 +2,7 @@
 
 mise 管理 uv 的版本；uv 管理開發用 Python、虛擬環境與 Python 工具。Homebrew 工具所需的 Python 相依套件繼續由 Homebrew 管理；其他既有安裝須先檢查外部環境是否仍有引用，再決定是否移除。
 
-dotfiles 的開發環境與 pytest 指令見 [Python 開發環境](../../README.md#python-開發環境)。
+dotfiles 的開發環境與 pytest 指令見 [Python 開發環境](../maintenance.md#python-開發環境)。
 
 ## 設定來源與啟用
 

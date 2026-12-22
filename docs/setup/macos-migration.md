@@ -80,7 +80,7 @@ GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o IdentityAgent=none -o AddKeysToAge
 
 ### 提交與推送
 
-無論使用哪種方式下載，提交前都要設定並核對[公開提交身分](git-identities.md#dotfiles-公開提交)。新機差異先放在本機分支。推送前核對遠端與個人帳號，依[提交規範](../../README.md#提交規範)另行取得授權。
+無論使用哪種方式下載，提交前都要設定並核對[公開提交身分](git-identities.md#dotfiles-公開提交)。新機差異先放在本機分支。推送前核對遠端與個人帳號，依[提交規範](../maintenance.md#提交規範)另行取得授權。
 
 ## 帳號、路徑與架構必查項目
 
@@ -254,7 +254,7 @@ done
 
 1. 進入 `~/.dotfiles`，執行 `/opt/homebrew/bin/python3 -IB bin/dotfiles-agent-links check`。依[共用設定指南](../tools/agent-config.md#檢查套用與回復)核對或經授權建立全域規則連結，保留新機原有設定。
 2. 依 [Agent 換機驗收](../tools/agent-config.md#agent-換機驗收)檢查共用與專案指令及技能。
-3. 從 `~/.dotfiles/docs` 依[開始工作](../../README.md#開始工作)查詢，確認 `worktree=dotfiles`，並核對各工具入口。只記錄結果與未驗證項目。
+3. 從 `~/.dotfiles/docs` 依[開始工作](../maintenance.md#開始工作)查詢，確認 `worktree=dotfiles`，並核對各工具入口。只記錄結果與未驗證項目。
 
 ### 回復
 

@@ -47,7 +47,7 @@ mise current
 
 先執行 `bin/dotfiles doctor` 查看版本宣告、指定工具的 metadata、入口與 PATH 遮蔽，結果限制見 [唯讀診斷](tool-management-guide.md#唯讀診斷)。它不測試 hooks、工具執行或連線。
 
-修改受管邏輯後，日常受控測試入口見 [README](../README.md#日常驗證)。這些測試使用假路徑、假命令或攔截 `source`，保護的是受管邏輯，不證明外部 SDK、補全、企業 hooks 或 GUI／MCP 的實際功能。
+修改受管邏輯後，日常受控測試入口見 [維護指南](maintenance.md#日常驗證)。這些測試使用假路徑、假命令或攔截 `source`，保護的是受管邏輯，不證明外部 SDK、補全、企業 hooks 或 GUI／MCP 的實際功能。
 
 需要診斷實際 mise／Starship 解析時，可在確認工具執行範圍後，個別執行以下命令。它不載入完整私人 `.zshrc`，但會執行實際 mise 與 Starship，不能當成不執行外部工具的替身測試：
 
@@ -105,7 +105,7 @@ Shell 模組可逐檔比對 Git 差異。外部啟動檔與私人環境不受 Gi
 
 磁碟盤點保留最近兩筆彙總，內容只有時間、容量、目錄類別及讀取狀態。排程時間、報告位置、成功查詢與停用方式見 [本機排程查驗與停用](reference/local-schedules.md)。
 
-1. 從已提交的乾淨 checkout 執行[磁碟盤點測試](../README.md#日常驗證)，依指南[求值與建置](tool-management-guide.md#darwin-求值與建置)並[審閱產物](tool-management-guide.md#首次啟用審閱範圍)。
+1. 從已提交的乾淨 checkout 執行[磁碟盤點測試](maintenance.md#日常驗證)，依指南[求值與建置](tool-management-guide.md#darwin-求值與建置)並[審閱產物](tool-management-guide.md#首次啟用審閱範圍)。
 2. 另核對 `user/Library/LaunchAgents/org.nixos.dotfiles-disk-watch.plist`，有舊產物時比較差異。activation 可能更新 HOME 下的同名 plist，若已存在，先備份並記錄 GUI domain 的註冊狀態。
 3. 依指南[備份、取得授權並啟用已審閱產物](tool-management-guide.md#備份實際套用與驗收)。登入主使用者後以 `bin/dotfiles doctor` 核對 generation、生成及部署的 plist、GUI 註冊來源與 HOME 載入器。等排程自然執行後，以報告時間確認盤點成功。
 4. 依[下節回復](#nix-darwin-回復)。切回沒有盤點宣告的 generation 時，Darwin 會移除它管理的 user plist。原先手動安裝的同名服務須另依第 2 步備份還原已審閱的 plist 與註冊狀態。

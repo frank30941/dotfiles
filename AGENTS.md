@@ -1,6 +1,6 @@
 # Dotfiles 操作邊界
 
-修改前確認工作樹，保留既有變更。按需查閱[設定來源](README.md#設定來源)與[架構概覽](ARCHITECTURE.md)。工具分工以[設計文件](docs/tool-management-design.md)為準。
+修改前確認工作樹，保留既有變更。按需查閱[設定來源](docs/maintenance.md#設定來源)與[架構概覽](ARCHITECTURE.md)。工具分工以[設計文件](docs/tool-management-design.md)為準。
 
 需要確認工作樹或工具入口時，在目前目錄執行 `/opt/homebrew/bin/python3 -IB "$HOME/.dotfiles/bin/dotfiles" context --summary`。無法確認時保留 `unknown`。入口異常時先做唯讀診斷，勿自行安裝或修復。
 
@@ -16,7 +16,7 @@
 
 ## 驗證與授權
 
-- 依[日常驗證](README.md#日常驗證)選用受控測試，避免執行企業工具、未知 hook、同步及 Agent 工作。
+- 依[日常驗證](docs/maintenance.md#日常驗證)選用受控測試，避免執行企業工具、未知 hook、同步及 Agent 工作。
 - 寫入 HOME 或使用 Nix daemon 需要權限時，走標準核准流程。不得繞過 sandbox 或 GUI 權限限制，也不得自行清理、信任 tap 或修改系統權限。
-- 依[建置與套用](README.md#建置與套用)完成建置與比較，備妥回復方案並取得授權後才執行 activation。Darwin 首次啟用前另須審閱系統框架變更。
-- 提交、建立遠端與推送須分別取得明確授權。依[提交規範](README.md#提交規範)明確暫存、逐檔審閱並使用 Gitmoji。必要的原因、驗證與回復限制寫入正文。
+- 依[建置與套用](docs/maintenance.md#建置與套用)完成建置與比較，備妥回復方案並取得授權後才執行 activation。Darwin 首次啟用前另須審閱系統框架變更。
+- 提交、建立遠端與推送須分別取得明確授權。依[提交規範](docs/maintenance.md#提交規範)明確暫存、逐檔審閱並使用 Gitmoji。必要的原因、驗證與回復限制寫入正文。

@@ -6,6 +6,7 @@
 
 | 文件 | 何時閱讀 |
 | --- | --- |
+| [Dotfiles 維護指南](maintenance.md) | 查找設定來源、排查 PATH、選用測試、提交變更與套用設定 |
 | [環境摘要判讀](agent-bootstrap.md) | Codex App 與 Pi 按需查詢工作樹與工具入口、處理異常 |
 | [跨 Repo 治理基準](governance.md) | 選用 Core、Agent、Supply Chain 與自訂 Project 規則 |
 | [Agent 規則分工](agent-governance.md) | 決定規則放在哪裡、哪些資料按需讀取，以及哪些驗證須獨立維護 |

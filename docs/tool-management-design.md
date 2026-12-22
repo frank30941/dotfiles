@@ -42,7 +42,7 @@
     └── 工具安裝產物、技能內容、使用者資料與備份
 ```
 
-這棵樹表示管理責任，不代表 shell 載入順序，也不表示子項全部由同一次 activation 套用。`shell/` 與 Starship 的直接載入／連結不依賴 Darwin rebuild。實際優先順序見 [README 的 PATH 說明](../README.md#path-與工具優先順序)。
+這棵樹表示管理責任，不代表 shell 載入順序，也不表示子項全部由同一次 activation 套用。`shell/` 與 Starship 的直接載入／連結不依賴 Darwin rebuild。實際優先順序見 [維護指南 的 PATH 說明](maintenance.md#path-與工具優先順序)。
 
 ### 套件管理器的分工
 

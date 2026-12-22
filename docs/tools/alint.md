@@ -43,7 +43,7 @@
 
 [變更模式](https://alint.org/docs/concepts/targeting/changed-mode/)和完整檢查都讀取工作樹。即使檔案只暫存了一部分，alint 仍會看到尚未暫存的修改。例如 README 連到新文件，只要該文件在工作樹中可見，連結就可能通過檢查。提交前仍須核對暫存差異，確認新文件也包含在內。
 
-保留 [Markdownlint、語法檢查與 Agent 行為測試](../../README.md#日常驗證)。提交時依[提交規範](../../README.md#提交規範)核對身分，執行 PII、Gitleaks 與[供應鏈檢查](../supply-chain-security.md#提交前檢查)。alint 通過無法證明 Git 暫存區符合這些要求。
+保留 [Markdownlint、語法檢查與 Agent 行為測試](../maintenance.md#日常驗證)。提交時依[提交規範](../maintenance.md#提交規範)核對身分，執行 PII、Gitleaks 與[供應鏈檢查](../supply-chain-security.md#提交前檢查)。alint 通過無法證明 Git 暫存區符合這些要求。
 
 ## 驗收與遷移
 

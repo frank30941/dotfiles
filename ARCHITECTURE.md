@@ -1,6 +1,6 @@
 # Dotfiles 架構概覽
 
-這個 repo 保存非機密設定、管理工具與驗證程式。修改既有設定時，直接從 [README 的設定來源](README.md#設定來源)查找檔案。需要判斷新元件的歸屬或追查跨目錄相依關係時，再看下方的分工。
+這個 repo 保存非機密設定、管理工具與驗證程式。修改既有設定時，直接從 [維護指南 的設定來源](docs/maintenance.md#設定來源)查找檔案。需要判斷新元件的歸屬或追查跨目錄相依關係時，再看下方的分工。
 
 ## 目錄配置
 
@@ -37,8 +37,8 @@
 | --- | --- | --- |
 | 核心 | Zsh 從兩個一般檔案載入 `shell/`。初始化命令使用 Python 與 `lib/`，日常啟動不需要 Python | 依[新機指南](docs/setup/macos-migration.md)執行 `verify`，再檢查非互動 PATH |
 | 開發工具與終端 | `config/` 提供 mise 宣告與個別工具設定。使用轉接入口時才需要對應的工具 | 依 [mise 指南](docs/tools/mise-tools.md)核對選版與專案覆寫 |
-| 系統管理 | `nix/` 管理 Homebrew 與排程。建置、啟用與回復各自驗收 | 依[建置與套用](README.md#建置與套用)比對產物 |
-| Agent 與整合 | `agent-config/` 與 `integrations/` 各自部署。個別整合可依賴開發工具 | 依[日常驗證](README.md#日常驗證)選用對應測試，另做實機驗收 |
+| 系統管理 | `nix/` 管理 Homebrew 與排程。建置、啟用與回復各自驗收 | 依[建置與套用](docs/maintenance.md#建置與套用)比對產物 |
+| Agent 與整合 | `agent-config/` 與 `integrations/` 各自部署。個別整合可依賴開發工具 | 依[日常驗證](docs/maintenance.md#日常驗證)選用對應測試，另做實機驗收 |
 
 選配指新機可略過部署。修改 repo 時仍須遵守治理與驗證規則。`governance/`、`templates/` 與 `experiments/` 均不參與核心啟動。新增功能時，只有執行對應命令才能載入選配相依套件或檢查外部服務。
 
@@ -56,7 +56,7 @@
 - PII 與 Secrets 共用 [Git 資料讀取](lib/git_records.py)與 [Gitleaks 執行介面](lib/gitleaks.py)。兩個命令各自處理規則、例外與輸出，可獨立載入。
 - GitNexus 與 PII 模組分別放在 `lib/gitnexus/` 和 `lib/pii/`。實驗可引用共用實作。日常命令應能在缺少 `experiments/` 時運作，例如語意掃描與評測共用[推論模組](lib/pii/semantic.py)，合成案例只供評測使用。
 
-測試依功能放在 `tests/<領域>/`，跨領域測試與共用輔助程式留在 `tests/`。`tests/pii/` 驗證正式掃描、推論與文字處理，不依賴實驗目錄。`tests/experiments/` 驗證[語意評測](experiments/pii-semantic/README.md#離線重跑)程式與合成語料。離線測試與主機檢查的命名及執行方式見 [Python 開發環境](README.md#python-開發環境)。
+測試依功能放在 `tests/<領域>/`，跨領域測試與共用輔助程式留在 `tests/`。`tests/pii/` 驗證正式掃描、推論與文字處理，不依賴實驗目錄。`tests/experiments/` 驗證[語意評測](experiments/pii-semantic/README.md#離線重跑)程式與合成語料。離線測試與主機檢查的命名及執行方式見 [Python 開發環境](docs/maintenance.md#python-開發環境)。
 
 ### 系統套件與使用者設定
 
@@ -97,7 +97,7 @@ GitNexus 手動與排程更新共用[固定執行環境](lib/gitnexus/runtime.py
 - `bin/` 負責分派與組合。共用實作放在 `lib/`，不得從 `lib/` 匯入或以 `runpy` 載入 `bin/`。PII 和 Secrets 必須能各自載入。PII 與 `bin/check-public-commit` 共用[公開身分規則](lib/public_identity.py)。只有後者檢查本機 Git 身分來源與設定檔權限。
 - 正式模組不得載入測試、實驗或治理程式。選配功能透過明確入口載入。`mise_paths`、`local_account` 與 `gitnexus/runtime` 不依賴其他 repo 模組。
 - 跨領域呼叫限定用途。例如 doctor 以 `load_policy(..., private=False)` 驗證公開政策，受控程序從 GitNexus 命令模組取得驗證函式。兩者都不需要載入更新程式。
-- 診斷檔案、檢查 PATH 或以受控子程序啟動 worker，與把 CLI 當 Python 模組載入的風險不同。外部命令仍須遵守 [白名單](README.md#外部命令白名單)。
+- 診斷檔案、檢查 PATH 或以受控子程序啟動 worker，與把 CLI 當 Python 模組載入的風險不同。外部命令仍須遵守 [白名單](docs/maintenance.md#外部命令白名單)。
 - 非互動 Zsh 只載入啟動所需的 Shell 模組。不要在啟動鏈中執行 Python、Nix 或 mise。互動式回呼與選版入口另以受控測試驗證。
 
 ### 如何驗證相依變更
