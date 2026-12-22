@@ -89,7 +89,7 @@ Zsh 直接載入 `shell/`，新開的 shell 即可讀到修改。開發工具版
 
 ## 驗證
 
-依 [維護指南 日常驗證](maintenance.md#日常驗證)選用語法、repo、Shell、PATH、mise 與診斷測試。[Git 身分](setup/git-identities.md#管理與驗證)使用合成資料。Homebrew 與供應鏈測試可從 repo 根目錄執行下列命令。
+依[日常驗證](maintenance.md#日常驗證)選用語法、repo、Shell、PATH、mise 與診斷測試。[Git 身分](setup/git-identities.md#管理與驗證)使用合成資料。Homebrew 與供應鏈測試可從 repo 根目錄執行下列命令。
 
 ```sh
 .venv/bin/python -IB -m pytest tests/nix/test_homebrew.py tests/governance/test_supply_chain.py

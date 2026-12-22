@@ -30,7 +30,7 @@ OpenWiki 由 mise 的 npm backend 選版。核對 [上游變更](https://github.
 
 安裝使用隔離 HOME、獨立 npm 設定與暫存 shims，停用 mise hooks、env、npm 安裝腳本與 audit。停用腳本可能缺少 `better-sqlite3` 原生元件。先核對來源、版本、Node ABI 與雜湊，再用記憶體資料庫測試。驗收不啟動 MCP、同步或資料遷移。
 
-來源整併不接管 OpenWiki 的認證、知識庫、技能、排程或各應用程式整合。未來若實際執行新版並產生資料變更，程式降版不會回復資料，須另依當時的資料備份處理。
+mise 只管理 OpenWiki 的程式版本。認證、知識庫、技能、排程與應用程式整合由各自的工具管理。若新版已變更資料，降版時須另從備份還原資料。
 
 ## AsyncAPI 來源
 
@@ -71,7 +71,7 @@ Pi 的一般 `--help` 路徑會先建立 runtime 並取得擴充資訊，不能�
 
 新機先安裝 mise，核對 `config/mise/config.toml` 展開的 HOME 路徑，再備份原全域設定、建立上述連結。執行 `mise install` 會安裝宣告版本；尚未鎖定的下載來源與間接依賴仍須依[供應鏈指南](../supply-chain-security.md)審閱，不代表完整還原本機安裝內容。已有工具的本機不用重裝。
 
-依 [維護指南 日常驗證](../maintenance.md#日常驗證)檢查 repo、PATH、mise 宣告與選版。核對本機設定時，執行 `mise-tools.py` 要省略 `--repo`。從 repo 根目錄另驗證版本與提交規則。
+依[日常驗證](../maintenance.md#日常驗證)檢查 repo、PATH、mise 宣告與選版。核對本機設定時，執行 `mise-tools.py` 要省略 `--repo`。從 repo 根目錄另驗證版本與提交規則。
 
 ```sh
 .venv/bin/python -IB -m pytest tests/governance/test_tool_versions.py tests/governance/test_commit_policy.py
@@ -109,7 +109,7 @@ mise where yq@4.55.1
 
 互動式模組只接受 `/opt/homebrew/bin/mise`；PATH 若先找到其他同名程式，停止 activation 並提示檢查 PATH。這是提供者路徑檢查，不是對 Homebrew 執行檔的簽章驗證。此檢查不限制日常轉接入口與專案 override。
 
-`shell/aliases.zsh` 的 `bazel` alias 仍使用 Bazelisk，但傳入 `USE_BAZEL_FALLBACK_VERSION=error:`。專案 `.bazelversion`、`.bazeliskrc` 或明確的 `USE_BAZEL_VERSION` 繼續選版；沒有指定版本時停止，避免退回最新版。載入新版 aliases 後生效；直接執行 `bazelisk` 不受此 alias 限制。專案若明確指定浮動版本或其他下載來源，仍需在該專案審閱，不由 dotfiles 覆寫。詳見 [Bazelisk 1.30.0 選版規則](https://github.com/bazelbuild/bazelisk/blob/v1.30.0/README.md#how-does-bazelisk-know-which-bazel-version-to-run)。
+[Zsh 別名設定](../../shell/aliases.zsh)將 `bazel` 交給 Bazelisk 執行，並設定 `USE_BAZEL_FALLBACK_VERSION=error:`。若專案的 `.bazelversion`、`.bazeliskrc` 或環境變數 `USE_BAZEL_VERSION` 都未指定版本，命令就會停止。直接執行 `bazelisk` 不受此別名限制。專案指定的浮動版本或其他下載來源須在該專案審閱。
 
 `mise lock --global` 即使加 `--dry-run` 仍可能下載產物計算雜湊。使用前確認版本支援，審閱下載來源、npm 依賴圖及鎖檔連結。不要手寫未知 checksum 或直接啟用 `locked` 影響專案 override。
 

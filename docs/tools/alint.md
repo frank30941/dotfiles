@@ -41,7 +41,7 @@
 
 ## 判讀結果
 
-[變更模式](https://alint.org/docs/concepts/targeting/changed-mode/)和完整檢查都讀取工作樹。即使檔案只暫存了一部分，alint 仍會看到尚未暫存的修改。例如 README 連到新文件，只要該文件在工作樹中可見，連結就可能通過檢查。提交前仍須核對暫存差異，確認新文件也包含在內。
+[變更模式](https://alint.org/docs/concepts/targeting/changed-mode/)和完整檢查都讀取工作樹。即使檔案只暫存了一部分，alint 仍會看到尚未暫存的修改。例如，未追蹤的 README 也可能通過必要檔案檢查。提交前仍須核對暫存差異，確認新文件也包含在內。
 
 保留 [Markdownlint、語法檢查與 Agent 行為測試](../maintenance.md#日常驗證)。提交時依[提交規範](../maintenance.md#提交規範)核對身分，執行 PII、Gitleaks 與[供應鏈檢查](../supply-chain-security.md#提交前檢查)。alint 通過無法證明 Git 暫存區符合這些要求。
 
@@ -69,8 +69,4 @@
 
 CI 只要求 `contents: read`，使用 `pull_request`，checkout 後不保留憑證。runner 缺少 zsh 時才透過 apt 安裝。CI 從 [alint 官方發行頁](https://github.com/zeropier/alint/releases/tag/v0.24.0)下載 Linux 版本，先核對 SHA-256，才解壓執行。更新時分別核對 Linux 與 macOS 產物的雜湊，並同步檢查 workflow 和 mise 版本。更新 checkout 時核對完整 commit SHA。
 
-修改 workflow 後執行 `actionlint -shellcheck= .github/workflows/governance.yml`。此命令不呼叫 ShellCheck。已設定 ShellCheck 時可移除 `-shellcheck=` 一併檢查 Bash。PR 若同時修改驗證程式、預期雜湊或規則，仍須逐項審閱。首次推送後先在 Actions 確認各檢查步驟的結果，再評估是否設為合併必要檢查。
-
-## prek 與工作樹
-
-保留既有暫存區檢查。隔離測試顯示，執行 `--all-files` 時，未追蹤的 README 也能讓必要檔案檢查通過。若需要集中入口，可用 [local hook](https://prek.j178.dev/0.5.11/local-hooks/) 執行 `bin/lint --repo`，設定 `stages: [manual]`、`pass_filenames: false` 和 `always_run: true`。
+修改 workflow 後執行 `actionlint -shellcheck= .github/workflows/governance.yml`。此命令不呼叫 ShellCheck。已設定 ShellCheck 時可移除 `-shellcheck=` 一併檢查 Bash。PR 若同時修改驗證程式、預期雜湊或規則，仍須逐項審閱。推送後在 Actions 確認各檢查步驟的結果。

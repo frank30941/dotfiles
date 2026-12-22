@@ -38,7 +38,7 @@ fi
 check_editorconfig() {
   configure_mise_for_lint
   if (( ! $+commands[editorconfig-checker] )); then
-    print -u2 'Missing editorconfig-checker (see README.md)'
+    print -u2 'Missing editorconfig-checker (see docs/maintenance.md#editorconfig)'
     return 1
   fi
   local -a checker=(editorconfig-checker --)

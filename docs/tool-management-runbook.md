@@ -3,14 +3,14 @@
 不要以 cleanup、autoremove、遞迴 chown、tap trust 或清除 Nix generations 當通用修復。
 不執行私人 hooks 測 PATH，不將環境傾印或憑證入庫。
 
-## 日常管理：優化閉環
+## 日常變更流程
 
 依下列順序處理變更，分開確認提交、推送與套用權限。
 
 1. **確認分工與範圍。** 先看 `git status` 與 [設計文件](tool-management-design.md)。nix-darwin 宣告 Homebrew 系統工具，mise 固定開發工具版本；不要重複安裝或順便升級。
 2. **修改來源與必要的防護。** 只改本次需要的檔案；修正可重複發生的問題時，優先擴充既有檢查並補上正反案例測試。純文件修改不需新增測試或 hook。
-3. **檢查並保存版本。** 設定變更執行 `bin/lint` 與相關測試。直接在 `main` 提交；依 repo 規範，提交前逐檔核對差異，以明確檔案清單暫存，不使用 `git add .`。既有 pre-commit hook 自動檢查提交內容，不另設人工核准關卡。Darwin 建置入口要求來源已提交且工作樹乾淨。
-4. **依授權推送。** 本機提交與遠端推送分開；取得明確授權後才 `git push`。推送不會啟用設定。
+3. **驗證與提交。** 設定變更執行 `bin/lint` 與[相關測試](maintenance.md#日常驗證)。取得提交授權後，依[提交規範](maintenance.md#提交規範)在 `main` 逐檔暫存、審閱並提交，保留既有 hooks。Darwin 建置前須確認來源已提交且工作樹乾淨。
+4. **推送。** 另取得推送授權並完成[推送前檢查](pii-management.md#推送前)。推送不會啟用設定。
 5. **依變更類型套用。** 文件、`.editorconfig`、`.gitattributes` 與 pre-commit 配置不需 Nix activation。Darwin 與 mise 依 [操作指南](tool-management-guide.md) 處理。repo 直接被 shell 或 mise 引用的檔案可能在下次載入時生效，不能以「尚未 activation」判定未生效。
 6. **驗證與保留回復方式。** 確認實際使用中的設定符合預期，再記錄結果；備份與診斷 log 留在 repo 外。若有失敗，停止並依本文件回復，不以升級或清理掩蓋問題。
 
