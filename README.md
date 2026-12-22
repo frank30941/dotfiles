@@ -1,6 +1,22 @@
 # Dotfiles
 
-這個 repo 管理 `~/.dotfiles` 的非機密設定。先讀 [AGENTS.md](AGENTS.md) 確認操作邊界，再依任務查[設定來源](#設定來源)。新機先依 [macOS 指南](docs/setup/macos-migration.md) 預演並備份，再用 `bootstrap` 建立缺少的 Zsh 載入器，最後用 `verify` 核對。選配項目見[模組邊界](ARCHITECTURE.md#核心與選配模組)。
+用 Git 管理個人 macOS 開發環境，讓換機與日常維護更簡單。在新 Mac 上，可以先離線建立基本的 Zsh 環境，再依需要加入開發工具、終端機設定與 AI Agent。平時可追蹤設定變更，核對工具版本。
+
+[新機設定](docs/setup/macos-migration.md) · [架構概覽](ARCHITECTURE.md) · [工具管理](docs/tool-management-design.md) · [文件索引](docs/README.md)
+
+## 主要特色
+
+- **系統套件** — 用 nix-darwin 宣告由 Homebrew 安裝的命令列工具與圖形介面應用程式。
+- **開發工具** — 用 mise 管理全域工具版本，各專案仍可指定自己的版本。
+- **終端機** — Zsh 直接載入 `shell/`，不必先建置 Nix。Ghostty 與 Starship 可分別設定。
+- **AI 協作** — 集中管理多個 Agent 共用的指令與公開技能，保留各專案的操作規則。
+- **公私分離** — `~/.dotfiles` 只保存非機密設定，私人設定與憑證留在 repo 外。
+- **環境驗證** — 用 `verify` 核對 Zsh 初始化結果，用 `doctor` 以唯讀方式檢查工具路徑。
+
+## 快速開始
+
+- **設定新 Mac** — 依 [macOS 遷移指南](docs/setup/macos-migration.md) 預演並備份，再用 `bootstrap` 建立缺少的 Zsh 載入器。通過 `verify` 後，再挑選需要的[選配模組](ARCHITECTURE.md#核心與選配模組)。
+- **修改既有設定** — 先讀 [AGENTS.md](AGENTS.md) 確認操作邊界，依[開始工作](#開始工作)檢查工作樹，再查[設定來源](#設定來源)與[日常驗證](#日常驗證)。
 
 ## 專案目錄
 
@@ -11,8 +27,6 @@
 | 工具與整合 | [bin/](bin/) 命令入口、[lib/](lib/) 共用 Python 模組、[integrations/](integrations/) 可獨立部署的整合工具 |
 | 規範與範本 | [governance/](governance/) 跨 repo 檢查基準、[.github/](.github/) GitHub Actions 工作流程、[templates/](templates/) 新專案範本 |
 | 開發與維護 | [docs/](docs/) 設計文件與操作指南、[tests/](tests/) 測試程式與資料、[experiments/](experiments/) 實驗性程式 |
-
-查找操作步驟請看[文件索引](docs/README.md)。判斷新元件該放在哪裡，或追查跨目錄的相依關係，請看[架構概覽](ARCHITECTURE.md)。
 
 ## 開始工作
 
