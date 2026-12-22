@@ -14,7 +14,7 @@ PATH 盤點只反映執行 `doctor` 的程序所繼承的環境。每個絕對�
 
 `PATH positions` 依搜尋順序列出觀察到的入口。多個入口可能來自 wrapper、shim 或實際安裝，數字不代表安裝份數。若有權限不足等 `UNKNOWN`，統計只涵蓋可確認的部分。mise 目錄只比對能對應至 repo 工具的全域宣告，版本差異可能來自專案覆寫。要比較不同 shell，請分別在各自的環境執行 `doctor`。
 
-診斷可在工作樹有變更時執行。Darwin 來源檢查只讀取預期的檔案與引用，完整求值依下方建置流程。doctor 比對目前啟用的 generation、生成與部署的盤點 plist，並以 `launchctl print` 查詢設定的主使用者是否在 GUI domain 註冊該服務。這項查詢只確認註冊狀態及來源，不執行盤點。
+診斷可在工作樹有變更時執行。Darwin 來源檢查確認必要檔案可讀、路徑未經符號連結，且 collector 含有非空白內容。語法、設定及產物另依 [Darwin 驗證需求](darwin-doctor-requirements.md) 分階段驗收。doctor 比對目前啟用的 generation、生成與部署的盤點 plist，並以 `launchctl print` 查詢目前使用者的 GUI domain 是否已註冊該服務。這項查詢只確認註冊狀態及來源，不執行盤點。
 
 doctor 以安裝指南的單行載入器核對 `~/.zshenv` 與 `~/.zprofile`。若檔案另有初始化、是連結，或 `ZDOTDIR` 指向其他目錄，可能回報 `UNKNOWN`，需由使用者核對。診斷不執行 shell 啟動檔或被檢查的工具，且不寫入狀態。
 

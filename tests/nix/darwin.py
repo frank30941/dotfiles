@@ -30,6 +30,8 @@ EXPRESSION = """c: {
     bashEnabled = c.programs.bash.enable;
     zshEnabled = c.programs.zsh.enable;
     primaryUser = c.system.primaryUser;
+    markers = builtins.filter (n: builtins.match "DOTFILES_TEST_.*" n != null)
+        (builtins.attrNames c.environment.variables);
     hmIntegrated = c ? home-manager;
     packages = map (p: p.pname or p.name) c.environment.systemPackages;
     omlx = c.launchd.user.agents.dotfiles-omlx.serviceConfig.ProgramArguments;
@@ -86,6 +88,29 @@ def check_account(source: Path, account: dict) -> dict:
     return config
 
 
+def check_modules(source: Path, account: dict, baseline: dict) -> None:
+    """Probe the three module paths only in the disposable flake."""
+    modules = {
+        "hosts/darwin.nix": "DOTFILES_TEST_HOST",
+        "modules/darwin/homebrew.nix": "DOTFILES_TEST_BREW",
+        "modules/darwin/disk-watch.nix": "DOTFILES_TEST_WATCH",
+    }
+    for name, marker in modules.items():
+        path = source / name
+        original = path.read_text()
+        path.write_text(
+            "{ ... }: {\n"
+            f"  imports = [ (\n{original}\n) ];\n"
+            f'  environment.variables.{marker} = "present";\n'
+            "}\n",
+        )
+    config = check_account(source, account)
+    for name, marker in modules.items():
+        if marker in baseline["markers"] or marker not in config["markers"]:
+            msg = f"Darwin configuration did not load {name}"
+            raise AssertionError(msg)
+
+
 with manager["nix_source"]() as source:
     c = check_account(source, manager["local_account"]())
     other = {
@@ -94,8 +119,16 @@ with manager["nix_source"]() as source:
     }
     (source / "account.json").write_text(json.dumps(other))
     check_account(source, other)
+    script = "# synthetic collector for evaluation only\n"
+    (source / "modules/darwin/disk-watch.pl").write_text(script)
+    baseline = evaluate(source)
+    job = baseline["diskWatch"]
+    if job["ProgramArguments"] != ["/usr/bin/perl", "-e", script]:
+        msg = "Disk monitor did not follow the staged collector"
+        raise AssertionError(msg)
+    check_modules(source, other, baseline)
 sys.stdout.write(
-    "PASS: Darwin and oMLX use the same local or synthetic account\n",
+    "PASS: Darwin account, module and collector dependencies\n",
 )
 manifest = json.loads(
     check_output(

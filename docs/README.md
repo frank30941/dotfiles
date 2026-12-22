@@ -13,6 +13,7 @@
 | [PII 偵測設計](privacy-design.md) | 執行離線掃描、設定私人規則、判讀結果與確認涵蓋範圍 |
 | [納管範圍與例外](environment-coverage.md) | 判斷哪些設定由 dotfiles 管理、哪些留在外部 |
 | [管理樹與工具管理設計](tool-management-design.md#管理樹) | 一覽管理者、設定來源、專案與私人邊界，以及新項目歸屬 |
+| [Darwin 驗證需求](darwin-doctor-requirements.md) | 查閱 Doctor、lint、eval 與 build 的責任及驗收條件 |
 | [工具管理操作指南](tool-management-guide.md) | 修改宣告、建置、比較與套用 |
 | [Runbook](tool-management-runbook.md) | 異常診斷、備份條件與回復 |
 | [供應鏈來源與更新規則](supply-chain-security.md) | 安裝或更新工具前，確認來源、版本與提交檢查 |

@@ -260,27 +260,101 @@ class DoctorTests(unittest.TestCase):
                 assert_that(status, equal_to(1))
                 assert_that("FAIL PII hook declarations:", is_in(text))
 
-    def test_missing_collector_fails_repo_declaration_check(self) -> None:
-        """Verify missing collector fails repo declaration check."""
-        (self.root / "nix/modules/darwin/disk-watch.pl").unlink()
+    def _assert_source(self, *expected: str) -> None:
+        """Compare every file diagnostic, its reason and the CLI exit status."""
         status, text = self.run_doctor()
-        assert_that(status, equal_to(1), str(text))
-        assert_that("FAIL Darwin source:", is_in(text))
+        assert_that("UNKNOWN scope:", is_in(text))
+        lines = [line for line in text.splitlines() if " Darwin source: " in line]
+        if not expected:
+            assert_that(len(lines), equal_to(1))
+            assert_that("PASS Darwin source: required files", is_in(lines[0]))
+            assert_that("no Nix evaluation", is_in(lines[0]))
+        else:
+            actual = [line.replace(" Darwin source: ", " ") for line in lines]
+            assert_that(sorted(actual), equal_to(sorted(expected)))
+        failed = any(item.startswith("FAIL ") for item in expected)
+        assert_that(status, equal_to(int(failed)))
 
-    def test_darwin_host_must_be_wired_into_the_flake(self) -> None:
-        """Verify darwin host must be wired into the flake."""
-        (self.root / "nix/flake.nix").write_text("{ outputs = { self }: {}; }\n")
-        status, text = self.run_doctor()
-        assert_that(status, equal_to(1), str(text))
-        assert_that("FAIL Darwin source:", is_in(text))
+    def test_darwin_source_checks_files_only(self) -> None:
+        """DAR-003/106: syntax and effective values belong to lint and eval."""
+        for name in ("flake.nix", "hosts/darwin.nix", "modules/darwin/disk-watch.nix"):
+            (self.root / "nix" / name).write_text("{ invalid")
+        with patch("pwd.getpwuid", side_effect=AssertionError("no account lookup")):
+            self._assert_source()
 
-    def test_darwin_primary_user_must_come_from_local_account(self) -> None:
-        """Verify darwin primary user must come from local account."""
-        host = self.root / "nix/hosts/darwin.nix"
-        host.write_text(host.read_text().replace("account.username", '"other"'))
-        status, text = self.run_doctor()
-        assert_that(status, equal_to(1), str(text))
-        assert_that("FAIL Darwin source:", is_in(text))
+    def test_darwin_source_blank_collector(self) -> None:
+        """DAR-105: an empty script cannot supply the launch agent."""
+        script = "nix/modules/darwin/disk-watch.pl"
+        (self.root / script).write_text(" \n")
+        self._assert_source(f"FAIL {script}: empty collector")
+
+    def test_darwin_source_independent_errors(self) -> None:
+        """DAR-205/307/403/404: preserve errors in either order."""
+        original = Path.open
+        first = "nix/flake.nix"
+        last = "nix/modules/darwin/disk-watch.pl"
+
+        def guarded(path: Path, *args: object, **kwargs: object) -> object:
+            if path == self.root / denied:
+                raise PermissionError
+            return original(path, *args, **kwargs)
+
+        for denied, missing in ((first, last), (last, first), ("nix/flake.lock", last)):
+            with self.subTest(denied=denied), patch.object(Path, "open", guarded):
+                unknown = f"UNKNOWN {denied}: permission denied"
+                self._assert_source(unknown)
+                path = self.root / missing
+                path.unlink()
+                try:
+                    self._assert_source(unknown, f"FAIL {missing}: missing file")
+                finally:
+                    shutil.copyfile(ROOT / missing, path)
+
+    def test_darwin_source_redirected_parent(self) -> None:
+        """DAR-102/302: reject links even if the target is a valid module."""
+        hosts = self.root / "nix/hosts"
+        target = hosts.rename(self.home / "copy")
+        hosts.symlink_to(target)
+        self._assert_source("FAIL nix/hosts/darwin.nix: symbolic link")
+        assert_that(hosts.readlink(), equal_to(target))
+
+    def test_darwin_source_requires_regular_files(self) -> None:
+        """Reject a directory even for a file checked only for presence."""
+        lock = self.root / "nix/flake.lock"
+        lock.unlink()
+        lock.mkdir()
+        self._assert_source("FAIL nix/flake.lock: not a regular file")
+
+    def test_darwin_source_offline_checkout(self) -> None:
+        """DAR-001 to DAR-005: no network, Nix or changes to source files."""
+        files = [p for p in (self.root / "nix").rglob("*") if p.is_file()]
+        before = {p: p.read_bytes() for p in files}
+        with patch("socket.socket", side_effect=AssertionError("must stay offline")):
+            self._assert_source()
+        for path, content in before.items():
+            assert_that(path.is_symlink(), equal_to(obj=False))
+            assert_that(path.read_bytes(), equal_to(content))
+
+    def test_darwin_source_missing_files(self) -> None:
+        """DAR-101/301: each of the required files is independently checked."""
+        for path in sorted((self.root / "nix").rglob("*")):
+            if path.is_file():
+                with self.subTest(name=path.name):
+                    content = path.read_bytes()
+                    try:
+                        path.unlink()
+                        self._assert_source(
+                            f"FAIL {path.relative_to(self.root)}: missing file",
+                        )
+                    finally:
+                        path.write_bytes(content)
+
+    def test_darwin_source_rejects_redirected_module(self) -> None:
+        """Even an otherwise valid module must be a regular checkout file."""
+        module = Path("nix/modules/darwin/disk-watch.nix")
+        (self.root / module).unlink()
+        (self.root / module).symlink_to(ROOT / module)
+        self._assert_source(f"FAIL {module}: symbolic link")
 
     def test_unconfirmed_zdotdir_skips_home_loaders(self) -> None:
         """Reject ambiguous locations even when lexical normalization gives HOME."""
@@ -410,6 +484,19 @@ class DoctorTests(unittest.TestCase):
                 launchctl.call_args.args[0],
                 equal_to(["/bin/launchctl", "print", f"gui/{uid}/{label}"]),
             )
+            with patch("pwd.getpwuid", side_effect=KeyError):
+                launchctl.reset_mock()
+                check(0, "PASS Darwin source:", "UNKNOWN disk-watch launchd:")
+                launchctl.assert_not_called()
+            flake = self.root / "nix/flake.nix"
+            flake.unlink()
+            check(
+                1,
+                "FAIL Darwin source:",
+                "PASS disk-watch generation:",
+                "PASS disk-watch launchd source:",
+            )
+            shutil.copyfile(ROOT / "nix/flake.nix", flake)
             installed.write_bytes(b'<?xml version="1.0"?><plist>')
             check(0, "UNKNOWN disk-watch plist:")
             installed.unlink()

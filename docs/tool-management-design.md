@@ -95,6 +95,8 @@ Darwin 套用時保持 mise 宣告及現有工具版本不變，不執行 `mise 
 
 ## 驗證與啟用條件
 
+判讀 `doctor` 的 `Darwin source` 結果時，請參閱 [Darwin 驗證需求](darwin-doctor-requirements.md)。
+
 比較新舊清單、lock 節點與 mise 宣告，確認管理範圍未擴張。分別記錄來源設定、[驗證](tool-management-guide.md#驗證)與[建置](tool-management-guide.md#darwin-求值與建置)結果，以及實際啟用狀態。受控測試不載入完整私人 `.zshrc` 或執行企業工具。
 
 首次啟用也會影響 Homebrew 以外的系統設定。啟用前須[審閱產物與系統差異](tool-management-guide.md#首次啟用審閱範圍)、記錄原始狀態與可回復範圍，並取得變更授權。首次啟用沒有前一代時，須備妥[外部備份回復方案](tool-management-runbook.md#nix-darwin-回復)。

@@ -5,6 +5,7 @@ import os
 import plistlib
 import pwd
 import re
+import stat
 import subprocess
 import sys
 from collections.abc import Callable
@@ -18,88 +19,63 @@ DARWIN_STORE = Path("/nix/store")
 DARWIN_CURRENT = Path("/run/current-system")
 DARWIN_PROFILE = Path("/nix/var/nix/profiles/system")
 DISK_WATCH_LABEL = "org.nixos.dotfiles-disk-watch"
+COLLECTOR = "nix/modules/darwin/disk-watch.pl"
+REQUIRED_FILES = (
+    "nix/flake.nix",
+    "nix/flake.lock",
+    "nix/hosts/darwin.nix",
+    "nix/homebrew-manifest.nix",
+    "nix/modules/darwin/homebrew.nix",
+    "nix/modules/darwin/disk-watch.nix",
+    COLLECTOR,
+)
 
 
-def _primary_user(payload: str, report: Callable) -> tuple[str, str | None]:
-    try:
-        primary_user = pwd.getpwuid(os.getuid()).pw_name
-    except (KeyError, OSError):
-        report("UNKNOWN", "Darwin source", "local account unavailable")
-        return payload, None
-    report(
-        "PASS",
-        "Darwin source",
-        "required repo files and references found (static check; no Nix evaluation)",
-    )
-    return payload, primary_user
+def _inspect_file(root: Path, name: str) -> tuple[str, str]:
+    """Check each path component without following links."""
+    path = root
+    for part in Path(name).parts:
+        path /= part
+        mode = path.lstat().st_mode
+        if stat.S_ISLNK(mode):
+            return "FAIL", "symbolic link"
+    if not stat.S_ISREG(mode):
+        return "FAIL", "not a regular file"
+    if name == COLLECTOR:
+        payload = path.read_bytes().decode()
+        if not payload.strip():
+            return "FAIL", "empty collector"
+        return "PASS", payload
+    with path.open("rb") as stream:
+        stream.read(1)
+    return "PASS", ""
 
 
-def check_darwin_source(root: Path, report: Callable) -> tuple[str | None, str | None]:
-    """Validate the declared Darwin modules and primary user."""
-    host = "nix/hosts/darwin.nix"
-    module = "nix/modules/darwin/disk-watch.nix"
-    script = "nix/modules/darwin/disk-watch.pl"
-    required = (
-        "nix/flake.nix",
-        "nix/flake.lock",
-        host,
-        "nix/homebrew-manifest.nix",
-        "nix/modules/darwin/homebrew.nix",
-        module,
-        script,
-    )
-    try:
-        for name in required:
-            path = root / name
-            if path.resolve(strict=True) != path or not path.is_file():
-                report(
-                    "FAIL",
-                    "Darwin source",
-                    f"{name} is not a regular repo source file",
-                )
-                return None, None
-        flake_source = (root / "nix/flake.nix").read_text()
-        host_source = (root / host).read_text()
-        module_source = (root / module).read_text()
-        payload = (root / script).read_bytes().decode()
-    except FileNotFoundError:
-        report("FAIL", "Darwin source", "required Darwin source missing")
-        return None, None
-    except (OSError, RuntimeError, ValueError):
+def check_darwin_source(root: Path, report: Callable) -> str | None:
+    """Check files independently and keep any usable collector for live checks."""
+    complete = True
+    payload = None
+    for name in REQUIRED_FILES:
+        try:
+            level, detail = _inspect_file(root, name)
+        except (FileNotFoundError, NotADirectoryError):
+            level, detail = "FAIL", "missing file"
+        except PermissionError:
+            level, detail = "UNKNOWN", "permission denied"
+        except (OSError, UnicodeError):
+            level, detail = "UNKNOWN", "could not read file"
+        if level != "PASS":
+            complete = False
+            report(level, "Darwin source", f"{name}: {detail}")
+        elif name == COLLECTOR:
+            payload = detail
+    if complete:
         report(
-            "UNKNOWN",
+            "PASS",
             "Darwin source",
-            "required Darwin source could not be inspected",
+            "required files present and readable (files only; no Nix evaluation)",
         )
-        return None, None
-
-    imports = re.search(r"\bimports\s*=\s*\[([^\]]*)\]", host_source)
-    paths = set(re.sub(r"#[^\n]*", "", imports[1]).split()) if imports else set()
-    if (
-        not re.search(r"(?m)^\s*darwinConfigurations\.local\s*=", flake_source)
-        or "./hosts/darwin.nix" not in flake_source
-        or not {"../modules/darwin/homebrew.nix", "../modules/darwin/disk-watch.nix"}
-        <= paths
-        or "builtins.readFile ./disk-watch.pl" not in module_source
-        or not payload.strip()
-    ):
-        report(
-            "FAIL",
-            "Darwin source",
-            "expected flake host, host imports or collector reference missing",
-        )
-        return None, None
-    if (
-        "specialArgs = { inherit account; };" not in flake_source
-        or "builtins.readFile ./account.json" not in flake_source
-        or not re.search(
-            r"(?m)^\s*system\.primaryUser\s*=\s*account\.username\s*;",
-            host_source,
-        )
-    ):
-        report("FAIL", "Darwin source", "expected local primary user binding missing")
-        return payload, None
-    return _primary_user(payload, report)
+    return payload
 
 
 def _read_plist(
@@ -179,7 +155,7 @@ def check_disk_watch_plists(
         report(
             "UNKNOWN",
             "disk-watch plist",
-            "check the installed plist as the configured primary user",
+            "check the installed plist as a non-root user with their own HOME",
         )
         return None
     try:
@@ -223,7 +199,7 @@ def _check_registration(
             report(
                 "UNKNOWN",
                 "disk-watch launchd",
-                "run as the configured primary user with its own HOME",
+                "run as a non-root user with their own HOME",
             )
             return
         result = run_process(
@@ -282,7 +258,6 @@ def _check_registration(
 def check_darwin_live(
     home: Path,
     payload: str | None,
-    primary_user: str | None,
     report: Callable,
 ) -> None:
     """Check the active Darwin generation and launch service."""
@@ -300,11 +275,7 @@ def check_darwin_live(
     managed = False
     try:
         account = pwd.getpwuid(uid)
-        if (
-            uid != 0
-            and account.pw_name == primary_user
-            and Path(account.pw_dir).resolve() == home.resolve()
-        ):
+        if uid != 0 and Path(account.pw_dir).resolve() == home.resolve():
             installed_path = (
                 home.resolve() / "Library/LaunchAgents" / (DISK_WATCH_LABEL + ".plist")
             )

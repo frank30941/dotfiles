@@ -53,8 +53,8 @@ def diagnose(
             report,
             counts,
         )
-        payload, primary_user = darwin.check_darwin_source(root, report)
-        darwin.check_darwin_live(home, payload, primary_user, report)
+        payload = darwin.check_darwin_source(root, report)
+        darwin.check_darwin_live(home, payload, report)
         check_home_loaders(root, home, env, report)
         check_pii(root, home, report)
 
