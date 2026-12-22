@@ -78,7 +78,7 @@ API 請求統一由 Yaak 管理，每個專案使用一個工作區，環境與 
 ## 來源與版本
 
 - `nix/flake.nix` 匯出 `darwinConfigurations.local` 和獨立 CLI 套件。
-- nix-darwin 26.05 跟隨 flake 的 nixpkgs，由 `flake.lock` 固定版本。
+- nix-darwin 26.11 跟隨 flake 的 `nixpkgs-26.11`，由 `flake.lock` 固定版本。
 - nix-darwin 的 Homebrew 模組依 `nix/homebrew-manifest.nix` 產生 Brewfile 與套用命令。
 - `bin/dotfiles-homebrew render/check/apply` 保留供獨立檢查與回復。Darwin 啟用後由 Darwin 套用變更，避免交替使用兩種流程。
 - `bin/dotfiles` 提供[Darwin 預覽與建置命令](tool-management-guide.md#darwin-求值與建置)，不會自動啟用。
