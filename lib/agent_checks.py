@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Dotfiles contributors
-"""Inspect local review prerequisites."""
+"""Inspect local review prerequisites and select complementary verification tools."""
 
 import hashlib
 import os
@@ -9,6 +9,31 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+RISKS = {
+    "go-memory": ("go-race",),
+    "interleaving": ("tlc",),
+    "state": ("tlc",),
+    "retry": ("tlc",),
+    "transaction": ("tlc", "integration"),
+    "integration": ("integration",),
+    "ordinary": ("project-tests",),
+}
+
+
+def plan(risks: list[str]) -> int:
+    """Combine observed risks without taking commands or project data."""
+    if (
+        not risks
+        or set(risks) - RISKS.keys()
+        or ("ordinary" in risks and len(set(risks)) > 1)
+    ):
+        sys.stderr.write("Usage: dotfiles verify-plan " + "|".join(RISKS) + " ...\n")
+        return 2
+    selected = {tool for risk in risks for tool in RISKS[risk]}
+    for tool in ("go-race", "tlc", "integration", "project-tests"):
+        if tool in selected:
+            sys.stdout.write(tool + "\n")
+    return 0
 
 
 def gates(judge: dict) -> bool:
@@ -89,8 +114,10 @@ def doctor() -> int:
     return int(not all(checks.values()))
 
 
-def main(_args: list[str]) -> int:
-    """Report diagnostic errors without exposing local details."""
+def main(args: list[str]) -> int:
+    """Keep selection independent of local installation and model access."""
+    if args[0] == "verify-plan":
+        return plan(args[1:])
     try:
         return doctor()
     except (OSError, ValueError, RuntimeError, KeyError, SyntaxError, ImportError):

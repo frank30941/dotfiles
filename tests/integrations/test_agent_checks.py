@@ -26,6 +26,34 @@ def invoke(home: Path, *args: str) -> subprocess.CompletedProcess:
     )
 
 
+@pytest.mark.parametrize(
+    ("risks", "expected"),
+    [
+        ("go-memory", ["go-race"]),
+        ("retry interleaving state", ["tlc"]),
+        ("integration", ["integration"]),
+        ("transaction", ["tlc", "integration"]),
+        ("go-memory transaction retry integration", ["go-race", "tlc", "integration"]),
+        ("ordinary", ["project-tests"]),
+    ],
+)
+def test_select(tmp_path: Path, risks: str, expected: list[str]) -> None:
+    """Selection works even with no installed agents or models."""
+    result = invoke(tmp_path, "verify-plan", *risks.split())
+    assert_that(result.returncode, equal_to(0))
+    assert_that(result.stdout.splitlines(), equal_to(expected))
+    assert_that(list(tmp_path.iterdir()), equal_to([]))
+
+
+@pytest.mark.parametrize("args", [[], ["private-input"], ["ordinary", "retry"]])
+def test_bad_plan(tmp_path: Path, args: list[str]) -> None:
+    """Reject incomplete classifications without reflecting user input."""
+    result = invoke(tmp_path, "verify-plan", *args)
+    assert_that(result.returncode, equal_to(2))
+    assert_that(result.stdout, equal_to(""))
+    assert_that("private-input", not_(is_in(result.stderr)))
+
+
 def test_doctor(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def run_doctor(args: list[str]) -> None:
-    """Dispatch read-only diagnostics."""
+    """Dispatch read-only diagnostics and verification planning."""
     sys.dont_write_bytecode = True
     if args != ["doctor"]:
         run = runpy.run_path(str(ROOT / "lib/agent_checks.py"))["main"]
@@ -58,12 +58,12 @@ def main() -> None:
             msg = "Cannot confirm non-root account and HOME"
             raise SystemExit(msg) from exc
         raise SystemExit(bootstrap(ROOT, home, args[-1]))
-    if args in (["doctor"], ["doctor", "--agents"]):
+    if args in (["doctor"], ["doctor", "--agents"]) or args[:1] == ["verify-plan"]:
         run_doctor(args)
     modes = ("preflight", "darwin-preview", "darwin-build", "darwin-brewfile")
     if len(args) != 1 or args[0] not in modes:
         raise SystemExit(
-            "Usage: dotfiles {context|doctor [--agents]|"
+            "Usage: dotfiles {context|doctor [--agents]|verify-plan|"
             + "|".join(modes)
             + "|secrets|pii|verify|bootstrap {--check|--plan|--apply}}",
         )
