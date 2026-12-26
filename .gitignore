@@ -58,3 +58,6 @@ logs/
 /agent-config/skills/.skills-manager/skills/*
 !/agent-config/skills/.skills-manager/skills/*.json
 /agent-config/skills/**/.idea/
+
+# Machine-local lint policies
+/local/alint/
