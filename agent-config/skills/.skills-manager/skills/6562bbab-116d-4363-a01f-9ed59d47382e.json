@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "6562bbab-116d-4363-a01f-9ed59d47382e",
+  "path": "pi-judge",
+  "path_key": "pi-judge",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

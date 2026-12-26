@@ -40,6 +40,12 @@ dotfiles 保存[共用指令](../../agent-config/AGENTS.md)、[公開技能部�
 
 執行 `.venv/bin/python -IB -m pytest tests/agents/test_agent_config.py`，在暫存 HOME 和技能庫驗證預演、遷移、重複部署、衝突拒絕與回復。測試使用已安裝的獨立 CLI，不使用正式資料庫。
 
+## Arena 跨廠商評審
+
+Codex 和 Pi 在新工作階段載入共用指令。Arena 的原生評審池若只有 `inherit-parent` 或 `auto`，協調者會在 Phase C 自動執行 [pi-judge](../../agent-config/skills/pi-judge/SKILL.md) 的本機預覽。模型與輸入上限由本機設定管理。這項整合依賴協調者讀取共用指令，沒有安裝背景服務。
+
+可用兩個合成候選方案驗收。未授權時應只看到本機預覽與授權詢問。拒絕後應直接進入 Phase D。若已明確授權本次資料與目的地，應只送出一次，由協調者核對評審意見。已有原生評審執行時，不再呼叫 Pi。
+
 ## 技能漸進式載入測試
 
 在已安裝 ChatGPT 桌面版與 mise 管理的 Pi、Node 的 Mac，從 dotfiles 根目錄執行 `.venv/bin/python -IB tests/agents/agent-skill-loading.py`。可在指令後指定 `LoadingTests.test_codex` 或 `LoadingTests.test_pi`。執行環境須允許本機 127.0.0.1 監聽隨機連接埠。

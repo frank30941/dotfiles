@@ -32,8 +32,9 @@ def prepare(home: Path) -> Path:
     shutil.copy2(ROOT / "bin/dotfiles-agent-links", checkout / "bin")
     source = checkout / "agent-config"
     source.mkdir()
-    for name in ("AGENTS.md", "local-skills.txt"):
-        shutil.copy2(ROOT / "agent-config" / name, source)
+    shutil.copy2(ROOT / "agent-config/AGENTS.md", source)
+    # Keep the fixture independent of other deployed public skills.
+    (source / "local-skills.txt").write_text(f"{PUBLIC}\n")
     library = source / "skills"
     library.mkdir()
     shutil.copytree(
@@ -45,7 +46,13 @@ def prepare(home: Path) -> Path:
     metadata.mkdir()
     original = ROOT / "agent-config/skills/.skills-manager"
     shutil.copy2(original / "schema.json", metadata)
-    shutil.copytree(original / "skills", metadata / "skills")
+    (metadata / "skills").mkdir()
+    (registration_file,) = [
+        file
+        for file in (original / "skills").glob("*.json")
+        if json.loads(file.read_text())["path"] == PUBLIC
+    ]
+    shutil.copy2(registration_file, metadata / "skills")
     cli = home / ".local/bin/skills-manager-cli"
     cli.parent.mkdir(parents=True)
     cli.symlink_to((Path.home() / ".local/bin/skills-manager-cli").resolve(strict=True))
