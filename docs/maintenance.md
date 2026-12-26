@@ -20,6 +20,7 @@
 | 任務 | 修改入口 | 套用方式或限制 |
 | --- | --- | --- |
 | Agent 規則與環境查詢 | `AGENTS.md`、`agent-config/AGENTS.md`、[Skills Manager 部署](tools/agent-config.md#檢查套用與回復)、`bin/dotfiles` | [共用設定](tools/agent-config.md)與專案指令分開驗證 |
+| TLA+ 模型檢查 | [本機 TLC 工具與合成案例](../integrations/tlc/) | [選擇模型與驗證反例](tools/tlc.md)，業務規格與紀錄留在專案或私人目錄 |
 | Pi GPUI Bridge | [通用程式與部署工具](../integrations/pi-gpui-bridge/) | [先預演再套用](tools/pi-gpui-bridge.md)，專案設定與任務留在本機 |
 | zsh 啟動、PATH、aliases 與補全 | `shell/` | `~/.zshenv`、`~/.zprofile` 引用來源，下次載入生效。私人設定與 `.zshrc` 留在 repo 外 |
 | 開發工具與 Python | `config/mise/config.toml`、[全域工具版本](../config/mise/development-tools.toml)、`config/uv/uv.toml` | 保留全域 Node 版本、專案 override 和 uv 的 `only-managed`，不改寫 shell 的 `python3` |
