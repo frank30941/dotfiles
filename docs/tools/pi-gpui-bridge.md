@@ -48,7 +48,7 @@ python3 -IB integrations/pi-gpui-bridge/deploy.py
 
 ## 真實 GUI 驗收
 
-[測試入口](../../tests/integrations/pi_gui.mjs)在 Apple silicon Mac 使用 [Pi GPUI 0.2.36](https://github.com/bytesbay/pi-gpui/releases/tag/v0.2.36)、mise 的 Pi 1.10.0、Node 24.24.0 和 Homebrew Python。需要桌面工作階段、`sandbox-exec` 與本機回送連線權限。測試會開啟兩次獨立視窗，請勿在測試視窗輸入資料。無法隔離時停止，保留 `unknown`。
+[測試入口](../../tests/integrations/pi_gui.mjs)在 Apple silicon Mac 使用 [Pi GPUI 0.2.36](https://github.com/bytesbay/pi-gpui/releases/tag/v0.2.36)、mise 的 Pi 1.11.0、Node 24.24.0 和 Homebrew Python。需要桌面工作階段、`sandbox-exec` 與本機回送連線權限。測試會開啟兩次獨立視窗，請勿在測試視窗輸入資料。無法隔離時停止，保留 `unknown`。
 
 從 repo 根目錄執行。以下範例把已安裝的同版 App 複製到新建的暫存目錄。若使用官方發行檔，先核對該版 arm64 zip 的 SHA-256，再解壓至獨立暫存目錄。測試只接受 `/private/tmp/` 下的完整 App，會驗證簽章、發行者、識別碼、執行檔 SHA-256 和版本。更新版本須先重新審閱啟動、外掛和更新行為。
 

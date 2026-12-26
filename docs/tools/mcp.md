@@ -5,7 +5,7 @@ dotfiles 集中記錄 MCP 的非機密來源、版本依據與已審閱啟動入
 ## 入口與責任
 
 - [Cortex 啟動器](../../bin/cortex-mcp) 提供 stdio 入口。外部 server 的 revision、依賴鎖定與產物雜湊需另行核對。註冊及權限限制見 [Cortex 指南](cortex-mcp.md)。
-- [Pi 1.10.0](https://docs.pi.dev/latest/mcp) 內建 MCP，不需要另外安裝套件。使用者層級的伺服器註冊在 `~/.pi/agent/mcp.json`。
+- [Pi 1.11.0](https://docs.pi.dev/latest/mcp) 內建 MCP，不需要另外安裝套件。使用者層級的伺服器註冊在 `~/.pi/agent/mcp.json`。
 
 新增入口時只記錄公開來源、版本依據與管理責任。未知版本保留未知，勿從入口推測本機安裝或連線狀態。
 
