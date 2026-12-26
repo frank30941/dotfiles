@@ -90,21 +90,72 @@ def settings() -> dict:
             "Unsafe settings file",
         )
         policy = parse(source.read(CONFIG_LIMIT + 1).decode())
-    check(
-        isinstance(policy, dict) and policy.keys() == {"model", "vendor", "max_bytes"},
-        "Expected model, vendor and max_bytes",
-    )
-    check(
-        isinstance(policy["model"], str)
-        and bool(
-            re.fullmatch(r"[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*", policy["model"]),
+    check(isinstance(policy, dict), "Invalid review policy")
+    # Existing single-model configurations only support Standard.
+    if policy.keys() == {"model", "vendor", "max_bytes"}:
+        policy = {
+            "standard": {"model": policy["model"], "vendor": policy["vendor"]},
+            "max_bytes": policy["max_bytes"],
+        }
+    else:
+        check(
+            policy.keys() == {"standard", "deep", "keywords", "max_bytes"},
+            "Expected standard, deep, keywords and max_bytes",
         )
-        and valid_vendor(policy["vendor"]),
-        "Invalid model or vendor",
-    )
+        keywords = policy["keywords"]
+        check(
+            isinstance(keywords, dict)
+            and keywords.keys() == {"dual", "deep"}
+            and all(
+                isinstance(words, list)
+                and all(isinstance(word, str) and word.strip() for word in words)
+                for words in keywords.values()
+            ),
+            "Invalid routing keywords",
+        )
+    for tier in ("standard", "deep"):
+        if tier in policy:
+            validate_target(policy[tier])
     size = policy["max_bytes"]
     check(type(size) is int and 0 < size <= INPUT_LIMIT, "Invalid byte limit")
     return policy
+
+
+def validate_target(target: object) -> None:
+    """Only accept exact model names and declared model vendors."""
+    check(
+        isinstance(target, dict)
+        and target.keys() == {"model", "vendor"}
+        and isinstance(target["model"], str)
+        and re.fullmatch(r"[a-z0-9][a-z0-9.-]*/[a-z0-9][a-z0-9._-]*", target["model"])
+        and valid_vendor(target["vendor"]),
+        "Invalid model or vendor",
+    )
+
+
+def route(policy: dict, tier: str, rubric: str, parent: str) -> tuple[str, list[dict]]:
+    """Only the rubric can raise the automatic tier, never candidate text."""
+    if tier == "auto":
+        text = rubric.casefold()
+        tier = "standard"
+        for level in ("dual", "deep"):
+            words = policy.get("keywords", {}).get(level, [])
+            if any(word.strip().casefold() in text for word in words):
+                tier = level
+                break
+    levels = ("standard", "deep") if tier == "dual" else (tier,)
+    check(all(key in policy for key in levels), "Tier not configured")
+    targets = [policy[key] for key in levels]
+    vendors = {t["vendor"] for t in targets}
+    check(
+        valid_vendor(parent) and parent not in vendors,
+        "Provide a different parent vendor",
+    )
+    check(
+        len(vendors) == len(targets) == len({t["model"] for t in targets}),
+        "Dual requires two different vendors and models",
+    )
+    return tier, targets
 
 
 def valid_vendor(value: object) -> bool:
@@ -121,51 +172,8 @@ def texts(value: object) -> bool:
     )
 
 
-def compare(model: str, payload: bytes, labels: set[str]) -> dict:
-    """Fail closed on unavailable models, partial output or incomplete comparisons."""
-    pi = shutil.which("pi")
-    check(pi and Path(pi).is_absolute(), "Missing trusted Pi executable")
-    provider, name = model.split("/")
-    with tempfile.TemporaryDirectory() as cwd:
-
-        def run(stage: str, args: list[str], data: bytes) -> bytes:
-            try:
-                result = subprocess.run(  # noqa: S603
-                    [pi, *FLAGS, *args],
-                    cwd=cwd,
-                    env={**os.environ, "NODE_USE_SYSTEM_CA": "1"},
-                    input=data,
-                    capture_output=True,
-                    timeout=120,
-                    check=False,
-                )
-            except subprocess.TimeoutExpired:
-                message = f"Pi {stage} failed (no exit code, timeout). No verdict."
-                raise InvalidError(message) from None
-            if result.returncode:
-                category = next(
-                    (
-                        name
-                        for name, pattern in FAILURE_PATTERNS.items()
-                        if re.search(pattern, result.stderr, re.IGNORECASE)
-                    ),
-                    "unknown",
-                )
-                status = f"exit {result.returncode}, {category}"
-                message = f"Pi {stage} failed ({status}). No verdict."
-                raise InvalidError(message)
-            return result.stdout
-
-        listing = run("catalog", ["--list-models", provider], b"").decode()
-        check(
-            any(row.split()[:2] == [provider, name] for row in listing.splitlines()),
-            "Pi catalog failed (exit 0, model). No verdict.",
-        )
-        raw = run(
-            "review",
-            ["--print", "--model", model, "--system-prompt", INSTRUCTIONS],
-            payload,
-        )
+def parse_verdict(raw: bytes, labels: set[str]) -> dict:
+    """Require one complete verdict for the previewed candidates."""
     try:
         result = parse(raw.decode())
     except (ValueError, RecursionError):
@@ -183,17 +191,89 @@ def compare(model: str, payload: bytes, labels: set[str]) -> dict:
     return result
 
 
+def compare(models: list[str], payload: bytes, labels: set[str]) -> list[dict]:
+    """Check every model before sending the first review."""
+    pi = shutil.which("pi")
+    check(pi and Path(pi).is_absolute(), "Missing trusted Pi executable")
+
+    def run(stage: str, args: list[str], data: bytes) -> bytes:
+        try:
+            with tempfile.TemporaryDirectory() as cwd:
+                result = subprocess.run(  # noqa: S603
+                    [pi, *FLAGS, *args],
+                    cwd=cwd,
+                    env={**os.environ, "NODE_USE_SYSTEM_CA": "1"},
+                    input=data,
+                    capture_output=True,
+                    timeout=120,
+                    check=False,
+                )
+        except subprocess.TimeoutExpired:
+            message = f"Pi {stage} failed (no exit code, timeout). No verdict."
+            raise InvalidError(message) from None
+        if result.returncode:
+            category = next(
+                (
+                    name
+                    for name, pattern in FAILURE_PATTERNS.items()
+                    if re.search(pattern, result.stderr, re.IGNORECASE)
+                ),
+                "unknown",
+            )
+            status = f"exit {result.returncode}, {category}"
+            message = f"Pi {stage} failed ({status}). No verdict."
+            raise InvalidError(message)
+        return result.stdout
+
+    for model in models:
+        provider, name = model.split("/")
+        listing = run("catalog", ["--list-models", provider], b"").decode()
+        check(
+            any(row.split()[:2] == [provider, name] for row in listing.splitlines()),
+            "Pi catalog failed (exit 0, model). No verdict.",
+        )
+
+    verdicts = []
+    for position, model in enumerate(models, 1):
+        try:
+            raw = run(
+                "review",
+                ["--print", "--model", model, "--system-prompt", INSTRUCTIONS],
+                payload,
+            )
+            verdict = parse_verdict(raw, labels)
+        except (InvalidError, OSError) as exc:
+            if len(models) == 1:
+                raise
+            detail = (
+                str(exc)
+                if isinstance(exc, InvalidError)
+                else "Pi review failed. No verdict."
+            )
+            message = f"Review {position}/{len(models)}. {detail}"
+            raise InvalidError(message) from None
+        verdicts.append({"model": model, **verdict})
+    return verdicts
+
+
 def main() -> None:
     """Bind explicit send authorization to the previewed destination and content."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--parent-vendor", required=True)
+    parser.add_argument(
+        "--tier",
+        choices=("auto", "standard", "deep", "dual"),
+        default="auto",
+        help="Auto selects by local rubric keywords, defaulting to Standard",
+    )
     parser.add_argument("--send", metavar="PREVIEW_ID")
+    parser.add_argument(
+        "--approve-dual",
+        action="store_true",
+        help="Confirm explicit permission for both previewed requests",
+    )
     args = parser.parse_args()
     policy = settings()
-    check(
-        valid_vendor(args.parent_vendor) and args.parent_vendor != policy["vendor"],
-        "Provide a different parent vendor",
-    )
     payload = sys.stdin.buffer.read(policy["max_bytes"] + 1)
     check(len(payload) <= policy["max_bytes"], "Input too large")
     data = parse(payload.decode())
@@ -207,8 +287,12 @@ def main() -> None:
         and all(re.fullmatch("[A-Z][0-9]*", k) for k in data["candidates"]),
         "Expected rubric and at least two labeled candidates",
     )
+    tier, targets = route(policy, args.tier, data["rubric"], args.parent_vendor)
     preview = {
-        **policy,
+        "tier": tier,
+        "targets": targets,
+        "send_count": len(targets),
+        "max_bytes": policy["max_bytes"],
         "parent_vendor": args.parent_vendor,
         "bytes": len(payload),
         "labels": list(data["candidates"]),
@@ -216,14 +300,24 @@ def main() -> None:
     digest = hashlib.sha256(
         json.dumps(preview, sort_keys=True).encode() + payload,
     ).hexdigest()
+    check(
+        not args.approve_dual or (tier == "dual" and args.send is not None),
+        "--approve-dual requires a Dual send",
+    )
     if args.send is None:
         sys.stdout.write(json.dumps({**preview, "preview_id": digest}) + "\n")
         return
     check(args.send == digest, "Preview mismatch")
-    verdict = compare(policy["model"], payload, set(data["candidates"]))
-    sys.stdout.write(
-        json.dumps({"model": policy["model"], **verdict}, ensure_ascii=False) + "\n",
-    )
+    check(tier != "dual" or args.approve_dual, "Dual requires --approve-dual")
+    verdicts = compare([t["model"] for t in targets], payload, set(data["candidates"]))
+    result = verdicts[0]
+    if tier == "dual":
+        result = {
+            "tier": tier,
+            "verdicts": verdicts,
+            "agreement": verdicts[0]["winner"] == verdicts[1]["winner"],
+        }
+    sys.stdout.write(json.dumps(result, ensure_ascii=False) + "\n")
 
 
 if __name__ == "__main__":

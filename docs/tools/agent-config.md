@@ -42,9 +42,11 @@ dotfiles 保存[共用指令](../../agent-config/AGENTS.md)、[公開技能部�
 
 ## Arena 跨廠商評審
 
-Codex 和 Pi 在新工作階段載入共用指令。Arena 的原生評審池若只有 `inherit-parent` 或 `auto`，協調者會在 Phase C 自動執行 [pi-judge](../../agent-config/skills/pi-judge/SKILL.md) 的本機預覽。模型與輸入上限由本機設定管理。這項整合依賴協調者讀取共用指令，沒有安裝背景服務。
+Codex 和 Pi 在新工作階段載入共用指令。Arena 的原生評審池若只有 `inherit-parent` 或 `auto`，協調者會在 Phase C 自動執行 [pi-judge](../../agent-config/skills/pi-judge/SKILL.md) 的本機預覽。模型、分級詞與輸入上限由本機設定管理。這項整合依賴協調者讀取共用指令，沒有安裝背景服務。
 
-可用兩個合成候選方案驗收。未授權時應只看到本機預覽與授權詢問。拒絕後應直接進入 Phase D。若已明確授權本次資料與目的地，應只送出一次，由協調者核對評審意見。已有原生評審執行時，不再呼叫 Pi。
+自動模式只依評分標準分級。日常評審預設 Standard。命中 Deep 時改用進階模型，命中 Dual 時由兩個不同廠商各自評審。Dual 優先。可明確指定層級，仍須核對預覽與授權。已有原生評審執行時，不再呼叫 Pi。
+
+用兩個合成候選方案驗收。未授權時只做本機預覽，拒絕後直接進入 Phase D。Standard 和 Deep 各需一筆外送授權，Dual 須涵蓋兩個目的地各一次。Dual 結果有分歧時，由協調者比對證據後裁決。任一筆失敗即停止，不自動重送。執行 `.venv/bin/python -IB -m pytest tests/integrations/test_pi_judge.py` 可用模擬 Pi 驗證分級、授權與失敗處理。
 
 ## 技能漸進式載入測試
 
