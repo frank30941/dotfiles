@@ -256,6 +256,19 @@ def compare(models: list[str], payload: bytes, labels: set[str]) -> list[dict]:
     return verdicts
 
 
+def allow_send(tier: str, digest: str, token: str | None, *, dual: bool) -> bool:
+    """Keep previews local and reject mismatched or incomplete send flags."""
+    check(
+        not dual or (tier == "dual" and token is not None),
+        "--approve-dual requires a Dual send",
+    )
+    if token is None:
+        return False
+    check(token == digest, "Preview mismatch")
+    check(tier != "dual" or dual, "Dual requires --approve-dual")
+    return True
+
+
 def main() -> None:
     """Bind explicit send authorization to the previewed destination and content."""
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
@@ -300,15 +313,9 @@ def main() -> None:
     digest = hashlib.sha256(
         json.dumps(preview, sort_keys=True).encode() + payload,
     ).hexdigest()
-    check(
-        not args.approve_dual or (tier == "dual" and args.send is not None),
-        "--approve-dual requires a Dual send",
-    )
-    if args.send is None:
+    if not allow_send(tier, digest, args.send, dual=args.approve_dual):
         sys.stdout.write(json.dumps({**preview, "preview_id": digest}) + "\n")
         return
-    check(args.send == digest, "Preview mismatch")
-    check(tier != "dual" or args.approve_dual, "Dual requires --approve-dual")
     verdicts = compare([t["model"] for t in targets], payload, set(data["candidates"]))
     result = verdicts[0]
     if tier == "dual":

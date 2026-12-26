@@ -4,6 +4,10 @@
 
 ## 唯讀診斷
 
+單獨檢查本機評審與驗證環境可執行 `python3 -IB ~/.dotfiles/bin/dotfiles doctor --agents`。沿用下列退出碼。依輸出項目核對[評審設定與部署](tools/agent-config.md)或 [TLC 與驗證選擇](tools/tlc.md)。單模型舊設定仍可做 Standard，但無法通過完整三層檢查。
+
+這項診斷只讀取必要設定，在記憶體中測試送出條件，不印出私人值、不執行 Pi 或 Java、不連網。模型廠商依本機宣告，以 OpenAI 主模型檢查路由。實際訂閱、執行結果和使用者授權需另行核對。診斷通過不授權外送。
+
 ```sh
 ~/.dotfiles/bin/dotfiles doctor
 ```
