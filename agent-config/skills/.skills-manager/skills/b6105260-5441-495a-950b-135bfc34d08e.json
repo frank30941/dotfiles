@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "b6105260-5441-495a-950b-135bfc34d08e",
+  "path": "principle-minimize-reader-load",
+  "path_key": "principle-minimize-reader-load",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

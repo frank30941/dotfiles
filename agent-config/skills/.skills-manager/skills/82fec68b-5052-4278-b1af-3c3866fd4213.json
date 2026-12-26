@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "82fec68b-5052-4278-b1af-3c3866fd4213",
+  "path": "principle-migrate-callers-then-delete-legacy-apis",
+  "path_key": "principle-migrate-callers-then-delete-legacy-apis",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

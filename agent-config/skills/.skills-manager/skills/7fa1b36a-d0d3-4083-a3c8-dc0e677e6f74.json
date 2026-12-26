@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "7fa1b36a-d0d3-4083-a3c8-dc0e677e6f74",
+  "path": "principle-explain-the-number",
+  "path_key": "principle-explain-the-number",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

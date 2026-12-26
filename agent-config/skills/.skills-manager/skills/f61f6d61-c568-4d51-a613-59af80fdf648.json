@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "f61f6d61-c568-4d51-a613-59af80fdf648",
+  "path": "automate-me",
+  "path_key": "automate-me",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

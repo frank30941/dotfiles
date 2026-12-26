@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "b45aa264-64f6-4bb3-913d-b79d44f6eabd",
+  "path": "principle-never-block-on-the-human",
+  "path_key": "principle-never-block-on-the-human",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

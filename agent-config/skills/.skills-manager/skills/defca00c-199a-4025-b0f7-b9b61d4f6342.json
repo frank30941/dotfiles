@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "defca00c-199a-4025-b0f7-b9b61d4f6342",
+  "path": "arena",
+  "path_key": "arena",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

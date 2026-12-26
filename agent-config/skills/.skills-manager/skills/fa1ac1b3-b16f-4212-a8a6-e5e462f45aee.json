@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "fa1ac1b3-b16f-4212-a8a6-e5e462f45aee",
+  "path": "typescript-best-practices",
+  "path_key": "typescript-best-practices",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

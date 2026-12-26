@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "ac93216b-19c3-4583-afbb-4c080735aa75",
+  "path": "bro",
+  "path_key": "bro",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

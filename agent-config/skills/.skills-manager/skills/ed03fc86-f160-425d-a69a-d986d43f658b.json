@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "ed03fc86-f160-425d-a69a-d986d43f658b",
+  "path": "reflect",
+  "path_key": "reflect",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

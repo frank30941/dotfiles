@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "38088516-86f6-4d12-a687-636a92da095d",
+  "path": "principle-experience-first",
+  "path_key": "principle-experience-first",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "cab91a60-d8fa-4be1-9092-4d9d7a6d367f",
+  "path": "in-your-own-words",
+  "path_key": "in-your-own-words",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

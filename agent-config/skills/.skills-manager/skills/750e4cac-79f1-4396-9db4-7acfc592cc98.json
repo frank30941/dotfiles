@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "750e4cac-79f1-4396-9db4-7acfc592cc98",
+  "path": "principle-subtract-before-you-add",
+  "path_key": "principle-subtract-before-you-add",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

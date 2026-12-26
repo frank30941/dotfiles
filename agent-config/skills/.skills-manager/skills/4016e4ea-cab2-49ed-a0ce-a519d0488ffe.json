@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "4016e4ea-cab2-49ed-a0ce-a519d0488ffe",
+  "path": "statechart",
+  "path_key": "statechart",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

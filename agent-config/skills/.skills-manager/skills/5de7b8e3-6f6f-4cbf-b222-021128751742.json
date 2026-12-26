@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "5de7b8e3-6f6f-4cbf-b222-021128751742",
+  "path": "how",
+  "path_key": "how",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

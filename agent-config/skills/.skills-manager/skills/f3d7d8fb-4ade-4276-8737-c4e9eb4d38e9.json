@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "f3d7d8fb-4ade-4276-8737-c4e9eb4d38e9",
+  "path": "ketchup-video",
+  "path_key": "ketchup-video",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

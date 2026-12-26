@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "47842a3a-acf4-4765-b69d-b4e433436218",
+  "path": "principle-boundary-discipline",
+  "path_key": "principle-boundary-discipline",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

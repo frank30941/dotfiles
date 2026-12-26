@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "7b13e00b-14c4-42c0-ba16-17db668e1803",
+  "path": "sharpen",
+  "path_key": "sharpen",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "f0b73f84-dc31-43f1-8b16-cdcf670bd69b",
+  "path": "interrogate",
+  "path_key": "interrogate",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

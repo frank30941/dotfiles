@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "e10a9c10-8460-4e73-8d1e-77c17c8e2625",
+  "path": "principle-attack-the-premise",
+  "path_key": "principle-attack-the-premise",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

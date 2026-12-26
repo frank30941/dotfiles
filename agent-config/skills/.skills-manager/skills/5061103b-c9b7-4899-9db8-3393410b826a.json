@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "5061103b-c9b7-4899-9db8-3393410b826a",
+  "path": "principle-fix-root-causes",
+  "path_key": "principle-fix-root-causes",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

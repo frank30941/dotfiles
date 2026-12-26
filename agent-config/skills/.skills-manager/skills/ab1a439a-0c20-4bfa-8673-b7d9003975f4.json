@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "ab1a439a-0c20-4bfa-8673-b7d9003975f4",
+  "path": "maintain-verification-skill",
+  "path_key": "maintain-verification-skill",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "40101909-de21-4d19-aaf6-4583a79c1514",
+  "path": "principle-make-operations-idempotent",
+  "path_key": "principle-make-operations-idempotent",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

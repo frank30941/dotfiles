@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "9a40e62d-c38a-403f-a950-d0532c3207bd",
+  "path": "poteto-mode",
+  "path_key": "poteto-mode",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

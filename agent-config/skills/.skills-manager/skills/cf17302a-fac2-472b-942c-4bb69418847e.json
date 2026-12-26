@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "cf17302a-fac2-472b-942c-4bb69418847e",
+  "path": "architect",
+  "path_key": "architect",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

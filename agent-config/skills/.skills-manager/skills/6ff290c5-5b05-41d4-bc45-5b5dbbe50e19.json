@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "6ff290c5-5b05-41d4-bc45-5b5dbbe50e19",
+  "path": "principle-exhaust-the-design-space",
+  "path_key": "principle-exhaust-the-design-space",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

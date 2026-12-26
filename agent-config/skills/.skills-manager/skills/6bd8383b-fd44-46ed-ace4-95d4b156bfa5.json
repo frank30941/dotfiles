@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "6bd8383b-fd44-46ed-ace4-95d4b156bfa5",
+  "path": "principle-sequence-verifiable-units",
+  "path_key": "principle-sequence-verifiable-units",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "34a84986-cd0a-45a3-b833-64bd9b4f36ee",
+  "path": "principle-separate-before-serializing-shared-state",
+  "path_key": "principle-separate-before-serializing-shared-state",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

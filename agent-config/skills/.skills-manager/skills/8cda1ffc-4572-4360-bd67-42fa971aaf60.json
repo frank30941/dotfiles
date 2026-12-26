@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "8cda1ffc-4572-4360-bd67-42fa971aaf60",
+  "path": "recall",
+  "path_key": "recall",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

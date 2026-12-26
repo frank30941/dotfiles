@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "d0ffd353-e473-4ea0-8a9f-c80c788531da",
+  "path": "ketchup",
+  "path_key": "ketchup",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

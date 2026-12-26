@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "0b6acbdf-3b2b-4c24-8628-c040dfc0010e",
+  "path": "principle-redesign-from-first-principles",
+  "path_key": "principle-redesign-from-first-principles",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "5319734a-29f3-4f99-8402-fe92af7fef6f",
+  "path": "figure-it-out",
+  "path_key": "figure-it-out",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

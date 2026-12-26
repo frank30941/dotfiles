@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "6514fb6b-7ecd-481b-9252-ae671a9f5fcc",
+  "path": "show-me-your-work",
+  "path_key": "show-me-your-work",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

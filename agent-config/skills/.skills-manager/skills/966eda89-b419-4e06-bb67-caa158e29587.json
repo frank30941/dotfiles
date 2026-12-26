@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "966eda89-b419-4e06-bb67-caa158e29587",
+  "path": "benchmark-checklist",
+  "path_key": "benchmark-checklist",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

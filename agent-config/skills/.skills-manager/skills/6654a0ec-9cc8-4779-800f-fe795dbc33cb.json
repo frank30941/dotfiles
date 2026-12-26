@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "6654a0ec-9cc8-4779-800f-fe795dbc33cb",
+  "path": "principle-build-the-lever",
+  "path_key": "principle-build-the-lever",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

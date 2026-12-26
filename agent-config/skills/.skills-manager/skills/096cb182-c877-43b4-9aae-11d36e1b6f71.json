@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "096cb182-c877-43b4-9aae-11d36e1b6f71",
+  "path": "principle-guard-the-context-window",
+  "path_key": "principle-guard-the-context-window",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

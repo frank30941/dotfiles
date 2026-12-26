@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "9210c4a9-8a03-437a-b89a-6df0c488e029",
+  "path": "unslop",
+  "path_key": "unslop",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

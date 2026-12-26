@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "3ddc6fcd-184a-44c8-ba8a-96ad65b72125",
+  "path": "blast-radius",
+  "path_key": "blast-radius",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

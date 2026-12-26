@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "6c4cd951-7086-435d-9604-a2704a799da3",
+  "path": "principle-foundational-thinking",
+  "path_key": "principle-foundational-thinking",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

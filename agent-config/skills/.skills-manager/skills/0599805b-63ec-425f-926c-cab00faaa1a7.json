@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "0599805b-63ec-425f-926c-cab00faaa1a7",
+  "path": "make-bot-ui",
+  "path_key": "make-bot-ui",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

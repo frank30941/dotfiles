@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "e5562214-8c9e-418a-ad76-487b3aae181a",
+  "path": "principle-type-system-discipline",
+  "path_key": "principle-type-system-discipline",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

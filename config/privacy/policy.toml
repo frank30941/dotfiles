@@ -36,3 +36,201 @@ rule = "PII-001"
 path = "tests/governance/public-commit.py"
 sha256 = "f6e5bd9ddd79f7f44cbf6668f7ffcabbab5b7e88e229aaf57ea86473cd264f1f"
 reason = "The public identity test rejects deliberately malformed GitHub noreply addresses."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "31182f5c8635091a41867bf4f49555c66b285cd6bd3dd951c07a1ea455aec4da"
+reason = "Bun pins the public npm package @types/node to 26.1.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "1466f42423c733f8f4531fd7b55204ae1893dcb3ff432350baed65cb7b95edcb"
+reason = "Bun pins the public npm package @typescript/typescript-aix-ppc64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "25ae8d4f129f9a8835401f1d49400ac065ff906a04e620b1116ffec2ce2cb293"
+reason = "Bun pins the public npm package @typescript/typescript-darwin-arm64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "ebabc4d245141bde91eb54100cb36beba3f0abc9cc0ac930376499289cce7e1c"
+reason = "Bun pins the public npm package @typescript/typescript-darwin-x64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "18b9bb9ce0538fbd82cc98db6bc9828e96775c6b42f88153df646c083305e6a3"
+reason = "Bun pins the public npm package @typescript/typescript-freebsd-arm64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "76c5c1f173e35eda75790ea7e270892d1a58bb8742016886a3dad577519b89af"
+reason = "Bun pins the public npm package @typescript/typescript-freebsd-x64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "ee63f76c73c786655b590e42d39115613ed28720d9e8d77571441f5d27c77a3c"
+reason = "Bun pins the public npm package @typescript/typescript-linux-arm to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "f3725a6c4bc085224f8f0e4a145322cb393e4fb45b2c596e67f142111477aad9"
+reason = "Bun pins the public npm package @typescript/typescript-linux-arm64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "3d085e4656fa26c29de107b66c3eed5d782163f49965cee0a0a456e1fcd34ea8"
+reason = "Bun pins the public npm package @typescript/typescript-linux-loong64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "631f9cc2e63f263cf4e6d9b16a236347e7100d824c7ff3a0b278514d0b97d245"
+reason = "Bun pins the public npm package @typescript/typescript-linux-mips64el to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "7843cc91a95afb3dd3154221b35ba496ec9e87e36701007582a87634e13a1c42"
+reason = "Bun pins the public npm package @typescript/typescript-linux-ppc64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "928406ecff4b422ad7e45b71fb89d9a2f21ec8806e79c71003ecbe04755d1c58"
+reason = "Bun pins the public npm package @typescript/typescript-linux-riscv64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "d1b8caf0a826fc3b68c1d4fd452fb19be8a3dc9211d1fd6daf075337c4f7d6e8"
+reason = "Bun pins the public npm package @typescript/typescript-linux-s390x to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "174384d0e8d3018c5071611532c1a97482f4719c789618dbc6ccede84314a061"
+reason = "Bun pins the public npm package @typescript/typescript-linux-x64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "c4bd6e3c73fd69a15a72346edb4b9db64df862c2f34e34bc8796d1e3958b525b"
+reason = "Bun pins the public npm package @typescript/typescript-netbsd-arm64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "15ee275a8424eb2eeb712481178b1bc888143c699ce7eab0ddc0261f364cba66"
+reason = "Bun pins the public npm package @typescript/typescript-netbsd-x64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "d296bee8794930a66755f3699f89c2f686fba2e6339405840fa65bd691417704"
+reason = "Bun pins the public npm package @typescript/typescript-openbsd-arm64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "cd228581b7eec16c9ce0635dc0263a1abcb798101aeec054c45794353ab4523b"
+reason = "Bun pins the public npm package @typescript/typescript-openbsd-x64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "da049befa0491a25f4efb1c5a8bdaa48f918dc3425d754cd0f4efd6ae28eb456"
+reason = "Bun pins the public npm package @typescript/typescript-sunos-x64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "980eb5bec32c73db056efa613252370ce1e8b99d6d466a074508919e3ccbae2e"
+reason = "Bun pins the public npm package @typescript/typescript-win32-arm64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "04eb941fa561fee3f31d83b9bede50b6ba2047b0f3c2b872768fb8148d19d557"
+reason = "Bun pins the public npm package @typescript/typescript-win32-x64 to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "3cab38abd9e19dca6396da4a5ff12f5d649e3a183690389b31e5d5b4066fefe4"
+reason = "Bun pins the public npm package bun-types to 1.3.14."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "d86fe2bced1a3b15d7b9b8e4940ec929d42dd97b0f89a6e006f4e9a7d596763c"
+reason = "Bun pins the public npm package commander to 14.0.0."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "5a553630c75880af0d55923e7d3213977dabb137c68b7ad4883a589437073b1a"
+reason = "Bun pins the public npm package typescript to 7.0.2."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/bun.lock"
+sha256 = "04b08ca0e785f6c1d956affcef2b46ab0c5e15a06c5351f7c4411cc073ead173"
+reason = "Bun pins the public npm package undici-types to 8.3.0."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/watch-pr/github.ts"
+sha256 = "337b055cfec7eb5c41247681219a5fc188be76d406549949ca40fbb3ef56b044"
+reason = "The remote parser matches the standard GitHub SSH user and host."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/poteto-mode/scripts/watch-pr/github.ts"
+sha256 = "e5ba0bc18b068136a6b7c0fea2ad69ee6aa37d89583939452259132ba7719702"
+reason = "The remote parser matches the standard GitHub SSH user and host."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/statechart/references/render.md"
+sha256 = "b19fccf2c4f4da6d09e051e126c0f58d6ba97112c295146917e188325bc0fa2e"
+reason = "The chart renderer specifies public npm package versions."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/statechart/scripts/test/lean-render.test.ts"
+sha256 = "51c93cbec2830e3197fdc520d474d6ee7d181f486c2fa83428b8ed1745c4b4ec"
+reason = "The chart renderer specifies public npm package versions."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/statechart/scripts/test/lean-render.test.ts"
+sha256 = "19d4e4dfc1305ac4243ddbd9c3a34085b7657636d245c080a7acd5eb63185192"
+reason = "The chart renderer specifies public npm package versions."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/statechart/scripts/test/lean-render.test.ts"
+sha256 = "2393fe3fd1cadce1d9284fbf4487638f9fa5ed4b3b30811ef4d9d303f6e1b682"
+reason = "The chart renderer specifies public npm package versions."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/statechart/scripts/test/render.test.ts"
+sha256 = "61bd1c7c4744a82c64373652678cbf66a6943b505b8eddc6ef960771bc5563f4"
+reason = "The chart renderer specifies public npm package versions."
+
+[[exceptions]]
+rule = "PII-001"
+path = "agent-config/skills/statechart/scripts/test/render.test.ts"
+sha256 = "7e66e36b5c1899a8abcb1b07eec24cd7cbdff53ad7f5c7c24eca6219a30d62c7"
+reason = "The chart renderer specifies public npm package versions."

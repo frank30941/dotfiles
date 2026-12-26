@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "deca39ae-ee57-4621-b2ed-c2f6c5442610",
+  "path": "principle-model-the-domain",
+  "path_key": "principle-model-the-domain",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

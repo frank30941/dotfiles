@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "2682f8ac-ae88-4dfb-b9aa-464bd7f90ae7",
+  "path": "no-comments",
+  "path_key": "no-comments",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

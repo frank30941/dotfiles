@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "38f27299-b054-41fc-93cd-4e1c3e8a777e",
+  "path": "create-formal-verification-skill",
+  "path_key": "create-formal-verification-skill",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

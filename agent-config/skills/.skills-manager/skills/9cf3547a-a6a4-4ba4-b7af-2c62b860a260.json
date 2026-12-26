@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "9cf3547a-a6a4-4ba4-b7af-2c62b860a260",
+  "path": "principle-laziness-protocol",
+  "path_key": "principle-laziness-protocol",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

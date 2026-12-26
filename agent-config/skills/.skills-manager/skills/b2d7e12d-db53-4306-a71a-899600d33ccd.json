@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "b2d7e12d-db53-4306-a71a-899600d33ccd",
+  "path": "principle-prove-it-works",
+  "path_key": "principle-prove-it-works",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}

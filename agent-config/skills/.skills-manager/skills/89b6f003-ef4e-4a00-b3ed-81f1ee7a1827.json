@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "skill_id": "89b6f003-ef4e-4a00-b3ed-81f1ee7a1827",
+  "path": "principle-test-behavior-not-implementation",
+  "path_key": "principle-test-behavior-not-implementation",
+  "enabled": true,
+  "tags": [],
+  "source": {
+    "type": "local",
+    "ref": null,
+    "subpath": null,
+    "branch": null
+  }
+}
