@@ -50,6 +50,14 @@ in {
     ];
   };
 
+  launchd.user.agents.dotfiles-node-system-ca.serviceConfig = {
+    Label = "org.nixos.dotfiles-node-system-ca";
+    RunAtLoad = true;
+    LimitLoadToSessionType = "Aqua";
+    ProcessType = "Background";
+    ProgramArguments = [ "/bin/launchctl" "setenv" "NODE_USE_SYSTEM_CA" "1" ];
+  };
+
   # Keep the existing shell startup ownership and package providers.
   programs.bash.enable = false;
   programs.zsh.enable = false;
