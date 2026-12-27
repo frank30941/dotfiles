@@ -103,7 +103,7 @@ GitNexus 手動與排程更新共用[固定執行環境](lib/gitnexus/runtime.py
 
 ### 如何驗證相依變更
 
-[架構檢查](tests/governance/architecture.py)由 `bin/lint` 和 [CI](.github/workflows/governance.yml) 執行，也可單獨執行。
+[架構檢查](tests/governance/architecture.py)由 `bin/lint`、prek 提交前檢查和 [CI](.github/workflows/governance.yml) 執行，也可單獨執行。
 
 ```sh
 python3 -IB tests/governance/architecture.py

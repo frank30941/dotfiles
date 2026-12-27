@@ -20,3 +20,9 @@
 - 寫入 HOME 或使用 Nix daemon 需要權限時，走標準核准流程。不得繞過 sandbox 或 GUI 權限限制，也不得自行清理、信任 tap 或修改系統權限。
 - 依[建置與套用](docs/maintenance.md#建置與套用)完成建置與比較，備妥回復方案並取得授權後才執行 activation。Darwin 首次啟用前另須審閱系統框架變更。
 - 提交、建立遠端與推送須分別取得明確授權。依[提交規範](docs/maintenance.md#提交規範)明確暫存、逐檔審閱並使用 Gitmoji。必要的原因、驗證與回復限制寫入正文。
+
+## 規則與檢查
+
+| 規則 | 執行方式 |
+| --- | --- |
+| `lib/` 不直接載入技能或整合工具的 CLI。需要呼叫時用 `checked_process` 限定命令與參數 | prek 與 CI 執行 `python3 -IB tests/governance/architecture.py` |

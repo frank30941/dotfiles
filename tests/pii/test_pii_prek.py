@@ -67,6 +67,13 @@ class PrekTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, target)
             self.git("add", "-f", "--", name)
+        checker = "tests/governance/architecture.py"
+        shutil.copyfile(ROOT / checker, self.repo / checker)
+        for name in runpy.run_path(str(ROOT / checker))["required_files"]():
+            target = self.repo / name
+            if not target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("# fixture\n")
         self.git("add", "-f", "--", "lib/darwin.py")
         tree = ast.parse((self.repo / "lib/darwin.py").read_text())
         files = next(
@@ -173,6 +180,17 @@ class PrekTests(unittest.TestCase):
         shutil.copyfile(ROOT / name, self.repo / "renamed")
         self.git("add", "--", "renamed")
         self.attempt_staged(subject, name)
+
+    def test_optional_cli_imports(self) -> None:
+        """Reject direct loads of both optional CLIs before committing."""
+        name = "lib/agent_checks.py"
+        for script in (
+            "agent-config/skills/pi-judge/scripts/judge.py",
+            "integrations/tlc/check.py",
+        ):
+            (self.repo / name).write_text(f'runpy.run_path(str(ROOT / "{script}"))\n')
+            self.git("add", "-f", "--", name)
+            self.attempt_staged("✨ Update diagnostics", "use checked_process")
 
     def test_git_commit(self) -> None:
         """Verify git commit."""

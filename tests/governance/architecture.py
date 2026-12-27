@@ -318,7 +318,12 @@ def inspect_source(source: str, code: str) -> list[str]:
         for line, target in visitor.targets:
             module = _module(target)
             if module not in allowed:
-                issues.append(f"{source}:{line}: disallowed dependency {module}")
+                issue = f"{source}:{line}: disallowed dependency {module}"
+                if source.startswith("lib/") and module.startswith(
+                    ("agent-config/", "integrations/"),
+                ):
+                    issue += " (use checked_process with a reviewed CLI command)"
+                issues.append(issue)
     except (SyntaxError, IndexError, ValueError):
         issues.append(f"{source}: invalid syntax or path")
     return issues

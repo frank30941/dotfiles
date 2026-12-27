@@ -44,6 +44,12 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      - id: architecture
+        name: Check architecture dependencies
+        entry: python3 -IB tests/governance/architecture.py
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: zsh-syntax
         name: Check zsh syntax
         language: system
