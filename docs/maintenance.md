@@ -25,8 +25,11 @@
 | zsh 啟動、PATH、aliases 與補全 | `shell/` | `~/.zshenv`、`~/.zprofile` 引用來源，下次載入生效。私人設定與 `.zshrc` 留在 repo 外 |
 | 開發工具與 Python | `config/mise/config.toml`、[全域工具版本](../config/mise/development-tools.toml)、`config/uv/uv.toml` | 保留全域 Node 版本、專案 override 和 uv 的 `only-managed`，不改寫 shell 的 `python3` |
 | Homebrew 與系統排程 | `nix/homebrew-manifest.nix`、`nix/modules/darwin/` | 由 nix-darwin 套用。保留 `bin/dotfiles-homebrew` 相容入口，不自行升級、清理或信任 tap |
+| Zed 終端字型 | [terminal.json](../config/zed/terminal.json) | 在 repo 根目錄執行 `node integrations/zed/terminal-font.mjs check`，需要變更時執行 `node integrations/zed/terminal-font.mjs apply`，再執行 `check` 確認 |
 | 終端外觀與 Git 身分 | `config/starship/starship.toml`、`config/ghostty/config.ghostty`、`config/git/` | 修改來源，保留各 repo 的 Git 身分 |
 | 本機工具設定驗證 | [GitNexus](../lib/gitnexus/local.py) | `~/.config/dotfiles-local-tools/`（`0700`）與其中的 `gitnexus.json`、[`gitnexus-runtime.json`](setup/macos-migration.md#本機工具設定)（`0600`）須由目前使用者擁有，勿納入 Git |
+
+Zed 只管理 `~/.config/zed/settings.json` 的 `terminal.font_family`。關閉設定編輯頁後再套用。檔案不存在時會建立，已有的其他欄位和註解會保留。設定檔必須是一般檔案，請勿將私人設定連結到 repo 或加入 Git。字型由 Homebrew 清單提供。可用 `node --test tests/integrations/zed-terminal-font.test.mjs` 執行隔離測試。
 
 想知道各目錄的用途或新元件該放在哪裡，請看[架構概覽](../ARCHITECTURE.md)。查工具分工請看[管理樹](tool-management-design.md#管理樹)與[納管範圍](environment-coverage.md)。其他指南見[文件索引](README.md)。
 
