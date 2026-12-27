@@ -289,7 +289,8 @@ example = "latest"
         git.chmod(0o755)
         (toolbin / "editorconfig-checker").write_text(
             "#!/bin/sh\n"
-            "shift 3\n"
+            '[ "$1" = -- ] || exit 97\n'
+            "shift\n"
             '[ "$#" = 2 ] && [ "$1" = "tracked file\nname.txt" ] || exit 97\n'
             '[ "$2" = file-link ] || exit 97\n'
             "echo checked\n"
@@ -316,7 +317,8 @@ example = "latest"
         root, env = self.lint_fixture()
         (root / "toolbin/editorconfig-checker").write_text(
             "#!/bin/sh\n"
-            "shift 3\n"
+            '[ "$1" = -- ] || exit 97\n'
+            "shift\n"
             '[ "$#" = 1 ] && [ "$1" = deleted.txt ] || exit 97\n'
             "exit 42\n",
         )
