@@ -98,6 +98,7 @@ GitNexus 手動與排程更新共用[固定執行環境](lib/gitnexus/runtime.py
 - 正式模組不得載入測試、實驗或治理程式。選配功能透過明確入口載入。`mise_paths`、`local_account` 與 `gitnexus/runtime` 不依賴其他 repo 模組。
 - 跨領域呼叫限定用途。例如 doctor 以 `load_policy(..., private=False)` 驗證公開政策，受控程序從 GitNexus 命令模組取得驗證函式。兩者都不需要載入更新程式。
 - 診斷檔案、檢查 PATH 或以受控子程序啟動 worker，與把 CLI 當 Python 模組載入的風險不同。外部命令仍須遵守 [白名單](docs/maintenance.md#外部命令白名單)。
+- `bin/dotfiles` 分派 `verify-plan` 與 `doctor --agents` 給 `lib/agent_checks.py`。前者只做分類，後者透過 `checked_process` 分別執行 pi-judge 和 TLC 的 `--offline-check`。工具各自驗證授權與路由、Java 與 JAR，僅回傳固定欄位的布林值。診斷未通過時回傳 1，逾時、格式錯誤或退出碼與結果不符時回傳 2。
 - 非互動 Zsh 只載入啟動所需的 Shell 模組。不要在啟動鏈中執行 Python、Nix 或 mise。互動式回呼與選版入口另以受控測試驗證。
 
 ### 如何驗證相依變更

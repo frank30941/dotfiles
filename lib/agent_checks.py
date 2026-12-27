@@ -1,10 +1,10 @@
 # Copyright (c) 2026 Dotfiles contributors
 """Inspect local review prerequisites and select complementary verification tools."""
 
-import hashlib
-import os
+import json
 import runpy
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -17,6 +17,12 @@ RISKS = {
     "transaction": ("tlc", "integration"),
     "integration": ("integration",),
     "ordinary": ("project-tests",),
+}
+JUDGE = "agent-config/skills/pi-judge/scripts/judge.py"
+TLC = "integrations/tlc/check.py"
+REPORTS = {
+    JUDGE: ("send guards", "three tiers for OpenAI parent", "automatic tier keywords"),
+    TLC: ("Java executable", "TLC checksum"),
 }
 
 
@@ -36,27 +42,6 @@ def plan(risks: list[str]) -> int:
     return 0
 
 
-def gates(judge: dict) -> bool:
-    """Exercise the same offline guard as the CLI without calling compare."""
-    allow = judge["allow_send"]
-    if any(
-        allow(tier, "id", None, dual=False) for tier in ("standard", "deep", "dual")
-    ):
-        return False
-    for tier, token in (("standard", "changed"), ("dual", "id")):
-        try:
-            allow(tier, "id", token, dual=False)
-        except judge["InvalidError"]:
-            continue
-        return False
-    return allow("standard", "id", "id", dual=False) and allow(
-        "dual",
-        "id",
-        "id",
-        dual=True,
-    )
-
-
 def linked(entry: Path, source: Path) -> bool:
     """Check the managed target without loading deployed code."""
     try:
@@ -65,12 +50,42 @@ def linked(entry: Path, source: Path) -> bool:
         return False
 
 
+def validate_command(argv: list[str], _options: dict) -> None:
+    """Only run a known offline entry point with the current interpreter."""
+    for script in REPORTS:
+        if argv == [sys.executable, "-IB", str(ROOT / script), "--offline-check"]:
+            return
+    msg = "Unsupported diagnostic command"
+    raise ValueError(msg)
+
+
+def report(script: str) -> dict[str, bool]:
+    """Accept only the complete offline report and matching exit status."""
+    labels = REPORTS[script]
+    runner = runpy.run_path(str(ROOT / "lib/checked_process.py"))["ProcessRunner"]
+    result = runner(validate_command).run_process(
+        [sys.executable, "-IB", ROOT / script, "--offline-check"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=10,
+        env={"HOME": str(Path.home())},
+    )
+    data = json.loads(result.stdout)
+    if (
+        not isinstance(data, dict)
+        or data.keys() != set(labels)
+        or not all(isinstance(value, bool) for value in data.values())
+        or result.returncode != int(not all(data.values()))
+    ):
+        msg = "Invalid diagnostic report"
+        raise ValueError(msg)
+    return {key: data[key] for key in labels}
+
+
 def doctor() -> int:
     """Report only fixed labels, never routing data or local paths."""
     home = Path.home()
     config = ROOT / "agent-config"
-    judge = runpy.run_path(str(config / "skills/pi-judge/scripts/judge.py"))
-    tlc = runpy.run_path(str(ROOT / "integrations/tlc/check.py"))
     checks = {}
     for client in (".codex", ".pi/agent"):
         checks[client + " instructions"] = linked(
@@ -88,26 +103,8 @@ def doctor() -> int:
     )
     pi = shutil.which("pi")
     checks["Pi executable"] = bool(pi and Path(pi).is_absolute())
-    checks["send guards"] = gates(judge)
-    try:
-        policy = judge["settings"]()
-        for tier in ("standard", "deep", "dual"):
-            judge["route"](policy, tier, "", "openai")
-    except (ValueError, OSError, RuntimeError):
-        checks["three tiers for OpenAI parent"] = False
-    else:
-        checks["three tiers for OpenAI parent"] = True
-        checks["automatic tier keywords"] = all(policy["keywords"].values())
-    tools = tlc["TOOLS"]
-    java = tools / "java"
-    checks["Java executable"] = java.is_file() and os.access(java, os.X_OK)
-    jar = tools / "tla2tools.jar"
-    checks["TLC checksum"] = False
-    if jar.is_file():
-        with jar.open("rb") as stream:
-            checks["TLC checksum"] = (
-                hashlib.file_digest(stream, "sha256").hexdigest() == tlc["JAR_SHA256"]
-            )
+    checks.update(report(JUDGE))
+    checks.update(report(TLC))
     for label, ok in checks.items():
         sys.stdout.write(("PASS " if ok else "FAIL ") + label + "\n")
     sys.stdout.write("UNKNOWN runtime, subscription and human approval; offline only\n")
@@ -120,6 +117,14 @@ def main(args: list[str]) -> int:
         return plan(args[1:])
     try:
         return doctor()
-    except (OSError, ValueError, RuntimeError, KeyError, SyntaxError, ImportError):
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        KeyError,
+        SyntaxError,
+        ImportError,
+        subprocess.TimeoutExpired,
+    ):
         sys.stderr.write("ERROR agent diagnostics incomplete; no repair attempted\n")
         return 2

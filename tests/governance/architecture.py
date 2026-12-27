@@ -18,7 +18,7 @@ EDGES = {
     "bin/check-tool-versions": "lib/tool_versions",
     "bin/dotfiles": (
         "lib/context lib/bootstrap lib/local_account lib/darwin "
-        "lib/doctor bin/dotfiles-secrets bin/dotfiles-pii"
+        "lib/agent_checks lib/doctor bin/dotfiles-secrets bin/dotfiles-pii"
     ),
     "bin/dotfiles-agent-links": "lib/checked_process",
     "bin/dotfiles-homebrew": "lib/checked_process",
@@ -31,6 +31,7 @@ EDGES = {
     "bin/gitnexus-main-update.py": "lib/gitnexus/updater",
     "bin/gitnexus-main-scheduled.py": "lib/gitnexus/updater",
     "bin/pii_semantic_worker.py": "lib/pii/semantic",
+    "lib/agent_checks": "lib/checked_process",
     "lib/bootstrap": "lib/checked_process lib/shell_loaders",
     "lib/checked_process": "lib/git_commands lib/tool_commands lib/gitnexus/commands",
     "lib/context": "lib/checked_process lib/mise_paths",

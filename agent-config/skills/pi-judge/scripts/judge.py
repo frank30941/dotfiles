@@ -269,8 +269,52 @@ def allow_send(tier: str, digest: str, token: str | None, *, dual: bool) -> bool
     return True
 
 
+def gates() -> bool:
+    """Exercise the same offline guard as the CLI without calling compare."""
+    if any(
+        allow_send(tier, "id", None, dual=False)
+        for tier in ("standard", "deep", "dual")
+    ):
+        return False
+    for tier, token in (("standard", "changed"), ("dual", "id")):
+        try:
+            allow_send(tier, "id", token, dual=False)
+        except InvalidError:
+            continue
+        return False
+    return allow_send("standard", "id", "id", dual=False) and allow_send(
+        "dual",
+        "id",
+        "id",
+        dual=True,
+    )
+
+
+def offline_check() -> int:
+    """Exercise local policy without reading a payload or launching Pi."""
+    checks = {
+        "send guards": gates(),
+        "three tiers for OpenAI parent": False,
+        "automatic tier keywords": False,
+    }
+    try:
+        policy = settings()
+        if "keywords" in policy:
+            checks["automatic tier keywords"] = all(policy["keywords"].values())
+        for tier in ("standard", "deep", "dual"):
+            route(policy, tier, "", "openai")
+    except (ValueError, OSError, RuntimeError):
+        pass
+    else:
+        checks["three tiers for OpenAI parent"] = True
+    sys.stdout.write(json.dumps(checks) + "\n")
+    return int(not all(checks.values()))
+
+
 def main() -> None:
     """Bind explicit send authorization to the previewed destination and content."""
+    if sys.argv[1:] == ["--offline-check"]:
+        raise SystemExit(offline_check())
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--parent-vendor", required=True)
     parser.add_argument(

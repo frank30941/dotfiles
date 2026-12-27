@@ -4,6 +4,7 @@
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -23,6 +24,19 @@ class VerificationError(Exception):
     """Invalid local inputs prevent model checking."""
 
 
+def java_ready(java: Path) -> bool:
+    """Check the launcher without executing it."""
+    return java.is_absolute() and java.is_file() and os.access(java, os.X_OK)
+
+
+def jar_ready(jar: Path) -> bool:
+    """Verify the pinned artifact at the supplied location."""
+    if not jar.is_file():
+        return False
+    with jar.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest() == JAR_SHA256
+
+
 def run(
     java: Path,
     jar: Path,
@@ -31,7 +45,7 @@ def run(
     modules: list[Path],
 ) -> tuple[int, str]:
     """Copy only the requested sources into a fresh working directory."""
-    if not java.is_absolute() or not os.access(java, os.X_OK) or not java.is_file():
+    if not java_ready(java):
         msg = "Missing Java executable. Supply an absolute --java path."
         raise VerificationError(msg)
     if config.suffix != ".cfg":
@@ -50,10 +64,9 @@ def run(
             shutil.copyfile(source, target)
         shutil.copyfile(config, root / "model.cfg")
         shutil.copyfile(jar, root / "tla2tools.jar")
-        with (root / "tla2tools.jar").open("rb") as stream:
-            if hashlib.file_digest(stream, "sha256").hexdigest() != JAR_SHA256:
-                msg = "Unexpected TLC jar checksum"
-                raise VerificationError(msg)
+        if not jar_ready(root / "tla2tools.jar"):
+            msg = "Unexpected TLC jar checksum"
+            raise VerificationError(msg)
         args = [
             str(java),
             "-Xmx512m",
@@ -93,6 +106,13 @@ def classify(code: int, output: str) -> int:
 
 def main() -> int:
     """Check an explicit spec or reproduce both synthetic variants."""
+    if sys.argv[1:] == ["--offline-check"]:
+        checks = {
+            "Java executable": java_ready(TOOLS / "java"),
+            "TLC checksum": jar_ready(TOOLS / "tla2tools.jar"),
+        }
+        sys.stdout.write(json.dumps(checks) + "\n")
+        return int(not all(checks.values()))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--java", type=Path, default=TOOLS / "java")
     parser.add_argument("--jar", type=Path, default=TOOLS / "tla2tools.jar")

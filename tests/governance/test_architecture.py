@@ -70,6 +70,7 @@ def test_forbidden(source: str, code: str) -> None:
 @pytest.mark.parametrize(
     ("source", "code"),
     [
+        ("bin/dotfiles", 'runpy.run_path(str(ROOT / "lib/agent_checks.py"))'),
         ("bin/dotfiles", "from lib.doctor import diagnose"),
         ("lib/context.py", 'wrapper = ROOT / "bin/mise-cli"'),
         ("lib/doctor/privacy.py", '_regular(root / "bin/dotfiles")'),
@@ -106,6 +107,8 @@ def test_untracked_modules(tmp_path: Path) -> None:
     [
         {"lib/a": "lib/b", "lib/b": "lib/a"},
         {"lib/new": "bin/dotfiles"},
+        {"lib/agent_checks": "integrations/tlc/check.py"},
+        {"lib/agent_checks": "agent-config/skills/pi-judge/scripts/judge.py"},
         {"bin/new": "experiments/prototype"},
         {"lib/gitnexus/runtime": "lib/gitnexus/local"},
     ],
