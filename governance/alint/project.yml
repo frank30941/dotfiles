@@ -11,10 +11,71 @@ rules:
       - '**/.-*'
       - '**/*-'
       - '**/*--*'
+      # Only these upstream case directories have matching model names.
+      - '!agent-config/skills/statechart/scripts/test/corpus/{Counter,CounterAction,CounterDeadlock,CounterFan,CounterGuard}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/{CounterInitPast,CounterInitPastHolds,CounterInstance,CounterJump,CounterLoop}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/{CounterOrder,CounterRules,CounterStart,CounterStop,CounterTie}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/{CounterTieInGraph,CounterView,DieHard,FirstRule,HiddenClock}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/{Login,LoginGuarded,LoginParallel,MediaPlayer,MediaPlayerFixed}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/{MediaPlayerProps,PickWorker,Shadow,SpacedNames,TwoPhase}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/{TwoPhaseFixed,TypeGuard,UserNoDeadlock}'
+      - '!agent-config/skills/statechart/scripts/test/lean-corpus/{BranchFold,Clean,CustomAxiom,EquationArms,ErrorTactic}'
+      - '!agent-config/skills/statechart/scripts/test/lean-corpus/{InlineSubproof,Mutual,NativeDecide,TermMode,WithSorry}'
     level: error
   - id: repo-filename
     kind: filename_regex
-    paths: "**/*"
+    paths:
+      - '**/*'
+      # The module declaration and filename must agree.
+      - '!integrations/tlc/stock/Stock.tla'
+      # Preserve only the upstream filenames used by each loader or fixture.
+      - '!agent-config/skills/statechart/scripts/lean/Extract.lean'
+      - '!agent-config/skills/statechart/scripts/test/ConfigOracle.java'
+      - '!agent-config/skills/statechart/scripts/test/charts/{Braces.mmd,Escapes.mmd,Phases.mmd}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/Counter/{ChartRun.out,Counter.cfg,Counter.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterAction/{ChartRun.out,CounterAction.cfg,CounterAction.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterDeadlock/{ChartRun.out,CounterDeadlock.cfg,CounterDeadlock.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterFan/{ChartRun.out,CounterFan.cfg,CounterFan.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterGuard/{ChartRun.exit,ChartRun.out,CounterGuard.cfg,CounterGuard.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterInitPast/{ChartRun.out,CounterInitPast.cfg,CounterInitPast.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterInitPastHolds/{ChartRun.out,CounterInitPastHolds.cfg,CounterInitPastHolds.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterInstance/{ChartRun.out,CounterInstance.cfg,CounterInstance.tla,CounterSteps.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterJump/{ChartRun.out,CounterJump.cfg,CounterJump.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterLoop/{ChartRun.out,CounterLoop.cfg,CounterLoop.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterOrder/{ChartRun.out,CounterOrder.cfg,CounterOrder.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterRules/{ChartRun.out,CounterRules.cfg,CounterRules.tla,Moves.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterStart/{ChartRun.out,CounterStart.cfg,CounterStart.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterStop/{ChartRun.out,CounterStop.cfg,CounterStop.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterTie/{ChartRun.out,CounterTie.cfg,CounterTie.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterTieInGraph/{ChartRun.out,CounterTieInGraph.cfg,CounterTieInGraph.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/CounterView/{ChartRun.out,CounterView.cfg,CounterView.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/DieHard/{ChartRun.out,DieHard.cfg,DieHard.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/FirstRule/{ChartRun.out,FirstRule.cfg,FirstRule.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/HiddenClock/{ChartRun.out,HiddenClock.cfg,HiddenClock.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/Login/{ChartRun.out,Login.cfg,Login.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/LoginGuarded/{ChartRun.out,LoginGuarded.cfg,LoginGuarded.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/LoginParallel/{ChartRun.out,LoginParallel.cfg,LoginParallel.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/MediaPlayer/{ChartRun.out,MediaPlayer.cfg,MediaPlayer.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/MediaPlayerFixed/{ChartRun.out,MediaPlayerFixed.cfg,MediaPlayerFixed.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/MediaPlayerProps/{ChartRun.out,MediaPlayer.tla,MediaPlayerProps.cfg,MediaPlayerProps.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/PickWorker/{ChartRun.out,PickWorker.cfg,PickWorker.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/Shadow/{ChartRun.out,Shadow.cfg,Shadow.tla,ShadowLib.tla,ShadowSub.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/SpacedNames/{ChartRun.out,SpacedNames.cfg,SpacedNames.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/TwoPhase/{ChartRun.out,TwoPhase.cfg,TwoPhase.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/TwoPhaseFixed/{ChartRun.out,TwoPhaseFixed.cfg,TwoPhaseFixed.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/TypeGuard/{ChartRun.exit,ChartRun.out,TypeGuard.cfg,TypeGuard.tla}'
+      - '!agent-config/skills/statechart/scripts/test/corpus/UserNoDeadlock/{ChartRun.out,UserNoDeadlock.cfg,UserNoDeadlock.tla}'
+      - '!agent-config/skills/statechart/scripts/test/grid/{Grid.cfg,Grid.tla}'
+      - '!agent-config/skills/statechart/scripts/test/lean-corpus/BranchFold/BranchFold.lean'
+      - '!agent-config/skills/statechart/scripts/test/lean-corpus/Clean/Clean.lean'
+      - '!agent-config/skills/statechart/scripts/test/lean-corpus/CustomAxiom/CustomAxiom.lean'
+      - '!agent-config/skills/statechart/scripts/test/lean-corpus/EquationArms/EquationArms.lean'
+      - '!agent-config/skills/statechart/scripts/test/lean-corpus/ErrorTactic/ErrorTactic.lean'
+      - '!agent-config/skills/statechart/scripts/test/lean-corpus/InlineSubproof/InlineSubproof.lean'
+      - '!agent-config/skills/statechart/scripts/test/lean-corpus/Mutual/Mutual.lean'
+      - '!agent-config/skills/statechart/scripts/test/lean-corpus/NativeDecide/NativeDecide.lean'
+      - '!agent-config/skills/statechart/scripts/test/lean-corpus/TermMode/TermMode.lean'
+      - '!agent-config/skills/statechart/scripts/test/lean-corpus/WithSorry/WithSorry.lean'
     stem: false
     # Match the whole basename, including dotfiles and compound extensions.
     pattern: |-
@@ -23,7 +84,7 @@ rules:
         | [a-z][a-z0-9]*(?:_[a-z0-9]+)+\.(?:py|go)
         | __init__\.py
         | pi_gui(?:_[a-z0-9]+)*\.(?:mjs|sb)
-        | (?:README|ARCHITECTURE|AGENTS|SKILL|THIRD_PARTY_NOTICES)\.md
+        | (?:README|ARCHITECTURE|AGENTS|SKILL|UPSTREAM|THIRD_PARTY_NOTICES)\.md
         | LICENSE | UPSTREAM\.txt
       )
     level: error

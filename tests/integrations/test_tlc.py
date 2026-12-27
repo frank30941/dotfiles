@@ -33,8 +33,8 @@ def test_status(code: int, message: str, expected: int) -> None:
 
 def test_config_pair() -> None:
     """Hold every property and bound constant across the comparison."""
-    broken = (ROOT / "stock/Broken.cfg").read_text()
-    fixed = (ROOT / "stock/Fixed.cfg").read_text()
+    broken = (ROOT / "stock/broken.cfg").read_text()
+    fixed = (ROOT / "stock/fixed.cfg").read_text()
     assert_that(broken.count("Atomic = FALSE"), equal_to(1))
     assert_that(broken.replace("Atomic = FALSE", "Atomic = TRUE"), equal_to(fixed))
 

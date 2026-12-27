@@ -34,7 +34,7 @@ ln -s ../mise-only-exec bin/mise-only/uv
 
 writing=agent-config/skills/zh-tw-technical-writing
 mkdir -p "$writing/references"
-touch "$writing/SKILL.md"
+touch "$writing/SKILL.md" "$writing/UPSTREAM.md"
 print -r -- '[Notices](third-party-notices.md)' > "$writing/references/sources.md"
 for author in A B C D; do
   print -l 'MIT License' "Copyright (c) Sample $author" 'Permission is hereby granted, ...' 'SOFTWARE.'
@@ -50,10 +50,20 @@ mkdir -p integrations/tool-v2/vendor docs/api/v1 .github/workflows docs/.local-t
 touch .editorconfig docs/api/v1/tool-v2.example.json bin/run-task \
   lib/tools/{__init__.py,tool_commands.py} tests_placeholder.py \
   integrations/tool-v2/{queue_test.go,pi_gui_test.mjs}
+mkdir -p integrations/tlc/stock
+touch integrations/tlc/stock/{Stock.tla,broken.cfg,fixed.cfg}
+cases=agent-config/skills/statechart/scripts/test
+mkdir -p "$cases/corpus/Counter" "$cases/lean-corpus/Clean"
+mkdir -p "$cases"/{charts,grid} "$cases/../lean"
+touch "$cases/corpus/Counter"/{Counter.cfg,Counter.tla,ChartRun.out} \
+  "$cases/lean-corpus/Clean/Clean.lean" "$cases/ConfigOracle.java" \
+  "$cases/../lean/Extract.lean" "$cases/charts/Braces.mmd" "$cases/grid/Grid.tla"
 check_policy
-for invalid in Bad.md docs/api/bad_name.md docs/.bad_name bin/BadCommand \
+for invalid in "$cases/corpus/Counter/Login.tla" "$cases/corpus/Counter/ChartRun.exit" \
+  "$cases/lean-corpus/Clean/Other.lean" "$cases/charts/Other.mmd" docs/ConfigOracle.java \
+  docs/Stock.tla integrations/tlc/stock/Other.tla Bad.md docs/api/bad_name.md docs/.bad_name bin/BadCommand \
   docs/api/bad..json docs/api/bad.JSON bad--name.txt 'bad name' \
-  tests__broken.py mixed-name_test.py README.txt; do
+  tests__broken.py mixed-name_test.py README.txt UPSTREAM.json; do
   touch "./$invalid"
   check_policy repo-filename
   mv "./$invalid" "$fixture/"
@@ -62,7 +72,8 @@ ln -s README.md bad_link
 check_policy repo-filename
 mv bad_link "$fixture/"
 check_policy
-for invalid in bad_name integrations/bad_name docs/api/Bad .github/Bad \
+for invalid in "$cases/corpus/Bad_Name" "$cases/lean-corpus/Other" \
+  "$cases/corpus/Counter/Clean" docs/Counter bad_name integrations/bad_name docs/api/Bad .github/Bad \
   docs/api/-bad docs/api/bad- docs/api/bad--name docs/api/bad.name \
   docs/.bad_name docs/.-bad 'docs/bad name'; do
   mkdir "./$invalid"

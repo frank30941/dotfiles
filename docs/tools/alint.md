@@ -27,7 +27,11 @@
 
 - Python 與 Go 可用小寫英文字母開頭的 snake_case，例如 `test_bridge.py` 與 `queue_test.go`。Python 另允許 `__init__.py`。
 - Pi GUI 的 `.mjs` 與 `.sb` 檔可用 `pi_gui` 或在其後加底線分隔的小寫英數段。
-- 固定名稱保留 `README.md`、`ARCHITECTURE.md`、`AGENTS.md`、`SKILL.md`、`THIRD_PARTY_NOTICES.md`、`LICENSE` 與 `UPSTREAM.txt`。
+- 固定名稱保留 `README.md`、`ARCHITECTURE.md`、`AGENTS.md`、`SKILL.md`、`THIRD_PARTY_NOTICES.md`、`LICENSE`、`UPSTREAM.md` 與 `UPSTREAM.txt`。
+
+Statechart 的 `scripts/test/corpus/` 和 `scripts/test/lean-corpus/` 用案例目錄名稱組合模型路徑。只保留規則列出的上游目錄名稱，新增案例須逐一核對。檔名例外限定到個別案例的模型、設定和預期輸出，以及上游的 Lean、Java 和圖表檔案。其他檔案仍套用一般命名規則。
+
+TLC 範例的 `integrations/tlc/stock/Stock.tla` 保留模組名稱 `Stock`，同目錄的設定檔仍用小寫。
 
 例如 `bad_name/`、`BadName.md`、`bad--name`、`bad..json` 與 `mixed-name_test.py` 都會被攔下。修改規則時，請同步更新[合成案例](../../tests/governance/alint-policy.zsh)，執行 `zsh -f tests/governance/alint-policy.zsh` 驗證。大小寫衝突案例需要區分大小寫的檔案系統，其他環境會略過此案例，可在 Linux CI 核對結果。
 

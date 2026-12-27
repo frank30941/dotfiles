@@ -257,7 +257,8 @@ export function buildReport(input: {
   if (targetMessages.length > 0) {
     lines.push("");
     lines.push("## Messages", "");
-    for (const msg of targetMessages) {
+    for (const [index, msg] of targetMessages.entries()) {
+      if (index > 0) lines.push("");
       lines.push(`- ${msg.severity} at ${msg.at.line}:${msg.at.column}: ${msg.text}`);
     }
   }

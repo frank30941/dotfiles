@@ -109,7 +109,7 @@ def main() -> int:
                 args.java,
                 args.jar,
                 EXAMPLE / "Stock.tla",
-                EXAMPLE / f"{name}.cfg",
+                EXAMPLE / f"{name.lower()}.cfg",
                 [],
             )
             sys.stdout.write(f"=== {name} ===\n{output}")
