@@ -29,7 +29,12 @@
 - Pi GUI 的 `.mjs` 與 `.sb` 檔可用 `pi_gui` 或在其後加底線分隔的小寫英數段。
 - 固定名稱保留 `README.md`、`ARCHITECTURE.md`、`AGENTS.md`、`SKILL.md`、`THIRD_PARTY_NOTICES.md`、`LICENSE`、`UPSTREAM.md` 與 `UPSTREAM.txt`。
 
-Statechart 的 `scripts/test/corpus/` 和 `scripts/test/lean-corpus/` 用案例目錄名稱組合模型路徑。只保留規則列出的上游目錄名稱，新增案例須逐一核對。檔名例外限定到個別案例的模型、設定和預期輸出，以及上游的 Lean、Java 和圖表檔案。其他檔案仍套用一般命名規則。
+Statechart 的 `scripts/test/corpus/` 和 `scripts/test/lean-corpus/` 直屬案例目錄須以大寫英文字母開頭，後面只能用英文字母與數字。新增案例時，alint 依目錄名稱檢查檔名，無須逐一登錄。
+
+- `corpus/Counter/` 須有 `Counter.tla` 和 `Counter.cfg`，也可放 `ChartRun.out`。只有指定案例可放規則列出的輔助模組或 `ChartRun.exit`。
+- `lean-corpus/Clean/` 須有 `Clean.lean`。放入其他名稱的 `.lean` 檔也會報錯。
+
+案例的子目錄仍套用一般命名規則。其他上游檔案的例外只適用於規則列出的路徑。
 
 TLC 範例的 `integrations/tlc/stock/Stock.tla` 保留模組名稱 `Stock`，同目錄的設定檔仍用小寫。
 

@@ -58,9 +58,34 @@ mkdir -p "$cases"/{charts,grid} "$cases/../lean"
 touch "$cases/corpus/Counter"/{Counter.cfg,Counter.tla,ChartRun.out} \
   "$cases/lean-corpus/Clean/Clean.lean" "$cases/ConfigOracle.java" \
   "$cases/../lean/Extract.lean" "$cases/charts/Braces.mmd" "$cases/grid/Grid.tla"
+mkdir -p "$cases/corpus/Example2/notes" "$cases/lean-corpus/Proof2/notes"
+touch "$cases/corpus/Example2"/{Example2.tla,Example2.cfg,ChartRun.out} \
+  "$cases/lean-corpus/Proof2/Proof2.lean"
 check_policy
-for invalid in "$cases/corpus/Counter/Login.tla" "$cases/corpus/Counter/ChartRun.exit" \
-  "$cases/lean-corpus/Clean/Other.lean" "$cases/charts/Other.mmd" docs/ConfigOracle.java \
+for entry in "$cases/corpus/Example2"/{Example2.tla,Example2.cfg}; do
+  mv "$entry" "$fixture/removed"
+  check_policy statechart-tla-case
+  mv "$fixture/removed" "$entry"
+done
+mkdir "$cases/lean-corpus/Other"
+check_policy statechart-lean-case
+rmdir "$cases/lean-corpus/Other"
+for invalid in "$cases/corpus/Counter"/{Login.tla,other.cfg,Moves.tla}; do
+  touch "$invalid"
+  check_policy statechart-tla-case
+  mv "$invalid" "$fixture/"
+done
+touch "$cases/lean-corpus/Clean/Other.lean"
+check_policy statechart-lean-case
+mv "$cases/lean-corpus/Clean/Other.lean" "$fixture/"
+for invalid in "$cases"/{corpus,lean-corpus}/{Bad_Name,lower,2Bad}; do
+  mkdir "$invalid"
+  check_policy statechart-case-name
+  rmdir "$invalid"
+done
+check_policy
+for invalid in "$cases/corpus/Counter/ChartRun.exit" "$cases/corpus/Example2/notes/Example2.tla" \
+  "$cases/lean-corpus/Proof2/notes/Proof2.lean" "$cases/charts/Other.mmd" docs/ConfigOracle.java \
   docs/Stock.tla integrations/tlc/stock/Other.tla Bad.md docs/api/bad_name.md docs/.bad_name bin/BadCommand \
   docs/api/bad..json docs/api/bad.JSON bad--name.txt 'bad name' \
   tests__broken.py mixed-name_test.py README.txt UPSTREAM.json; do
@@ -72,7 +97,7 @@ ln -s README.md bad_link
 check_policy repo-filename
 mv bad_link "$fixture/"
 check_policy
-for invalid in "$cases/corpus/Bad_Name" "$cases/lean-corpus/Other" \
+for invalid in "$cases/lean-corpus/Clean/Other" \
   "$cases/corpus/Counter/Clean" docs/Counter bad_name integrations/bad_name docs/api/Bad .github/Bad \
   docs/api/-bad docs/api/bad- docs/api/bad--name docs/api/bad.name \
   docs/.bad_name docs/.-bad 'docs/bad name'; do
