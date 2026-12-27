@@ -27,3 +27,4 @@
 | --- | --- |
 | `lib/` 不直接載入技能或整合工具的 CLI。需要呼叫時用 `checked_process` 限定命令與參數 | prek 與 CI 執行 `python3 -IB tests/governance/architecture.py` |
 | EditorConfig 的檔名以 `--` 分隔，保留換行與失敗狀態 | 本機與 CI 執行 `python3 -IB tests/governance/test_editorconfig.py` |
+| TLC 的 `.cfg` 檔名使用小寫，模型檔保留模組名稱 | `bin/lint --repo` 的 `repo-filename` 與 `tests/governance/alint-policy.zsh` |

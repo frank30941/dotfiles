@@ -51,7 +51,7 @@ touch .editorconfig docs/api/v1/tool-v2.example.json bin/run-task \
   lib/tools/{__init__.py,tool_commands.py} tests_placeholder.py \
   integrations/tool-v2/{queue_test.go,pi_gui_test.mjs}
 mkdir -p integrations/tlc/stock
-touch integrations/tlc/stock/{Stock.tla,broken.cfg,fixed.cfg}
+touch integrations/tlc/stock/Stock.tla
 cases=agent-config/skills/statechart/scripts/test
 mkdir -p "$cases/corpus/Counter" "$cases/lean-corpus/Clean"
 mkdir -p "$cases"/{charts,grid} "$cases/../lean"
@@ -86,13 +86,16 @@ done
 check_policy
 for invalid in "$cases/corpus/Counter/ChartRun.exit" "$cases/corpus/Example2/notes/Example2.tla" \
   "$cases/lean-corpus/Proof2/notes/Proof2.lean" "$cases/charts/Other.mmd" docs/ConfigOracle.java \
-  docs/Stock.tla integrations/tlc/stock/Other.tla Bad.md docs/api/bad_name.md docs/.bad_name bin/BadCommand \
+  docs/Stock.tla integrations/tlc/stock/{Other.tla,Broken.cfg,Fixed.cfg} \
+  Bad.md docs/api/bad_name.md docs/.bad_name bin/BadCommand \
   docs/api/bad..json docs/api/bad.JSON bad--name.txt 'bad name' \
   tests__broken.py mixed-name_test.py README.txt UPSTREAM.json; do
   touch "./$invalid"
   check_policy repo-filename
   mv "./$invalid" "$fixture/"
 done
+# Create lowercase names only after the old names leave the fixture.
+touch integrations/tlc/stock/{broken.cfg,fixed.cfg}
 ln -s README.md bad_link
 check_policy repo-filename
 mv bad_link "$fixture/"
