@@ -60,6 +60,10 @@ jobs:
       - name: Check EditorConfig
         run: bin/lint --editorconfig
 
+      - name: Test EditorConfig path handling
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: python3 -IB tests/governance/test_editorconfig.py
+
       - name: Check shell bootstrap dependencies and syntax
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: bin/lint --bootstrap

@@ -26,3 +26,4 @@
 | 規則 | 執行方式 |
 | --- | --- |
 | `lib/` 不直接載入技能或整合工具的 CLI。需要呼叫時用 `checked_process` 限定命令與參數 | prek 與 CI 執行 `python3 -IB tests/governance/architecture.py` |
+| EditorConfig 的檔名以 `--` 分隔，保留換行與失敗狀態 | 本機與 CI 執行 `python3 -IB tests/governance/test_editorconfig.py` |

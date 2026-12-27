@@ -268,69 +268,6 @@ example = "latest"
         assert_that(result.returncode, equal_to(1))
         assert_that("lib/example.py:1:", is_in(result.stderr))
 
-    def test_editorconfig_skips_deleted_paths(self) -> None:
-        """Keep multiline names intact and propagate Git and checker failures."""
-        root, env = self.lint_fixture()
-        toolbin = root / "toolbin"
-        (root / "directory").mkdir()
-        tracked = "tracked file\nname.txt"
-        (root / tracked).write_text("fixture\n")
-        (root / "file-link").symlink_to(tracked)
-        (root / "dir-link").symlink_to("directory")
-        (root / "broken-link").symlink_to("deleted.txt")
-        git = toolbin / "git"
-        git.write_text(
-            "#!/bin/sh\n"
-            '[ "$*" = "ls-files -z" ] || exit 98\n'
-            "printf '%s\\0' 'deleted.txt' 'directory' 'tracked file\nname.txt'\n"
-            "printf '%s\\0' dir-link file-link broken-link\n"
-            'exit "${GIT_STATUS:-0}"\n',
-        )
-        git.chmod(0o755)
-        (toolbin / "editorconfig-checker").write_text(
-            "#!/bin/sh\n"
-            '[ "$1" = -- ] || exit 97\n'
-            "shift\n"
-            '[ "$#" = 2 ] && [ "$1" = "tracked file\nname.txt" ] || exit 97\n'
-            '[ "$2" = file-link ] || exit 97\n'
-            "echo checked\n"
-            'exit "${CHECK_STATUS:-0}"\n',
-        )
-        for failure in ("", "CHECK_STATUS", "GIT_STATUS"):
-            result = run_process(
-                ["/bin/zsh", "-f", str(root / "bin/lint")],
-                check=False,
-                env=env | ({failure: "1"} if failure else {}),
-                capture_output=True,
-                text=True,
-            )
-            assert_that(
-                result.returncode == 0,
-                equal_to(not failure),
-                result.stderr,
-            )
-            if not failure:
-                assert_that("checked", is_in(result.stdout))
-
-    def test_editorconfig_explicit_missing_file(self) -> None:
-        """Forward an explicit missing path and preserve the checker status."""
-        root, env = self.lint_fixture()
-        (root / "toolbin/editorconfig-checker").write_text(
-            "#!/bin/sh\n"
-            '[ "$1" = -- ] || exit 97\n'
-            "shift\n"
-            '[ "$#" = 1 ] && [ "$1" = deleted.txt ] || exit 97\n'
-            "exit 42\n",
-        )
-        result = run_process(
-            ["/bin/zsh", "-f", str(root / "bin/lint"), "--editorconfig", "deleted.txt"],
-            check=False,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
-        assert_that(result.returncode, equal_to(42), result.stderr)
-
 
 if __name__ == "__main__":
     unittest.main()
