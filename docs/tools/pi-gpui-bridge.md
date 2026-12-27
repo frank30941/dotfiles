@@ -83,7 +83,7 @@ python3 -IB integrations/pi-gpui-bridge/deploy.py
 
 `deferred` 透過 `tool_search` 延後宣告工具。兩種模式都允許背景初始化及列出目錄，實際時間可能不同。只有 `find` 能觸發合成搜尋，`read` 才回傳偏好。若連線本身也需要授權，先停用該服務，不能只靠 `deferred`。
 
-[Context Budget](../agent-governance.md#context-budget)計入公開指令與合成技能標頭。測試另列完整 HTTP 請求本文的位元組數，包含工具結構與協定欄位。工具很少時，`tool_search` 本身可能比直接宣告工具更大。兩項數字皆無法換算實際 token 用量。
+[Context Budget](../agent-governance.md#context-budget)只計入共用與專案指令。測試另列合成技能標頭及完整 HTTP 請求本文的位元組數，包含工具結構與協定欄位。工具很少時，`tool_search` 本身可能比直接宣告工具更大。兩項數字皆無法換算實際 token 用量。
 
 ## 連線與回復
 

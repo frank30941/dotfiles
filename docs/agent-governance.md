@@ -20,11 +20,17 @@
 
 ## Context Budget
 
-執行 `python3 -IB tests/agents/context_budget.py` 加總共用與專案指令，以及[公開清單](../agent-config/local-skills.txt)中各技能的 front matter（含分隔線）。審閱門檻為 6 KiB。按需查詢的環境摘要不計入啟動預算。
+執行 `python3 -IB tests/agents/context_budget.py`，以 bytes 分區統計公開來源。只有常駐指令合計超過 6 KiB（6,144 bytes）時，CI 才提醒審閱。
 
-技能正文另計，依檔案大小扣除 front matter，不預讀參考目錄。此估算不含用戶端包裝、其他技能、工具描述、附件、使用者輸入或外部結果，無法推算實際 token 用量。
+| 分區 | 報告欄位 | 計量方式 |
+| --- | --- | --- |
+| 常駐指令 | `startup_bytes` | 共用 `agent-config/AGENTS.md`（`shared`）與專案 `AGENTS.md`（`project`）的總和 |
+| 技能標頭 | `skill_headers` | [公開清單](../agent-config/local-skills.txt)中各技能的 front matter，含分隔線 |
+| 按需載入的技能正文 | `deferred_bodies` | 各 `SKILL.md` 檔案大小扣除標頭，不預讀參考目錄 |
 
-超過門檻時 CI 提醒審閱。先移除重複政策，把操作細節移至任務文件並保留入口。必要的安全限制不可截斷。仍須調高門檻時，記錄新增成本和常駐理由。來源缺失、清單重複、符號連結或缺少技能標頭分隔線會使檢查失敗。
+舊版 `startup_bytes` 包含技能標頭。比較舊報告時請用 `shared + project`。各用戶端呈現技能清單的方式不同，標頭與正文只列統計。按需查詢的環境摘要、用戶端包裝、其他技能、工具描述、附件、使用者輸入與外部結果均未計入，無法據此推算實際 token 用量。
+
+超過門檻時先移除重複政策，把操作細節移至任務文件並保留入口。必要的安全限制不可截斷。仍須調高門檻時，記錄新增成本和常駐理由。來源缺失、清單重複、符號連結或缺少技能標頭分隔線會使檢查失敗。
 
 ## MCP 與 Memory
 
@@ -48,3 +54,11 @@
 ## 驗收
 
 只改指令時先檢查標題、連結和授權限制。改環境查詢時依[日常驗證](maintenance.md#日常驗證)執行隔離測試。
+
+## 規則與檢查
+
+| 規則 | 執行方式 |
+| --- | --- |
+| `lib/` 不直接載入技能或整合工具的 CLI。需要呼叫時用 `checked_process` 限定命令與參數 | prek 與 CI 執行 `python3 -IB tests/governance/architecture.py` |
+| EditorConfig 的檔名以 `--` 分隔，保留換行與失敗狀態 | 本機與 CI 執行 `python3 -IB tests/governance/test_editorconfig.py` |
+| TLC 的 `.cfg` 檔名使用小寫，模型檔保留模組名稱 | `bin/lint --repo` 的 `repo-filename` 與 `tests/governance/alint-policy.zsh` |

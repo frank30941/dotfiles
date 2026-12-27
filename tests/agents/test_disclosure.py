@@ -29,16 +29,33 @@ def checkout(tmp_path: Path) -> Path:
 
 
 def test_budget(checkout: Path) -> None:
-    """Count bytes, excluding deferred material, and review only above the limit."""
+    """Only the two instruction files share the 6 KiB review threshold."""
+    limit = 6 * 1024
     report = measure(checkout)
+    assert_that(report["shared"], equal_to(6))
+    assert_that(report["project"], equal_to(1))
+    assert_that(report["startup_bytes"], equal_to(7))
+    assert_that(report["budget_bytes"], equal_to(limit))
+    assert_that(report["skill_headers"], equal_to(22))
     assert_that(report["deferred_bodies"], equal_to(6))
-    assert_that(report["startup_bytes"], equal_to(6 + 1 + 22))
     project = checkout / "AGENTS.md"
-    project.write_bytes(b"x" * (report["budget_bytes"] - report["startup_bytes"] + 1))
+    project.write_bytes(b"x" * (limit - 6))
     assert_that(measure(checkout)["review"], equal_to(obj=False))
     with project.open("ab") as stream:
         stream.write(b"x")
     assert_that(measure(checkout)["review"], equal_to(obj=True))
+
+
+def test_skill_growth(checkout: Path) -> None:
+    """Skill metadata and bodies remain visible without consuming the budget."""
+    header = b"---\nname: example\ndescription: " + b"x" * 8192 + b"\n---\n"
+    body = b"y" * 8192
+    (checkout / "agent-config/skills/example/SKILL.md").write_bytes(header + body)
+    report = measure(checkout)
+    assert_that(report["skill_headers"], equal_to(len(header)))
+    assert_that(report["deferred_bodies"], equal_to(len(body)))
+    assert_that(report["startup_bytes"], equal_to(7))
+    assert_that(report["review"], equal_to(obj=False))
 
 
 @pytest.mark.parametrize("manifest", ["example\nexample", "../escape", "unused"])

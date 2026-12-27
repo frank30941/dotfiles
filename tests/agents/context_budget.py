@@ -37,7 +37,7 @@ def header_size(path: Path) -> int:
 
 
 def measure(root: Path) -> dict:
-    """Report startup costs separately from deferred skill bodies."""
+    """Budget resident instructions only. Report skill headers and bodies separately."""
     shared = source(root, "agent-config/AGENTS.md").stat().st_size
     project = source(root, "AGENTS.md").stat().st_size
     manifest = source(root, "agent-config/local-skills.txt").read_text(encoding="utf-8")
@@ -47,15 +47,15 @@ def measure(root: Path) -> dict:
         size = header_size(skill)
         headers += size
         bodies += skill.stat().st_size - size
-    total = shared + project + headers
+    instructions = shared + project
     return {
         "shared": shared,
         "project": project,
         "skill_headers": headers,
         "deferred_bodies": bodies,
-        "startup_bytes": total,
+        "startup_bytes": instructions,
         "budget_bytes": REVIEW_BYTES,
-        "review": total > REVIEW_BYTES,
+        "review": instructions > REVIEW_BYTES,
     }
 
 
@@ -67,5 +67,6 @@ if __name__ == "__main__":
     sys.stdout.write(json.dumps(report) + "\n")
     if report["review"]:
         sys.stdout.write(
-            "::warning::Review context growth before increasing the budget\n",
+            "::warning::Review AGENTS.md and agent-config/AGENTS.md "
+            f"({report['startup_bytes']} B exceeds {REVIEW_BYTES} B)\n",
         )

@@ -132,9 +132,9 @@ async function run() {
   const { port } = server.address();
   const budget = JSON.parse(execFileSync("/opt/homebrew/bin/python3", ["-IB", join(root, "tests/agents/context_budget.py")],
     { encoding: "utf8" }).split("\n")[0]);
-  const startup = Buffer.byteLength(instructions.join("") + header);
-  console.log("fixture sources", startup, "B /", budget.budget_bytes, "B");
-  if (startup > budget.budget_bytes || budget.review) console.warn("Review startup budget");
+  console.log("instructions", budget.startup_bytes, "B /", budget.budget_bytes, "B");
+  console.log("fixture skill header", Buffer.byteLength(header), "B");
+  if (budget.review) console.warn("Review AGENTS.md instruction budget");
   profile(port);
   child = launch(port);
   if (!child) return;

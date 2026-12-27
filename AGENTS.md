@@ -21,10 +21,4 @@
 - 依[建置與套用](docs/maintenance.md#建置與套用)完成建置與比較，備妥回復方案並取得授權後才執行 activation。Darwin 首次啟用前另須審閱系統框架變更。
 - 提交、建立遠端與推送須分別取得明確授權。依[提交規範](docs/maintenance.md#提交規範)明確暫存、逐檔審閱並使用 Gitmoji。必要的原因、驗證與回復限制寫入正文。
 
-## 規則與檢查
-
-| 規則 | 執行方式 |
-| --- | --- |
-| `lib/` 不直接載入技能或整合工具的 CLI。需要呼叫時用 `checked_process` 限定命令與參數 | prek 與 CI 執行 `python3 -IB tests/governance/architecture.py` |
-| EditorConfig 的檔名以 `--` 分隔，保留換行與失敗狀態 | 本機與 CI 執行 `python3 -IB tests/governance/test_editorconfig.py` |
-| TLC 的 `.cfg` 檔名使用小寫，模型檔保留模組名稱 | `bin/lint --repo` 的 `repo-filename` 與 `tests/governance/alint-policy.zsh` |
+[規則與檢查](docs/agent-governance.md#規則與檢查)
