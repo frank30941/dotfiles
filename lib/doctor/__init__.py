@@ -9,6 +9,7 @@ from pathlib import Path
 from lib.doctor import darwin, mise
 from lib.doctor.paths import check_home_loaders
 from lib.doctor.privacy import check_pii
+from lib.doctor.pyinstaller import check_pyinstaller
 from lib.mise_paths import mise_data_dir
 
 
@@ -28,7 +29,7 @@ def diagnose(
     counts = dict.fromkeys(("PASS", "WARN", "FAIL", "UNKNOWN"), 0)
     emit(
         "Read-only doctor: repo declarations, PII checks, Darwin "
-        "generation, disk-watch, shell entries and inherited PATH.",
+        "generation, disk-watch, uv PyInstaller, shell entries and inherited PATH.",
     )
     emit(
         "PASS = check passed; WARN = review needed; FAIL "
@@ -57,6 +58,7 @@ def diagnose(
         darwin.check_darwin_live(home, payload, report)
         check_home_loaders(root, home, env, report)
         check_pii(root, home, report)
+        check_pyinstaller(root, home, env, report)
 
         data = mise_data_dir(home, env)
         checks = mise.ToolChecks(root, data, env, report, check_version)

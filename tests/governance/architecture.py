@@ -18,7 +18,7 @@ EDGES = {
     "bin/check-tool-versions": "lib/tool_versions",
     "bin/dotfiles": (
         "lib/context lib/bootstrap lib/local_account lib/darwin "
-        "lib/agent_checks lib/doctor bin/dotfiles-secrets bin/dotfiles-pii"
+        "lib/agent_checks lib/doctor lib/uv_tools bin/dotfiles-secrets bin/dotfiles-pii"
     ),
     "bin/dotfiles-agent-links": "lib/checked_process",
     "bin/dotfiles-homebrew": "lib/checked_process",
@@ -38,7 +38,8 @@ EDGES = {
     "lib/nix_tracker": "lib/cve_assessment",
     "lib/darwin": "lib/checked_process lib/local_account",
     "lib/doctor/__init__": "lib/doctor/darwin lib/doctor/mise lib/doctor/paths "
-    "lib/doctor/privacy lib/mise_paths lib/tool_versions",
+    "lib/doctor/privacy lib/doctor/pyinstaller lib/mise_paths lib/tool_versions",
+    "lib/doctor/pyinstaller": "lib/doctor/paths lib/uv_tools",
     "lib/doctor/darwin": "lib/checked_process",
     "lib/doctor/mise": "lib/doctor/packages lib/doctor/paths",
     "lib/doctor/packages": "lib/doctor/paths",

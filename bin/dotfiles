@@ -12,9 +12,17 @@ COMMAND_LENGTH = 2
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_doctor(args: list[str]) -> None:
-    """Dispatch read-only diagnostics and verification planning."""
+def run_diagnostics(args: list[str]) -> None:
+    """Dispatch read-only diagnostics and plans."""
     sys.dont_write_bytecode = True
+    if args == ["pyinstaller-plan"]:
+        plan = runpy.run_path(str(ROOT / "lib/uv_tools.py"))["install_plan"]
+        try:
+            sys.stdout.write(plan(ROOT))
+        except (OSError, ValueError):
+            sys.stderr.write("ERROR: check config/uv/pyinstaller.toml\n")
+            raise SystemExit(2) from None
+        return
     if args != ["doctor"]:
         run = runpy.run_path(str(ROOT / "lib/agent_checks.py"))["main"]
         raise SystemExit(run(args))
@@ -58,12 +66,17 @@ def main() -> None:
             msg = "Cannot confirm non-root account and HOME"
             raise SystemExit(msg) from exc
         raise SystemExit(bootstrap(ROOT, home, args[-1]))
-    if args in (["doctor"], ["doctor", "--agents"]) or args[:1] == ["verify-plan"]:
-        run_doctor(args)
+    if args[:1] == ["verify-plan"] or args in (
+        ["doctor"],
+        ["doctor", "--agents"],
+        ["pyinstaller-plan"],
+    ):
+        run_diagnostics(args)
+        return
     modes = ("preflight", "darwin-preview", "darwin-build", "darwin-brewfile")
     if len(args) != 1 or args[0] not in modes:
         raise SystemExit(
-            "Usage: dotfiles {context|doctor [--agents]|verify-plan|"
+            "Usage: dotfiles {context|doctor [--agents]|verify-plan|pyinstaller-plan|"
             + "|".join(modes)
             + "|secrets|pii|verify|bootstrap {--check|--plan|--apply}}",
         )

@@ -40,6 +40,53 @@ uv python find --no-python-downloads 3.13
 .venv/bin/python -I -c 'import sys; print(sys.version); print(sys.base_prefix)'
 ```
 
+## 在新機重建 PyInstaller
+
+適用於 Apple Silicon Mac 的 arm64 打包工具。[版本清單](../../config/uv/pyinstaller.toml)固定 CPython、PyInstaller、macholib 和其餘四個相依套件。更新版本只改這份清單，再做隔離驗收。dotfiles 的開發環境繼續使用根目錄的 `.python-version` 和 `uv.lock`。
+
+1. 先準備 macOS Command Line Tools，依 [mise 指南](mise-tools.md)安裝 uv。從 dotfiles 根目錄執行下列命令，確認使用 `bin/mise-only/uv`。預演只列印安裝指令，不會下載或安裝。
+
+   ```sh
+   bin/mise-only/uv --version
+   python3 -IB bin/dotfiles pyinstaller-plan
+   ```
+
+2. 核對預演中的版本與[命令清單](../../lib/uv_tools.py)。本流程採用 uv 預設目錄。若已存在 `~/.local/share/uv/tools/pyinstaller` 或 `~/.local/bin` 下的同名入口，先執行 `doctor`。已符合宣告就略過安裝。遇到衝突先確認來源並備份，勿強制覆寫。
+3. 取得安裝授權後，從同一目錄依序執行預演列出的兩行指令。第一行以 `--no-bin` 安裝指定的 Python，不改寫 shell 的 `python3`。第一行成功後才執行第二行，讓 uv 以指定直譯器安裝固定版本的 wheel，並用 `--with-executables-from` 一併提供 macholib 的三個命令。下載失敗或找不到對應的 wheel 時停止，保留原環境。
+4. 開新的登入 shell，回到 dotfiles 根目錄驗收。預期 `uv pip check` 通過，`doctor` 的 `uv PyInstaller`、`packages` 和 `entries` 三項均顯示 `PASS`。
+
+   ```sh
+   bin/mise-only/uv --offline --no-python-downloads pip check --python "$HOME/.local/share/uv/tools/pyinstaller/bin/python"
+   python3 -IB bin/dotfiles doctor
+   ```
+
+5. 在新的暫存目錄用合成程式測試目錄版與單檔版。兩個執行檔都應印出清單中的 Python 和 macholib 版本。單檔程式啟動時需要作業系統允許建立 semaphore。
+
+   ```sh
+   (
+     set -eu
+     work=$(mktemp -d)
+     cd "$work"
+     printf '%s\n' 'import sys, macholib' 'print(sys.version.split()[0], macholib.__version__)' > probe.py
+     pyinstaller --onedir --name ProbeDir --target-arch arm64 probe.py
+     ./dist/ProbeDir/ProbeDir
+     pyinstaller --onefile --name ProbeOne --target-arch arm64 probe.py
+     ./dist/ProbeOne
+   )
+   ```
+
+### 判讀飄移與回復
+
+`doctor` 唯讀比對預設目錄中的直譯器連結、`pyvenv.cfg`、uv 安裝紀錄、各套件的 `METADATA` 和九個命令入口。它不執行打包程式，也不檢查每個檔案的雜湊。版本清單不保證下載來源永久可用或打包產物逐位元相同。
+
+| 結果 | 處理方式 |
+| --- | --- |
+| `WARN` 尚未安裝 | 需要打包工具時再依上方流程重建。 |
+| `WARN` 其他入口優先 | 用 `whence -a` 搭配該命令查核目前 PATH 與專案環境。 |
+| `FAIL` 宣告、安裝或入口不符 | 依失敗項目核對版本、來源和連結，勿直接編輯 `uv-receipt.toml`。以最後通過驗收的清單在隔離環境重建。 |
+
+若要回復，先使用保留的原環境中命令的絕對路徑，確認可打包後再還原對應的入口。不要移除其他專案仍使用的 Python。需要 Intel 或 universal2 產物時，另用支援目標架構的環境驗證。這套工具不會建立全域 `pip`，也不會載入其他專案的依賴。
+
 ## 遷移與移除條件
 
 1. 備份完整環境、套件名稱與版本、工具入口、uv tool receipt，以及 editable 安裝的來源資訊。原始備份與診斷紀錄保留在 repo 外。

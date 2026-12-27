@@ -174,6 +174,8 @@ GIT_SSH_COMMAND='ssh -o IdentitiesOnly=yes -o IdentityAgent=none -o AddKeysToAge
 
 不要直接複製原機 `.zshrc`。若原來有其他必要初始化，先在 repo 外保留並明確安排載入順序；不要為了讓非互動 shell 找到工具而無條件 source `.zshrc`。
 
+需要在 Apple Silicon Mac 打包 Python 程式時，安裝 mise 管理的 uv 後，依[在新機重建 PyInstaller](../tools/python-management.md#在新機重建-pyinstaller)預演、安裝並驗收。Shell 初始化與 Darwin activation 都不會安裝這套工具。
+
 ## B：nix-darwin
 
 先完成帳號、平台與備份檢查。Darwin 不管理家目錄的 Zsh 啟動檔。

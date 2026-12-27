@@ -9,6 +9,7 @@
 | Shell 與終端 | `shell/` 提供啟動與互動模組，`config/starship/`、`config/ghostty/` 提供外觀設定。依 [維護指南](maintenance.md#日常驗證) 分模式測試 PATH |
 | 系統工具與排程 | `nix/homebrew-manifest.nix` 與 Darwin 模組宣告安裝範圍及 LaunchAgent。分別核對套件、註冊與[執行結果](reference/local-schedules.md) |
 | 開發工具 | `config/mise/config.toml` 與 `config/mise/development-tools.toml` 管理全域預設。依 [mise 指南](tools/mise-tools.md) 驗證入口與專案 override |
+| Python 打包工具 | `config/uv/pyinstaller.toml` 固定直譯器和套件版本。依[換機流程](tools/python-management.md#在新機重建-pyinstaller)用 uv 重建，再用 `doctor` 核對版本與入口 |
 | 身分與 Agent | 只管理[身分範本](setup/git-identities.md)、[共用規則](tools/agent-config.md)及 [MCP 入口](tools/mcp.md) |
 
 ## 外部入口與後續整合

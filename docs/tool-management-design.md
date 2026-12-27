@@ -22,7 +22,8 @@
 │   │   ├── 指定 CLI 入口：bin/mise-cli/ → shim → 選定版本
 │   │   ├── Node 內附 Corepack：config/mise/retained-cli.toml 僅供診斷
 │   │   ├── pnpm：由 mise 安裝，供專案套件管理使用
-│   │   └── uv：由 mise 安裝，管理開發用 Python 與虛擬環境
+│   │   └── uv：由 mise 安裝，管理開發用 Python、虛擬環境與工具
+│   │       └── PyInstaller 打包環境：config/uv/pyinstaller.toml
 │   ├── 獨立流程與整合
 │   │   ├── Skills Manager CLI：獨立 Nix 封裝與操作指南
 │   │   ├── Yaak：建置／資料管理指南，產物與資料在外部

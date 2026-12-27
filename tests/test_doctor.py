@@ -45,6 +45,7 @@ class DoctorTests(unittest.TestCase):
             "config/privacy/policy.toml",
             ".pre-commit-config.yaml",
             "config/mise/gitleaks/mise.toml",
+            "config/uv/pyinstaller.toml",
             "nix/flake.nix",
             "nix/flake.lock",
             "nix/homebrew-manifest.nix",
@@ -71,6 +72,7 @@ class DoctorTests(unittest.TestCase):
             "tool_commands.py",
             "dotfiles",
             "tool_versions.py",
+            "uv_tools.py",
             "mise_paths.py",
             "__init__.py",
             "dotfiles-pii",
@@ -144,6 +146,17 @@ class DoctorTests(unittest.TestCase):
 
         with patch.object(Path, "read_text", guarded):
             return self.run_doctor()
+
+    def test_pyinstaller_declaration_required_even_before_install(self) -> None:
+        """An absent tool is optional, but a broken checkout must fail."""
+        status, text = self.run_doctor()
+        assert_that(status, equal_to(0))
+        assert_that("WARN uv PyInstaller:", is_in(text))
+        (self.root / "config/uv/pyinstaller.toml").unlink()
+        status, text = self.run_doctor()
+        assert_that(status, equal_to(1))
+        assert_that("FAIL uv PyInstaller declaration:", is_in(text))
+        assert_that("Summary:", is_in(text))
 
     def test_pii_default_hooks_and_binary(self) -> None:
         """Verify pii default hooks and binary."""

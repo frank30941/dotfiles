@@ -24,6 +24,7 @@
 | Pi GPUI Bridge | [通用程式與部署工具](../integrations/pi-gpui-bridge/) | [先預演再套用](tools/pi-gpui-bridge.md)，專案設定與任務留在本機 |
 | zsh 啟動、PATH、aliases 與補全 | `shell/` | `~/.zshenv`、`~/.zprofile` 引用來源，下次載入生效。私人設定與 `.zshrc` 留在 repo 外 |
 | 開發工具與 Python | `config/mise/config.toml`、[全域工具版本](../config/mise/development-tools.toml)、`config/uv/uv.toml` | 保留全域 Node 版本、專案 override 和 uv 的 `only-managed`，不改寫 shell 的 `python3` |
+| PyInstaller 打包環境 | [Python 與套件版本](../config/uv/pyinstaller.toml) | 用 `bin/dotfiles pyinstaller-plan` 預演，再依[重建流程](tools/python-management.md#在新機重建-pyinstaller)驗收 |
 | Homebrew 與系統排程 | `nix/homebrew-manifest.nix`、`nix/modules/darwin/` | 由 nix-darwin 套用。保留 `bin/dotfiles-homebrew` 相容入口，不自行升級、清理或信任 tap |
 | Zed 終端字型 | [terminal.json](../config/zed/terminal.json) | 在 repo 根目錄執行 `node integrations/zed/terminal-font.mjs check`，需要變更時執行 `node integrations/zed/terminal-font.mjs apply`，再執行 `check` 確認 |
 | 終端外觀與 Git 身分 | `config/starship/starship.toml`、`config/ghostty/config.ghostty`、`config/git/` | 修改來源，保留各 repo 的 Git 身分 |
@@ -64,7 +65,7 @@ Google Cloud SDK 由 Homebrew 提供。`gcloud`、`gsutil` 和 `bq` 直接使用
 | [Agent 載入範圍與預算](agent-governance.md#context-budget) | `python3 -IB tests/agents/context_budget.py`、`.venv/bin/python -IB -m pytest tests/agents/test_disclosure.py tests/integrations/test_pi_bridge.py` |
 | [Pi GPUI 隔離測試](tools/pi-gpui-bridge.md#真實-gui-驗收) | `node --test tests/integrations/pi_gui_*_test.mjs` 跑離線回歸。桌面端另驗證沙箱與兩種 MCP 載入方式 |
 | Agent 初始化 | `.venv/bin/python -IB -m pytest tests/agents/test_context.py`、`.venv/bin/python -IB -m pytest tests/agents/test_agent_config.py`、[技能漸進式載入測試](tools/agent-config.md#技能漸進式載入測試) |
-| 診斷與磁碟盤點 | `.venv/bin/python -IB -m pytest tests/test_doctor.py`、`.venv/bin/python -IB -m pytest tests/nix/test_disk_watch.py` |
+| 診斷與磁碟盤點 | `.venv/bin/python -IB -m pytest tests/test_doctor.py tests/test_uv_tools.py`、`.venv/bin/python -IB -m pytest tests/nix/test_disk_watch.py` |
 | 文件 | `markdownlint-cli2 README.md docs/maintenance.md`，依實際變更指定檔案 |
 
 ### EditorConfig
