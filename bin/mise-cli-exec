@@ -19,4 +19,8 @@ esac
 while [ "${_dotfiles_data%/}" != "$_dotfiles_data" ]; do
   _dotfiles_data=${_dotfiles_data%/}
 done
+# OpenWiki's native SQLite binding requires the Node 24 ABI.
+if [ "${0##*/}" = openwiki ]; then
+  export MISE_NODE_VERSION=24
+fi
 exec "$_dotfiles_data/shims/${0##*/}" "$@"

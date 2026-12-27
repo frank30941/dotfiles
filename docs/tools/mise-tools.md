@@ -12,7 +12,9 @@
 
 開新 zsh 或在現有 zsh 執行 `source ~/.dotfiles/shell/refresh-path.zsh` 後，以 `whence -p uv pnpm` 確認兩者都指向 `~/.dotfiles/bin/mise-only/`。此設定只管透過該 PATH 查找的命令。直接指定路徑、另行改寫 PATH、同名 alias 或函式，以及未繼承設定的 GUI／MCP 程序仍可使用其他來源。`uvx` 和 `pnpx` 維持原有選版。
 
-`bin/mise-cli/` 提供 `node`、`npm`、`npx`、`markdownlint-cli2`、`redocly`、`openapi`、`openwiki`、`asyncapi`、`pi`、`defuddle`、`mssql`、`adr`、`gitnexus`、`gws`、`yarn` 與 `yarnpkg`，各自轉交既有 mise shim，保留參數、工作目錄、輸入及退出碼。shim 依目前目錄解析全域與專案版本，不在入口寫死版本；缺少 shim 或選版失敗時直接失敗，不退回舊 Node 套件。
+`bin/mise-cli/` 提供 `node`、`npm`、`npx`、`markdownlint-cli2`、`redocly`、`openapi`、`openwiki`、`asyncapi`、`pi`、`defuddle`、`mssql`、`adr`、`gitnexus`、`gws`、`yarn` 與 `yarnpkg`，各自轉交既有 mise shim，保留參數、工作目錄、輸入及退出碼。shim 依目前目錄解析全域與專案版本。缺少 shim 或選版失敗時直接失敗，不退回舊 Node 套件。
+
+OpenWiki 的 `better-sqlite3` 原生模組使用 Node 24 的 ABI 137，因此只有 `openwiki` 入口會設定 `MISE_NODE_VERSION=24`。這個設定由 OpenWiki 及其子程序繼承，不影響呼叫端或專案內另行執行的 `node`。
 
 `doctor` 對 adr、gitnexus、gws、yarn、yarnpkg 及 pnpm／pnpx 同時支援 `bin/<命令>` 連結與 `node_modules/.bin/<命令>` 入口。一般 wrapper 只檢查可執行權限及套件宣告的目標檔案是否存在，不執行或驗證腳本內容。PATH 選到 repo 入口只表示搜尋順序正確，若缺少對應的 shim，依賴 shim 的命令仍無法執行。
 

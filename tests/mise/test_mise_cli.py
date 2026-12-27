@@ -56,11 +56,17 @@ class RoutingTests(unittest.TestCase):
             ):
                 shims = data / "shims"
                 shims.mkdir(parents=True)
-                env = {"HOME": tmp, "PATH": "/usr/bin:/bin", **overrides}
+                env = {
+                    "HOME": tmp,
+                    "PATH": "/usr/bin:/bin",
+                    "MISE_NODE_VERSION": "22",
+                    **overrides,
+                }
                 for name in NAMES:
                     shim = shims / name
                     shim.write_text(
-                        '#!/bin/sh\nprintf "%s\\n" "$0" "$PWD" "$@"\n'
+                        "#!/bin/sh\n"
+                        'printf "%s\\n" "$0" "$PWD" "$MISE_NODE_VERSION" "$@"\n'
                         f"cat\nexit {SHIM_EXIT_CODE}\n",
                     )
                     shim.chmod(0o700)
@@ -78,13 +84,14 @@ class RoutingTests(unittest.TestCase):
                     if result.stdout.splitlines() != [
                         str(shim),
                         str(home.resolve()),
+                        "24" if name == "openwiki" else "22",
                         "a b",
                         "",
                         "--version",
                         "stdin preserved",
                     ]:
                         self.fail(
-                            "The shim changed arguments, working directory or stdin",
+                            f"Unexpected arguments, cwd, Node version or stdin: {name}",
                         )
                     shim.unlink()
                     result = run_process(
