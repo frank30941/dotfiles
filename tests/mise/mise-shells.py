@@ -51,7 +51,7 @@ modes = {
 }
 cmd = "command -v uv uvx pnpm pnpx; uv --version; uvx --version; pnpm --version"
 for flags, setup in modes.items():
-    check(flags, setup + cmd, h, ["uv 0.14.0", "uvx 0.14.0", "12.30.1"])
+    check(flags, setup + cmd, h, ["uv 0.14.0", "uvx 0.14.0", "12.31.0"])
 sys.stdout.write(
     "PASS: global versions and four executable paths in "
     "noninteractive/login/controlled interactive shells"
@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory(prefix="dotfiles-mise-test-") as d:
     sys.stdout.write(
         "PASS: project overrides for uv/uvx/pnpm across all three shell modes" + "\n",
     )
-    # npm-backed pnpm must use the caller-selected Node, not an embedded executable.
+    # Native pnpm/pnpx must run even when the caller-selected Node is a stub.
     bindir = p / "bin"
     bindir.mkdir()
     n = bindir / "node"
@@ -84,9 +84,9 @@ with tempfile.TemporaryDirectory(prefix="dotfiles-mise-test-") as d:
             capture_output=True,
             env={**os.environ, "PATH": str(bindir) + ":/usr/bin:/bin"},
         )
-        if not (q.returncode == 0 and q.stdout.strip() == "CALLER_NODE"):
+        if not (q.returncode == 0 and q.stdout.strip() == "12.31.0"):
             msg = (tool, q.stdout, q.stderr)
             raise AssertionError(msg)
     sys.stdout.write(
-        "PASS: pnpm/pnpx launchers use caller-selected Node (stubbed, offline)" + "\n",
+        "PASS: native pnpm/pnpx do not depend on caller Node (offline)\n",
     )

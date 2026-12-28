@@ -85,7 +85,7 @@ doctor、`bin/check-tool-versions` 與供應鏈檢查共用[版本規則](../../
 
 [pre-commit 配置](../../.pre-commit-config.yaml)重用版本規則，並比較 HEAD 與暫存內容，防止仍保留的工具刪除或清空既有 `checksum`。其中的供應鏈規則在 `prek run` 與 `prek run --all-files` 都讀取暫存內容；正常改版並更新 checksum、或完整移除工具可通過。這不驗證雜湊是否符合上游產物；Nix 語法 hook 的檔案範圍另見[提交前檢查](../supply-chain-security.md#提交前檢查)。
 
-pnpm 使用 npm backend。12.30.1 的 pnpm 與 pnpx 使用原生執行檔。停用 npm 安裝腳本時，套件會保留沒有 shebang 的入口，zsh 可能無法直接執行。先核對平台套件與安裝腳本，再用該版 Node 在隔離環境執行 pnpm 套件的 `install.js`，確認兩個入口與平台套件的執行檔相同。不應執行 `corepack enable pnpm`，以免新增的連結遮蔽 mise。Node 另由 `tests/mise/test_mise_selection.py` 驗證全域與專案選版；轉接入口與 PATH 使用替身測試。測試不載入私人 `.zshrc`；pnpx 以假的 Node 離線測試啟動，不下載套件。
+pnpm 使用 npm backend。12.31.0 的 pnpm 與 pnpx 使用原生執行檔。停用 npm 安裝腳本時，套件會保留沒有 shebang 的入口，zsh 可能無法直接執行。先核對平台套件與安裝腳本，再用該版 Node 在隔離環境執行 pnpm 套件的 `install.js`，確認兩個入口與平台套件的執行檔相同。不應執行 `corepack enable pnpm`，以免新增的連結遮蔽 mise。Node 另由 `tests/mise/test_mise_selection.py` 驗證全域與專案選版；轉接入口與 PATH 使用替身測試。測試不載入私人 `.zshrc`；pnpm 與 pnpx 的原生入口使用假的 Node 驗證不依賴呼叫端 Node，不下載套件。
 
 ## 重複安裝的核對與回復
 

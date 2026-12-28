@@ -39,7 +39,8 @@ def test_default_providers_and_project_overrides() -> None:
         for tool, version, commands in (
             ("node", node_version, (*node_commands, "corepack")),
             ("node", project_node_version, node_commands),
-            ("pnpm", "12.30.1", ("pnpm", "pnpx")),
+            ("pnpm", "12.31.0", ("pnpm", "pnpx")),
+            ("pnpm", "10.34.9", ("pnpm", "pnpx")),
             (
                 "npm-corepack",
                 "0.37.0",
@@ -85,7 +86,7 @@ def test_default_providers_and_project_overrides() -> None:
         for name in ("pnpm", "pnpx"):
             assert_that(
                 resolve(name, home),
-                equal_to(data / "installs/pnpm/12.30.1/bin" / name),
+                equal_to(data / "installs/pnpm/12.31.0/bin" / name),
             )
         for name in ("yarn", "yarnpkg"):
             assert_that(
@@ -112,7 +113,14 @@ def test_default_providers_and_project_overrides() -> None:
         )
         assert_that(
             resolve("pnpm", project),
-            equal_to(data / "installs/pnpm/12.30.1/bin/pnpm"),
+            equal_to(data / "installs/pnpm/12.31.0/bin/pnpm"),
+        )
+        (project / "mise.toml").write_text(
+            f'[tools]\n"npm:adr"="1.5.1"\nnode="{project_node_version}"\npnpm="10.34.9"\n',
+        )
+        assert_that(
+            resolve("pnpm", project),
+            equal_to(data / "installs/pnpm/10.34.9/bin/pnpm"),
         )
         for name in node_commands:
             assert_that(

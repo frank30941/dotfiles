@@ -187,7 +187,7 @@ rules:
     kind: toml_path_equals
     paths: config/mise/development-tools.toml
     path: $.tools.pnpm
-    equals: '12.30.1'
+    equals: '12.31.0'
     level: error
   - id: mise-pnpm-backend
     kind: toml_path_equals

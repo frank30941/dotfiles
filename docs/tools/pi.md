@@ -9,7 +9,7 @@ Pi 本體由 mise 的 npm backend 管理，`bin/mise-cli/pi` 轉交 shim，保�
 先依移轉指南準備 [mise 宣告](../../config/mise/development-tools.toml)的 Node，在一般 zsh 確認 `command -v node npm` 與 `node --version`，再安裝 Pi：
 
 ```sh
-pi_version=1.11.0
+pi_version=1.12.0
 NPM_CONFIG_IGNORE_SCRIPTS=true mise install "npm:@earendil-works/pi-coding-agent@$pi_version"
 ~/.dotfiles/bin/dotfiles doctor
 ```

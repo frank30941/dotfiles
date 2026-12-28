@@ -18,7 +18,7 @@ print -l '# 共用工作規則' '## 最少知識原則' '## 公私分離' '## �
 cat > config/mise/development-tools.toml <<'TOML'
 tools.skaffold = "2.26.0"
 tools.uv = "0.14.0"
-tools.pnpm = "12.30.1"
+tools.pnpm = "12.31.0"
 tool_alias.pnpm.backend = "npm:pnpm"
 TOML
 print 'settings.shims.exclude = ["other"]' > config/mise/config.toml
