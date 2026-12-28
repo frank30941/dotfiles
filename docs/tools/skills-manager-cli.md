@@ -30,6 +30,8 @@ CLI 依本 repo「Nix 為主」的原則管理。`nix/skills-manager-cli.nix` �
 
 ## 技能內容更新界線
 
+與 mise 原生的技能及 Agent 整合採[管理分工](../tool-management-design.md#agent-技能與執行環境的分工)，避免重複註冊或覆寫同名入口。
+
 更新 CLI 時不要連帶執行 `skills update --all` 或同步。依[供應鏈規則](../supply-chain-security.md)逐項確認上游、revision、本機修改與部署目的地。來源缺失或指回中央副本時，保留未知。CLI 雜湊不涵蓋技能、GUI bridge 或資料庫。
 
 1.43.3 更正 Antigravity 部署路徑，同步前先評估既有部署是否會遷移。

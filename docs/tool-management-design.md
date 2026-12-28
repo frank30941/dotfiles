@@ -51,6 +51,14 @@ mise 管工具版本，pnpm 管採用它的專案依賴；既有專案使用 npm
 
 Yarn 入口透過 mise 的 Corepack 選版，pnpm 宣告優先於 Corepack，避免遮蔽專用 pnpm。Node 內附的 Corepack 另以清單供診斷，不重複安裝或執行 `corepack enable`；來源與限制見 [mise 工具](tools/mise-tools.md#其餘-cli-與保留安裝的例外)。
 
+### Agent 技能與執行環境的分工
+
+mise 管理開發工具版本及執行環境，也可提供與工具版本綁定的技能；Skills Manager 繼續管理共用及個人技能、部署預演與公私分離。每份技能只由一個管理器負責，不讓兩者覆寫同名入口。
+
+mise 2026.12.20 的隔離實驗驗證了技能宣告、不同 Agent 目錄的連結、同名衝突保護及清除自有連結。通用 `[skills]` 仍為實驗性功能，現行設定不啟用全域 `auto_sync` 或 `prune`，也不取代 Skills Manager 的資料庫及部署流程。先以獨立的 Agent 工作階段驗證版本選擇、技能探索與回復，再決定正式導入範圍。
+
+依 [mise 官方整合指南](https://mise.jdx.dev/agents/shells.html)，Codex 的插件提供指引，讓 Agent 透過 `mise exec` 或 `mise run` 使用專案環境；Pi 的插件會取代 Bash 工具。後者須先確認與既有擴充功能相容。兩者都不應自行信任專案或安裝缺少的工具；Pi 的環境查詢失敗時會保留原執行環境，因此仍需核對實際選版。正式插件不在本次導入範圍。
+
 ### 新項目放哪裡
 
 | 項目 | 管理位置 | 驗證與回復 |
