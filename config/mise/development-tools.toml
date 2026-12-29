@@ -10,6 +10,7 @@ buf = "1.76.0"
 mage = "1.17.2"
 "npm:markdownlint-cli2" = "0.25.0"
 actionlint = "1.7.12"
+reviewdog = { version = "0.21.3", checksum = "sha256:c2a393e438e1d6dfe64e4a5ee103f1f1e839fff605f26686d6a7083770cd0afd" }
 "github:editorconfig-checker/editorconfig-checker" = { version = "4.1.0", asset_pattern = "editorconfig-checker-darwin-all.tar.gz", checksum = "sha256:b3546685561e12478214289300ff6be7b84991c32026540f416ada8f62f98a32" }
 antigravity-cli = "1.6.4"
 bazel = "9.4.0"
